@@ -121,6 +121,10 @@ fun A1BottomSheet(
     title: String,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Phần tử bên phải tiêu đề (vd. nhãn "Chuỗi 12 ngày" của Điểm danh). */
+    titleTrailing: (@Composable () -> Unit)? = null,
+    /** Cỡ chữ tiêu đề riêng (Điểm danh dùng 26sp). */
+    titleFontSize: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Dialog(onDismissRequest = onDismissRequest, properties = arcadeDialogProperties()) {
@@ -209,12 +213,18 @@ fun A1BottomSheet(
                                 .heightIn(min = 5.dp)
                                 .background(A1Palette.SurfaceAlt2, RoundedCornerShape(3.dp))
                         )
-                        if (title.isNotBlank()) Text(
-                            title,
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = A1Palette.Ink,
-                            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 6.dp)
-                        )
+                        if (title.isNotBlank()) Row(
+                            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                title,
+                                style = MaterialTheme.typography.headlineSmall.copy(fontSize = titleFontSize),
+                                color = A1Palette.Ink,
+                                modifier = Modifier.weight(1f)
+                            )
+                            titleTrailing?.invoke()
+                        }
                     }
                     Column(
                         modifier = Modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),

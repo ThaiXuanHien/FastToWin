@@ -362,10 +362,12 @@ class ProfileSectionsUiTest {
         composeRule.onNodeWithTag("profile_section_screen:MISSIONS").assertIsDisplayed()
         composeRule.onNode(hasText("Nhiệm vụ") and hasAnyAncestor(hasTestTag("app_header"))).assertIsDisplayed()
         composeRule.onNodeWithTag("mission_instance:${daily.instanceId}").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("mission_instance:${weekly.instanceId}").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("42/100").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("claim_mission_instance:${daily.instanceId}")
             .performScrollTo().assertIsDisplayed().performClick()
+        // A1: nhiệm vụ tuần nằm ở thẻ "Hằng tuần".
+        composeRule.onNodeWithTag("missions_tab_weekly").performClick()
+        composeRule.onNodeWithTag("mission_instance:${weekly.instanceId}").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("42/100").performScrollTo().assertIsDisplayed()
         composeRule.runOnIdle {
             assertEquals(daily.instanceId, claimedInstance)
             assertEquals(0, legacyClaims)
@@ -411,7 +413,8 @@ class ProfileSectionsUiTest {
 
         composeRule.onNodeWithTag("claim_mission_instance:${mission.value.instanceId}")
             .performScrollTo().assertIsDisplayed().performClick()
-        composeRule.onNodeWithText("Đã nhận").performScrollTo().assertIsDisplayed().assertIsNotEnabled()
+        // A1: nhiệm vụ đã nhận hiện nhãn "Đã nhận" thay cho nút.
+        composeRule.onNodeWithText("Đã nhận").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("claim_mission_instance:${mission.value.instanceId}").assertDoesNotExist()
         composeRule.runOnIdle {
             assertEquals(1, claims)

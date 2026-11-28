@@ -85,6 +85,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.hienthai.fastowin.data.network.toAvatarImageUrl
 import com.hienthai.fastowin.navigation.GameMode
 import com.hienthai.fastowin.localization.TextKey
@@ -234,11 +235,12 @@ internal fun HomeDashboard(
 
     var showCheckIn by remember { mutableStateOf(false) }
     if (showCheckIn && profile != null) {
-        ArcadeDialog(
+        // Thiết kế A1: bảng trượt "Điểm danh" với nhãn chuỗi ngày bên phải tiêu đề.
+        com.hienthai.fastowin.ui.components.A1BottomSheet(
             title = localized(TextKey.CheckIn),
             onDismissRequest = { showCheckIn = false },
-            showCloseButton = true,
-            scrollableContent = true
+            titleTrailing = { CheckInStreakTag(profile.progression.dailyCheckIn) },
+            titleFontSize = 26.sp
         ) {
             DailyCheckInContent(
                 checkIn = profile.progression.dailyCheckIn,

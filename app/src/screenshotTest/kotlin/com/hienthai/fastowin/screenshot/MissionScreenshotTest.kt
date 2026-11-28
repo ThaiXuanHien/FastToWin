@@ -38,7 +38,7 @@ private fun missionRows(clan: Boolean = false) = listOf(
     val profile=ArcadeScreenshotFixtures.profile()
     ProfileSectionScreen(state=ArcadeScreenshotFixtures.homeState(),profile=profile,section=ProfileSection.MISSIONS,isExternalProfile=false,
         canEdit=true,onBack={},onRefresh={},onOpenMatchDetail={},onCloseMatchDetail={},onEquipCosmetics={_,_->},onClaimMissionReward={},
-        onSave={_,_->},onOpenNotifications={},missionState=MissionState(items=missionRows(),pendingIds=if(pending) setOf("current") else emptySet()))
+        onSave={_,_->},onOpenNotifications={},missionState=MissionState(items=missionRows(),pendingIds=if(pending) setOf("current") else emptySet()),nowEpochMillis={ArcadeScreenshotFixtures.NOW_MILLIS})
 }
 @PreviewTest @Preview(name="personal_vi_dark_375",widthDp=375,heightDp=1000) @Composable
 fun missionsPersonalPhone() = MissionFrame { PersonalMissions() }

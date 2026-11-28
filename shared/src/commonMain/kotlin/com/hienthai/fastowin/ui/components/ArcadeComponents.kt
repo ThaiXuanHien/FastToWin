@@ -106,6 +106,8 @@ fun ArcadeActionButton(
     large: Boolean = false,
     /** Màu riêng cho icon (vd. icon chia sẻ xanh trên nút trắng); mặc định theo màu chữ. */
     iconTint: Color? = null,
+    /** Phần tử sau nhãn (vd. đồng vàng ở "ĐIỂM DANH · +200"). */
+    trailing: (@Composable () -> Unit)? = null,
     content: (@Composable RowScope.() -> Unit)? = null
 ) {
     val colors = if (!enabled) A1ButtonDefaults.Disabled else when (style) {
@@ -195,6 +197,10 @@ fun ArcadeActionButton(
                             color = colors.content,
                             textAlign = TextAlign.Center
                         )
+                    }
+                    trailing?.let {
+                        Box(modifier = Modifier.width(8.dp))
+                        it()
                     }
                 }
             }

@@ -1035,7 +1035,9 @@ fun ProfileSectionScreen(
     onRefreshMissions: () -> Unit = {},
     onClaimMissionInstance: (String) -> Unit = {},
     onDismissMissionReward: () -> Unit = {},
-    checkInMonth: String? = null
+    checkInMonth: String? = null,
+    /** Đồng hồ cho ô "Làm mới" của màn Nhiệm vụ (ảnh chụp test truyền giá trị cố định). */
+    nowEpochMillis: (() -> Long)? = null
 ) {
     SystemBackHandler(onBack = onBack)
     val isLoading = when {
@@ -1057,7 +1059,8 @@ fun ProfileSectionScreen(
     // Các màn con A1 (Thống kê, Lịch sử thi đấu, Bộ sưu tập, Lịch sử tài sản): chỉ có nút quay lại + tiêu đề như thiết kế;
     // tải lại bằng cách kéo xuống.
     val a1Section = section == ProfileSection.STATISTICS || section == ProfileSection.RECENT_MATCHES ||
-        section == ProfileSection.COLLECTION || section == ProfileSection.WALLET
+        section == ProfileSection.COLLECTION || section == ProfileSection.WALLET ||
+        section == ProfileSection.MISSIONS
     Column(modifier = Modifier.fillMaxSize().testTag("profile_section_screen:${section.name}")) {
         FastToWinHeader(
             title = when (section) {
@@ -1076,6 +1079,7 @@ fun ProfileSectionScreen(
             showBalances = !a1Section && section != ProfileSection.DAILY_CHECK_IN && section != ProfileSection.MISSIONS,
             showNotifications = !a1Section,
             actions = {
+                if (section == ProfileSection.MISSIONS) MissionsRefreshPill(nowEpochMillis)
                 if (!a1Section) {
                     HeaderRefreshAction(
                         isRefreshing = isLoading && state.equippingCosmeticId == null,
@@ -1105,7 +1109,7 @@ fun ProfileSectionScreen(
                             WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
                         )
                         // Thiết kế A1 cách mép 20dp trên điện thoại (ResponsiveScreen đã chừa 16dp).
-                        .padding(horizontal = if (a1Section) 4.dp else 0.dp)
+                        .padding(horizontal = if (a1Section && section != ProfileSection.MISSIONS) 4.dp else 0.dp)
                         .padding(vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
@@ -1117,7 +1121,7 @@ fun ProfileSectionScreen(
                             checkIn = profile.progression.dailyCheckIn,
                             initialMonth = checkInMonth
                         )
-                        ProfileSection.MISSIONS -> ServerMissionList(
+                        ProfileSection.MISSIONS -> A1MissionsContent(
                             state = missionState,
                             onRefresh = onRefreshMissions,
                             onClaim = onClaimMissionInstance,
@@ -1734,153 +1738,7 @@ internal fun DailyCheckInContent(
     isClaiming: Boolean,
     onClaim: () -> Unit,
     onOpenDetails: (String) -> Unit
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth().testTag("daily_check_in_card"),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        DailyCheckInCalendar(checkIn, onOpenDetails)
-        if (!checkIn.claimedToday) {
-            ArcadeActionButton(
-                label = if (isClaiming) localized(TextKey.Claiming) else localized(
-                    TextKey.ClaimDayReward,
-                    "day" to (checkIn.todayDate?.toProfileCalendarDate()?.day ?: checkIn.cycleDay)
-                ),
-                onClick = onClaim,
-                enabled = !isClaiming,
-                style = ArcadeActionStyle.GOLD,
-                modifier = Modifier.fillMaxWidth().testTag("daily_check_in_claim")
-            )
-        }
-    }
-}
-
-@Composable
-private fun DailyCheckInCalendar(checkIn: DailyCheckInSnapshot, onOpenDetails: (String) -> Unit) {
-    val today = checkIn.todayDate?.toProfileCalendarDate() ?: return
-    val currentMonth = ProfileCalendarMonth(today.year, today.month)
-    val earliestMonth = currentMonth.shift(-11)
-    var monthOffset by rememberSaveable(currentMonth.year, currentMonth.month) { mutableStateOf(0) }
-    val visibleMonth = currentMonth.shift(monthOffset)
-    val cells = profileCalendarCells(visibleMonth)
-    val monthlyRewards = remember(visibleMonth, checkIn) { monthlyCheckInRewards(visibleMonth, checkIn) }
-
-    ArcadePanel(
-        modifier = Modifier.fillMaxWidth().testTag("daily_check_in_calendar"),
-        accent = ArcadeGold
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    localized(TextKey.CheckInHistory),
-                    modifier = Modifier.align(Alignment.CenterVertically),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Black
-                )
-                Surface(
-                    modifier = Modifier.align(Alignment.CenterVertically),
-                    shape = RoundedCornerShape(999.dp),
-                    color = ArcadeGold.copy(alpha = 0.16f)
-                ) {
-                    Text(
-                        localized(TextKey.StreakDays, "count" to checkIn.currentStreak),
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        color = ArcadeGold,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Black
-                    )
-                }
-            }
-            Text(
-                localized(TextKey.CheckInCalendarDescription),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            CheckInMonthNavigation(
-                visibleMonth, earliestMonth, currentMonth,
-                onPrevious = { monthOffset-- },
-                onNext = { monthOffset++ }
-            )
-            Row(Modifier.fillMaxWidth()) {
-                localizedCalendarWeekdays().forEach { label ->
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        Text(
-                            label,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-            cells.chunked(7).forEach { week ->
-                Row(Modifier.fillMaxWidth()) {
-                    week.forEach { day ->
-                        Box(
-                            modifier = Modifier.weight(1f).height(42.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (day != null) {
-                                val entry = monthlyRewards[day - 1]
-                                val checked = entry.claimed
-                                val isToday = entry.isToday
-                                Surface(
-                                    modifier = Modifier.size(36.dp),
-                                    shape = CircleShape,
-                                    color = when {
-                                        checked -> MaterialTheme.colorScheme.primaryContainer
-                                        isToday -> MaterialTheme.colorScheme.secondaryContainer
-                                        else -> Color.Transparent
-                                    },
-                                    border = if (isToday) {
-                                        BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-                                    } else {
-                                        null
-                                    }
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Text(
-                                            day.toString(),
-                                            fontWeight = if (checked || isToday) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (checked) {
-                                                MaterialTheme.colorScheme.onPrimaryContainer
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurface
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                CheckInStatusLegend(
-                    label = localized(TextKey.CheckedIn),
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.weight(1f)
-                )
-                TextButton(
-                    onClick = { onOpenDetails(visibleMonth.routeMonth) },
-                    modifier = Modifier.testTag("daily_check_in_details")
-                ) {
-                    Text(localized(TextKey.CheckInDetails))
-                }
-            }
-        }
-    }
-}
+) = A1CheckInContent(checkIn, isClaiming, onClaim, onOpenDetails)
 
 @Composable
 private fun CheckInMonthNavigation(
