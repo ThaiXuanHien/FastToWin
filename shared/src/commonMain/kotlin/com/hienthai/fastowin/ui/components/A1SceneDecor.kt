@@ -66,6 +66,46 @@ fun DrawScope.drawSunnySky(area: Rect, rayCenterYFraction: Float = 0.25f) {
     cloud(Offset(area.left + area.width * 0.5f, area.top + area.height * 0.08f), 0.6f)
 }
 
+/**
+ * Một ngọn đồi bo tròn phía trên (".hill" của thiết kế: bo 50% × 40%, viền sáng 10dp ở mép trên) ở chân khung nhìn.
+ * Dùng cho các trang phụ (cao 160dp) và màn Mất kết nối (màu xám xanh).
+ */
+fun Modifier.a1RoundHill(
+    height: androidx.compose.ui.unit.Dp = 250.dp,
+    color: Color = Color(0xFF6FDC6A),
+    highlight: Color = Color(0xFF9CF08F)
+): Modifier = drawBehind {
+    val h = height.toPx()
+    val left = -50.dp.toPx()
+    val right = size.width + 50.dp.toPx()
+    val corner = androidx.compose.ui.geometry.CornerRadius((right - left) / 2f, h * 0.4f)
+    fun hill(top: Float, fill: Color) {
+        val path = Path().apply {
+            addRoundRect(androidx.compose.ui.geometry.RoundRect(left, top, right, size.height, topLeftCornerRadius = corner, topRightCornerRadius = corner))
+        }
+        drawPath(path, fill)
+    }
+    hill(size.height - h, highlight)
+    hill(size.height - h + 10.dp.toPx(), color)
+}
+
+/**
+ * Đồi của các màn đứng (Đăng nhập, Hướng dẫn, Bảo trì): đồi trước ".hill" (250dp) rồi đồi sẫm ".hill2"
+ * (200dp, lệch phải, vẽ đè lên) — đúng thứ tự lớp của thiết kế.
+ */
+fun Modifier.a1StandHills(): Modifier = this.a1RoundHill().drawBehind {
+    val h = 200.dp.toPx()
+    val left = 150.dp.toPx()
+    val right = size.width + 90.dp.toPx()
+    val corner = androidx.compose.ui.geometry.CornerRadius((right - left) / 2f, h / 2f)
+    drawPath(
+        Path().apply {
+            addRoundRect(androidx.compose.ui.geometry.RoundRect(left, size.height - h, right, size.height, topLeftCornerRadius = corner, topRightCornerRadius = corner))
+        },
+        Color(0xFF4FC64A)
+    )
+}
+
 /** Tia nắng toả từ [center] (".burst" của thiết kế) — dùng sau chữ VS, sau linh vật… */
 fun DrawScope.drawLightRays(center: Offset, radius: Float) = rays(center, radius)
 

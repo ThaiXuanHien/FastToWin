@@ -358,7 +358,9 @@ fun FastToWinApp(
                     onConfirmEmailVerification = authController::confirmEmailVerification,
                     onBack = authController::backToWelcome,
                     onCancelUpgrade = { cancelGuestUpgradeNavigation(navigationBridge, authController::cancelGuestUpgrade) },
-                    onCancelEmailVerification = authController::logout
+                    onCancelEmailVerification = authController::logout,
+                    languageCode = appPreferences.languageCode,
+                    onLanguageSelected = { code -> updatePreferences(appPreferences.copy(languageCode = code)) }
                 )
             } else {
                 GameContent(

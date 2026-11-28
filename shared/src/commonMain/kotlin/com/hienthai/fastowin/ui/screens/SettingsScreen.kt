@@ -651,7 +651,7 @@ private fun AnnouncementConsentRows(
 }
 
 @Composable
-private fun LanguageDialog(
+internal fun LanguageDialog(
     selectedCode: String,
     systemLanguage: AppLanguage,
     onSelected: (String) -> Unit,

@@ -1,5 +1,7 @@
 package com.hienthai.fastowin.ui.components
 
+import androidx.compose.ui.layout.layout
+
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -329,3 +331,17 @@ fun A1Badge(
         )
     }
 }
+
+/**
+ * Cắt bớt khoảng trống trên/dưới mà phông Baloo để thừa quanh chữ lớn (như line-height: 1 của thiết kế):
+ * bố cục nhận chiều cao nhỏ hơn [top] + [bottom], nội dung dịch lên [top]. Chỉ ảnh hưởng vị trí, không cắt nét vẽ.
+ */
+fun Modifier.a1TrimTextBox(top: Dp, bottom: Dp): Modifier = this.then(
+    Modifier.layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        val t = top.roundToPx()
+        val b = bottom.roundToPx()
+        val height = (placeable.height - t - b).coerceAtLeast(0)
+        layout(placeable.width, height) { placeable.place(0, -t) }
+    }
+)

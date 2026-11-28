@@ -62,17 +62,22 @@ fun A1Tag(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     /** Nhãn to (vd. "Cổ điển · Xếp hạng" ở màn đếm ngược: chữ 16sp, lề 14×5). */
-    large: Boolean = false
+    large: Boolean = false,
+    /** Nhãn góc màn trạng thái (BƯỚC 1 / 3, OFFLINE, ĐANG BẢO TRÌ): chữ 13sp, lề 12×4. */
+    medium: Boolean = false
 ) {
     Row(
         modifier = modifier
             .background(tone.background, RoundedCornerShape(if (large) 14.dp else 11.dp))
             .border(2.dp, tone.border, RoundedCornerShape(if (large) 14.dp else 11.dp))
-            .padding(horizontal = if (large) 14.dp else 10.dp, vertical = if (large) 5.dp else 2.dp),
+            .padding(
+                horizontal = if (large) 14.dp else if (medium) 12.dp else 10.dp,
+                vertical = if (large) 5.dp else if (medium) 4.dp else 2.dp
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
     ) {
-        icon?.let { Icon(it, contentDescription = null, tint = tone.content, modifier = Modifier.size(14.dp)) }
+        icon?.let { Icon(it, contentDescription = null, tint = tone.content, modifier = Modifier.size(if (medium) 16.dp else 14.dp)) }
         Text(
             text,
             style = MaterialTheme.typography.titleSmall.copy(fontSize = if (large) 16.sp else 13.sp, lineHeight = if (large) 20.sp else 17.sp),

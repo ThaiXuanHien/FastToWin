@@ -25,7 +25,8 @@ private val maintenancePreviewStatus = ServiceStatusResponse(
 fun maintenanceClosed() = ArcadeScreenshotFrame {
     ArcadeBackdrop(Modifier.fillMaxSize()) {
         MaintenanceScreen(message = maintenancePreviewStatus.messageVi,
-            expectedEndEpochMillis = ArcadeScreenshotFixtures.NOW_MILLIS + 3600000)
+            expectedEndEpochMillis = ArcadeScreenshotFixtures.NOW_MILLIS + 25 * 60_000,
+            nowEpochMillis = { ArcadeScreenshotFixtures.NOW_MILLIS })
     }
 }
 
