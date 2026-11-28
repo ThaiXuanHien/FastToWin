@@ -376,9 +376,9 @@ class CriticalFlowsUiTest {
         }
 
         composeRule.onNodeWithTag("mode_statistics:ORDER").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("60% thắng").assertIsDisplayed()
-        composeRule.onNodeWithText("10 trận • 6 thắng • 3 thua • 1 hòa").assertIsDisplayed()
-        composeRule.onNodeWithText("Điểm cao 50 • Trung bình 34").assertIsDisplayed()
+        // Dòng chế độ A1: số trận · tỉ lệ thắng, điểm cao nhất ở bên phải.
+        composeRule.onNodeWithText("10 trận · thắng 60%", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Điểm cao 50", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test

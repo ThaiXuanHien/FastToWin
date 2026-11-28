@@ -81,8 +81,8 @@ class LocalizedSocialShopUiTest {
                 onOpenFriendProfile = {}
             )
         }
-        composeRule.onNodeWithText("Đấu giải").assertIsDisplayed()
-        composeRule.onNodeWithText("Đấu trường loại trực tiếp").assertIsDisplayed()
+        composeRule.onNodeWithText("Giải đấu").assertIsDisplayed()
+        composeRule.onNodeWithText("Giải công khai").assertIsDisplayed()
     }
 
     @Test
