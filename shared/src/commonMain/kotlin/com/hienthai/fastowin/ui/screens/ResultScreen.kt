@@ -211,9 +211,11 @@ fun ResultScreen(
 
     if (showBlockConfirmation && !state.isRematchRequestedByOpponent) {
         ArcadeDialog(
-            title = localized(TextKey.BlockPlayerTitle, "player" to state.opponent.name.uppercase()),
+            title = localized(TextKey.BlockPlayerTitle, "player" to state.opponent.name),
             subtitle = localized(TextKey.BlockPlayerDescription),
             onDismissRequest = { showBlockConfirmation = false },
+            heroIcon = Icons.Rounded.Block,
+            heroTone = com.hienthai.fastowin.ui.components.A1HeroTone.RED,
         ) {
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ArcadeActionButton(
@@ -226,7 +228,7 @@ fun ResultScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
                 ArcadeActionButton(
-                    label = localized(TextKey.Cancel).uppercase(),
+                    label = localized(TextKey.Cancel),
                     onClick = { showBlockConfirmation = false },
                     style = ArcadeActionStyle.OUTLINE,
                     modifier = Modifier.fillMaxWidth()
@@ -239,7 +241,9 @@ fun ResultScreen(
         ArcadeDialog(
             title = localized(TextKey.RematchInviteTitle),
             subtitle = localized(TextKey.RematchInviteDescription, "player" to state.opponent.name),
-            onDismissRequest = {}
+            onDismissRequest = {},
+            heroIcon = Icons.Rounded.Replay,
+            heroTone = com.hienthai.fastowin.ui.components.A1HeroTone.GREEN
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -962,36 +966,55 @@ private fun OpponentSafetySheet(state: GameState, onConnect: () -> Unit, onBlock
     }
     val canConnect = state.postMatchFriendStatus in setOf(PostMatchFriendStatus.AVAILABLE, PostMatchFriendStatus.REQUEST_RECEIVED)
     val report = rememberUgcReport(UgcTargetType.PLAYER_PROFILE, state.opponent.id, state.opponent.name)
-    A1BottomSheet(title = state.opponent.name, onDismissRequest = onDismiss) {
-        ArcadeActionButton(
-            label = friendLabel,
-            onClick = onConnect,
-            enabled = canConnect,
-            icon = Icons.Rounded.GroupAdd,
-            style = ArcadeActionStyle.PRIMARY,
-            modifier = Modifier.fillMaxWidth()
+    // Thiết kế A1 "Thao tác với Minh": đầu bảng có ảnh đại diện + tên, danh sách thao tác có ô biểu tượng màu, nút Đóng.
+    A1BottomSheet(title = "", onDismissRequest = onDismiss, modifier = Modifier.testTag("opponent_actions_sheet")) {
+        com.hienthai.fastowin.ui.components.A1SheetPlayerHeader(
+            avatar = { PlayerAvatar(state.opponent.name, state.opponent.avatarId, state.opponent.id, state.opponent.frameId, size = 56.dp) },
+            name = state.opponent.name,
+            subtitle = friendLabel.takeIf { !canConnect }
         )
-        if (report != null) {
-            ArcadeActionButton(
-                label = localized(TextKey.UgcReportPlayer),
-                onClick = {
-                    onDismiss()
-                    report()
-                },
-                icon = Icons.Rounded.Report,
-                style = ArcadeActionStyle.OUTLINE,
-                modifier = Modifier.fillMaxWidth().testTag("report:PLAYER_PROFILE:${state.opponent.id}")
+        com.hienthai.fastowin.ui.components.A1ActionList {
+            com.hienthai.fastowin.ui.components.A1ActionListItem(
+                icon = Icons.Rounded.GroupAdd,
+                tone = com.hienthai.fastowin.ui.components.A1IconTone.BLUE,
+                title = if (canConnect) friendLabel else localized(TextKey.AddFriend),
+                onClick = onConnect,
+                enabled = canConnect,
+                showChevron = true,
+                showDivider = false,
+                modifier = Modifier.testTag("opponent_action_friend")
+            )
+            if (report != null) {
+                com.hienthai.fastowin.ui.components.A1ActionListItem(
+                    icon = Icons.Rounded.Flag,
+                    tone = com.hienthai.fastowin.ui.components.A1IconTone.YELLOW,
+                    title = localized(TextKey.UgcReportPlayer),
+                    subtitle = localized(TextKey.ReportPlayerHint),
+                    onClick = {
+                        onDismiss()
+                        report()
+                    },
+                    showChevron = true,
+                    modifier = Modifier.testTag("report:PLAYER_PROFILE:${state.opponent.id}")
+                )
+            }
+            com.hienthai.fastowin.ui.components.A1ActionListItem(
+                icon = Icons.Rounded.Block,
+                tone = com.hienthai.fastowin.ui.components.A1IconTone.RED,
+                title = localized(TextKey.BlockPlayerAction, "player" to state.opponent.name),
+                subtitle = localized(TextKey.BlockPlayerHint),
+                onClick = onBlock,
+                enabled = state.postMatchFriendStatus != PostMatchFriendStatus.BLOCKED,
+                danger = true,
+                modifier = Modifier.testTag("opponent_action_block")
             )
         }
         ArcadeActionButton(
-            label = localized(TextKey.Block),
-            onClick = onBlock,
-            enabled = state.postMatchFriendStatus != PostMatchFriendStatus.BLOCKED,
-            icon = Icons.Rounded.Block,
-            style = ArcadeActionStyle.DANGER,
+            label = localized(TextKey.Close),
+            onClick = onDismiss,
+            style = ArcadeActionStyle.OUTLINE,
             modifier = Modifier.fillMaxWidth()
         )
-        Spacer(Modifier.height(4.dp))
     }
 }
 

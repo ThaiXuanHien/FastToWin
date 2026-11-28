@@ -900,13 +900,14 @@ internal fun GameModePickerDialog(
     requiresOnlineAdmission: Boolean = true,
     onSelect: (GameMode) -> Unit
 ) {
-    ArcadeDialog(
-        title = title.uppercase(),
-        subtitle = localized(TextKey.HarderModesUnlock),
-        onDismissRequest = onDismiss
+    // A1: bảng trượt từ dưới lên thay cho hộp thoại giữa màn hình.
+    com.hienthai.fastowin.ui.components.A1BottomSheet(
+        title = title,
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("game_mode_sheet")
     ) {
+        Text(localized(TextKey.HarderModesUnlock), style = MaterialTheme.typography.bodySmall, color = A1Palette.Muted)
         Column(
-            modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             GameMode.entries.filter { !it.isLegacy && it != GameMode.TEAM_2V2 }.forEach { mode ->
@@ -921,7 +922,7 @@ internal fun GameModePickerDialog(
             }
         }
         ArcadeActionButton(
-            label = localized(TextKey.Close).uppercase(),
+            label = localized(TextKey.Close),
             onClick = onDismiss,
             modifier = Modifier.fillMaxWidth(),
             style = ArcadeActionStyle.OUTLINE
@@ -944,11 +945,12 @@ fun MatchTypePickerDialog(
     onDismiss: () -> Unit,
     onSelect: (MatchType) -> Unit
 ) {
-    ArcadeDialog(
-        title = title.uppercase(),
-        subtitle = localized(TextKey.ChooseMatchScoring),
-        onDismissRequest = onDismiss
+    com.hienthai.fastowin.ui.components.A1BottomSheet(
+        title = title,
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("match_type_sheet")
     ) {
+        Text(localized(TextKey.ChooseMatchScoring), style = MaterialTheme.typography.bodySmall, color = A1Palette.Muted)
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val remainingMatches = quota?.dailyMatchesRemaining ?: 0
             val totalMatches = (quota?.baseMatches ?: 10) + (quota?.bonusMatchesGranted ?: 0)
@@ -993,7 +995,7 @@ fun MatchTypePickerDialog(
             )
         }
         ArcadeActionButton(
-            label = localized(TextKey.Close).uppercase(),
+            label = localized(TextKey.Close),
             onClick = onDismiss,
             modifier = Modifier.fillMaxWidth(),
             style = ArcadeActionStyle.OUTLINE

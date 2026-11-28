@@ -21,6 +21,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PersonRemove
@@ -68,7 +72,6 @@ import com.hienthai.fastowin.ui.components.PlayerAvatar
 import com.hienthai.fastowin.ui.components.SystemBackHandler
 import com.hienthai.fastowin.ui.components.nextArcadePageItemCount
 import com.hienthai.fastowin.ui.layout.ResponsiveScreen
-import com.hienthai.fastowin.ui.theme.ArcadePalette
 import com.hienthai.fastowin.ui.components.A1Tag
 import com.hienthai.fastowin.ui.components.A1TagTone
 import com.hienthai.fastowin.ui.components.a1Card
@@ -138,7 +141,9 @@ fun FriendsScreen(
         ArcadeDialog(
             title = localized(TextKey.RemoveFriendTitle),
             subtitle = localized(TextKey.RemoveFriendDescription, "player" to target.displayName),
-            onDismissRequest = { removeTarget = null }
+            onDismissRequest = { removeTarget = null },
+            heroIcon = Icons.Default.PersonRemove,
+            heroTone = com.hienthai.fastowin.ui.components.A1HeroTone.RED
         ) {
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ArcadeActionButton(
@@ -163,7 +168,9 @@ fun FriendsScreen(
         ArcadeDialog(
             title = localized(TextKey.BlockPlayerTitle, "player" to target.displayName),
             subtitle = localized(TextKey.BlockFriendDescription, "player" to target.displayName),
-            onDismissRequest = { blockTarget = null }
+            onDismissRequest = { blockTarget = null },
+            heroIcon = Icons.Default.Block,
+            heroTone = com.hienthai.fastowin.ui.components.A1HeroTone.RED
         ) {
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ArcadeActionButton(
@@ -680,27 +687,72 @@ private fun FriendCard(
                     tint = A1Palette.Muted
                 )
             }
-            DropdownMenu(expanded = showActions, onDismissRequest = { showActions = false }) {
-                UgcReportMenuItem(UgcTargetType.PLAYER_PROFILE, friend.userId, friend.displayName) {
-                    showActions = false
+        }
+    }
+    if (showActions) {
+        FriendActionsSheet(
+            friend = friend,
+            canInvite = canInvite && isInvitablePresence(friend.presence) && !isSendingInvitation && !isInvited,
+            onDismiss = { showActions = false },
+            onViewInfo = { showActions = false; onViewInfo() },
+            onInvite = { showActions = false; onInviteFriend(friend.userId) },
+            onRemoveFriend = { showActions = false; onRemoveFriend() },
+            onBlockPlayer = { showActions = false; onBlockPlayer() }
+        )
+    }
+}
+
+/** Bảng "Thao tác với bạn bè" (thiết kế A1): avatar + tên + trạng thái, Xem hồ sơ, Mời vào phòng, Báo cáo, Huỷ kết bạn, Chặn. */
+@Composable
+private fun FriendActionsSheet(
+    friend: FriendSnapshot,
+    canInvite: Boolean,
+    onDismiss: () -> Unit,
+    onViewInfo: () -> Unit,
+    onInvite: () -> Unit,
+    onRemoveFriend: () -> Unit,
+    onBlockPlayer: () -> Unit
+) {
+    val report = com.hienthai.fastowin.ui.components.rememberUgcReport(UgcTargetType.PLAYER_PROFILE, friend.userId, friend.displayName)
+    com.hienthai.fastowin.ui.components.A1BottomSheet(title = "", onDismissRequest = onDismiss, modifier = Modifier.testTag("friend_actions_sheet")) {
+        com.hienthai.fastowin.ui.components.A1SheetPlayerHeader(
+            avatar = {
+                Box {
+                    PlayerAvatar(friend.displayName, friend.avatarId, friend.userId, friend.frameId, size = 56.dp)
+                    if (friend.presence != FriendPresence.OFFLINE) {
+                        FriendPresenceIndicator(friend.presence, Modifier.align(Alignment.BottomEnd))
+                    }
                 }
-                DropdownMenuItem(
-                    text = { Text(localized(TextKey.RemoveFriendAction), color = A1Palette.Ink) },
-                    leadingIcon = { Icon(Icons.Default.PersonRemove, contentDescription = null, tint = A1Palette.Ink) },
-                    onClick = {
-                        showActions = false
-                        onRemoveFriend()
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text(localized(TextKey.Block), color = A1Palette.RedText) },
-                    leadingIcon = { Icon(Icons.Default.Block, contentDescription = null, tint = A1Palette.RedText) },
-                    onClick = {
-                        showActions = false
-                        onBlockPlayer()
-                    }
-                )
-            }
+            },
+            name = friend.displayName,
+            subtitle = friend.presence.accessibilityLabel()
+        )
+        com.hienthai.fastowin.ui.components.A1ActionList {
+            com.hienthai.fastowin.ui.components.A1ActionListItem(
+                icon = Icons.Default.Person, tone = com.hienthai.fastowin.ui.components.A1IconTone.BLUE,
+                title = localized(TextKey.ViewProfileAction), onClick = onViewInfo, showDivider = false,
+                modifier = Modifier.testTag("friend_action_profile")
+            )
+            if (canInvite) com.hienthai.fastowin.ui.components.A1ActionListItem(
+                icon = Icons.Default.SportsEsports, tone = com.hienthai.fastowin.ui.components.A1IconTone.GREEN,
+                title = localized(TextKey.InviteToRoomAction), onClick = onInvite,
+                modifier = Modifier.testTag("friend_action_invite")
+            )
+            if (report != null) com.hienthai.fastowin.ui.components.A1ActionListItem(
+                icon = Icons.Default.Flag, tone = com.hienthai.fastowin.ui.components.A1IconTone.YELLOW,
+                title = localized(TextKey.ReportShort), onClick = { onDismiss(); report() },
+                modifier = Modifier.testTag("report:PLAYER_PROFILE:${friend.userId}")
+            )
+            com.hienthai.fastowin.ui.components.A1ActionListItem(
+                icon = Icons.Default.PersonRemove, tone = com.hienthai.fastowin.ui.components.A1IconTone.RED,
+                title = localized(TextKey.RemoveFriendAction), onClick = onRemoveFriend, danger = true,
+                modifier = Modifier.testTag("friend_action_remove")
+            )
+            com.hienthai.fastowin.ui.components.A1ActionListItem(
+                icon = Icons.Default.Block, tone = com.hienthai.fastowin.ui.components.A1IconTone.RED,
+                title = localized(TextKey.BlockPlayerAction, "player" to friend.displayName), onClick = onBlockPlayer, danger = true,
+                modifier = Modifier.testTag("friend_action_block")
+            )
         }
     }
 }
@@ -730,7 +782,9 @@ fun FriendRequestDialog(
     ArcadeDialog(
         title = localized(TextKey.FriendRequests),
         subtitle = localized(TextKey.NotificationFriendRequestMessage, "player" to request.displayName),
-        onDismissRequest = onDefer
+        onDismissRequest = onDefer,
+        heroIcon = Icons.Default.PersonAdd,
+        heroTone = com.hienthai.fastowin.ui.components.A1HeroTone.BLUE
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -744,10 +798,10 @@ fun FriendRequestDialog(
                 frameId = request.frameId
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(request.displayName, fontWeight = FontWeight.Black)
+                Text(request.displayName, fontWeight = FontWeight.Black, color = A1Palette.Ink)
                 Text(
                     localized(TextKey.PlayerCodeShort, "code" to request.playerCode),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = A1Palette.Muted
                 )
             }
         }
@@ -788,25 +842,27 @@ fun RoomInvitationDialog(
     ArcadeDialog(
         title = localized(TextKey.RoomInvitationTitle),
         subtitle = localized(TextKey.WaitingForYou, "player" to invitation.fromDisplayName),
-        onDismissRequest = onDefer
+        onDismissRequest = onDefer,
+        heroIcon = Icons.Default.SportsEsports,
+        heroTone = com.hienthai.fastowin.ui.components.A1HeroTone.GREEN
     ) {
 
         Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = ArcadePalette.Navy900,
-            border = BorderStroke(1.dp, ArcadePalette.Blue300.copy(alpha = 0.4f)),
+            shape = RoundedCornerShape(18.dp),
+            color = A1Palette.SurfaceAlt,
+            border = BorderStroke(2.dp, A1Palette.Line),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier.padding(16.dp)
             ) {
-                Text(localized(TextKey.RoomLabel), style = MaterialTheme.typography.labelSmall, color = ArcadePalette.Blue100)
+                Text(localized(TextKey.RoomLabel), style = MaterialTheme.typography.labelSmall, color = A1Palette.Muted)
                 Text(
                     invitation.roomName,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = ArcadePalette.White
+                    color = A1Palette.Ink
                 )
             }
         }

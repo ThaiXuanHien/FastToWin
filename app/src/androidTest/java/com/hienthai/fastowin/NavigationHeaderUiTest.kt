@@ -142,7 +142,7 @@ class NavigationHeaderUiTest {
         composeRule.runOnIdle { assertTrue(!exited) }
 
         pressSystemBack()
-        composeRule.onNodeWithText("RỜI TRẬN").performClick()
+        composeRule.onNodeWithText("Rời trận").performClick()
         composeRule.runOnIdle { assertTrue(exited) }
     }
 

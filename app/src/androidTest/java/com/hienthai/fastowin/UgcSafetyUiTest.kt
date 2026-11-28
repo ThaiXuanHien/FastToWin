@@ -161,7 +161,7 @@ class UgcSafetyUiTest {
         composeRule.onNodeWithTag("report:PLAYER_PROFILE:other-player").assertDoesNotExist()
         composeRule.onNodeWithTag("friend_more:other-player").performScrollTo().performClick()
         composeRule.onNodeWithText("REMOVE FRIEND").assertIsDisplayed()
-        composeRule.onNodeWithText("BLOCK").assertIsDisplayed()
+        composeRule.onNodeWithTag("friend_action_block").assertIsDisplayed()
         composeRule.onNodeWithTag("report:PLAYER_PROFILE:other-player").performClick()
         composeRule.runOnIdle {
             assertEquals(UgcTarget(UgcTargetType.PLAYER_PROFILE, friend.userId, friend.displayName), selected)

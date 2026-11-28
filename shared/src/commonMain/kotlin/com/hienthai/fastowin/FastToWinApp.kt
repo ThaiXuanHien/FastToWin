@@ -1,5 +1,6 @@
 package com.hienthai.fastowin
 
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.RowScope
@@ -2503,9 +2504,11 @@ internal fun PlayFlowRejectionDialog(
 ) {
     val canOpenTournament = code == "TOURNAMENT_ACTIVE" || code == "TOURNAMENT_ALREADY_ACTIVE"
     ArcadeDialog(
-        title = localized(TextKey.PlayActionBlockedTitle).uppercase(),
+        title = localized(TextKey.PlayActionBlockedTitle),
         subtitle = message,
         onDismissRequest = onDismiss,
+        heroIcon = androidx.compose.material.icons.Icons.Rounded.Info,
+        heroTone = com.hienthai.fastowin.ui.components.A1HeroTone.BLUE,
         modifier = Modifier.testTag("play_flow_rejection_dialog")
     ) {
         Column(

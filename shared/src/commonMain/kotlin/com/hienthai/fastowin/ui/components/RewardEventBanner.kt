@@ -80,11 +80,9 @@ fun RewardEventBanner(state: RewardEventUiState, onDetails: () -> Unit, onRefres
 
 @Composable
 fun RewardEventActionButton(label: String, onClick: () -> Unit, enabled: Boolean = true) {
-    OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        shape = MaterialTheme.shapes.large, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) {
-        Text(label)
-    }
+    // A1: nút trắng viền navy gọn.
+    ArcadeActionButton(label = label, onClick = onClick, enabled = enabled, style = ArcadeActionStyle.OUTLINE,
+        compact = true, modifier = Modifier.fillMaxWidth())
 }
 
 /** Existing currency/progression glyphs, with one localized spoken label for both values. */

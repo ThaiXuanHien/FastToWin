@@ -94,7 +94,11 @@ enum class A1HeroTone(val top: Color, val bottom: Color, val edge: Color) {
     BLUE(A1Palette.Blue1, A1Palette.Blue2, A1Palette.BlueDeep),
     YELLOW(A1Palette.Yellow1, A1Palette.Yellow3, A1Palette.YellowDeep),
     GREEN(A1Palette.Green1, A1Palette.Green2, A1Palette.GreenDeep),
-    RED(A1Palette.Red1, A1Palette.Red2, A1Palette.RedDeep)
+    RED(A1Palette.Red1, A1Palette.Red2, A1Palette.RedDeep),
+    /** Hồng (Hết lượt chơi). */
+    PINK(Color(0xFFFF9FC4), Color(0xFFFF4F8A), Color(0xFF8A1F55)),
+    /** Vàng kim (Tổng kết mùa). */
+    GOLD(Color(0xFFFFF3A6), Color(0xFFE0A100), Color(0xFF7A4D00))
 }
 
 /** Ô icon 84dp bo 26dp, dải màu + viền + đế, đặt nhô lên mép trên hộp thoại. */

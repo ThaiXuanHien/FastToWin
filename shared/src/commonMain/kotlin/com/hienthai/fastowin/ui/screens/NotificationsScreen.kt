@@ -1,5 +1,7 @@
 package com.hienthai.fastowin.ui.screens
 
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -127,7 +129,9 @@ fun NotificationsScreen(
         ArcadeDialog(
             onDismissRequest = { confirmClear = false },
             title = localized(TextKey.ClearAllNotificationsTitle),
-            subtitle = localized(TextKey.ClearAllNotificationsDescription)
+            subtitle = localized(TextKey.ClearAllNotificationsDescription),
+            heroIcon = androidx.compose.material.icons.Icons.Rounded.DeleteSweep,
+            heroTone = com.hienthai.fastowin.ui.components.A1HeroTone.RED
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -307,7 +311,9 @@ fun NotificationsScreen(
         ArcadeDialog(
             onDismissRequest = { pendingDelete = null },
             title = localized(TextKey.DeleteNotificationTitle),
-            subtitle = localized(TextKey.DeleteNotificationDescription, "title" to notification.title)
+            subtitle = localized(TextKey.DeleteNotificationDescription, "title" to notification.title),
+            heroIcon = androidx.compose.material.icons.Icons.Rounded.Delete,
+            heroTone = com.hienthai.fastowin.ui.components.A1HeroTone.RED
         ) {
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ArcadeActionButton(

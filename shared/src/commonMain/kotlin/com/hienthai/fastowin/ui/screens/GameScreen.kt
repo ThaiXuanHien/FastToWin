@@ -37,6 +37,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.WifiOff
+import com.hienthai.fastowin.ui.components.A1DangerOutlineButton
+import com.hienthai.fastowin.ui.components.A1HeroTone
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EmojiEvents
@@ -176,6 +180,7 @@ fun GameScreen(
         if (allowExit) showExitConfirmation = true
     }
     if (showExitConfirmation && allowExit) {
+        // Thiết kế A1 "Rời trận?": ô đỏ nhô lên, nút vàng CHƠI TIẾP lên trước, nút trắng chữ đỏ "Rời trận".
         ArcadeDialog(
             title = localized(TextKey.ExitMatchTitle),
             subtitle = localized(when {
@@ -184,25 +189,67 @@ fun GameScreen(
                 else -> TextKey.ForfeitCasualDescription
             }),
             onDismissRequest = { showExitConfirmation = false },
+            heroIcon = Icons.AutoMirrored.Rounded.Logout,
+            heroTone = A1HeroTone.RED,
+            modifier = Modifier.testTag("exit_match_dialog")
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 ArcadeActionButton(
-                    label = localized(TextKey.ExitMatch),
+                    label = localized(TextKey.ContinuePlaying),
+                    onClick = { showExitConfirmation = false },
+                    style = ArcadeActionStyle.GOLD,
+                    large = true,
+                    modifier = Modifier.fillMaxWidth().testTag("exit_match_continue")
+                )
+                A1DangerOutlineButton(
+                    label = localized(TextKey.LeaveMatchSentence),
                     onClick = {
                         showExitConfirmation = false
                         onExit()
                     },
-                    style = ArcadeActionStyle.DANGER,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().testTag("exit_match_confirm")
                 )
-                ArcadeActionButton(
-                    label = localized(TextKey.ContinuePlaying),
-                    onClick = { showExitConfirmation = false },
-                    style = ArcadeActionStyle.OUTLINE,
-                    modifier = Modifier.fillMaxWidth()
+            }
+        }
+    }
+    // Mất kết nối giữa trận (sau 1 giây để không nháy khi mạng chập chờn): hộp thoại "Đang kết nối lại…".
+    val connectionLost = !state.isGameOver &&
+        (state.connectionStatus == ConnectionStatus.RECONNECTING || state.connectionStatus == ConnectionStatus.DISCONNECTED)
+    var showReconnect by remember { mutableStateOf(false) }
+    LaunchedEffect(connectionLost) {
+        if (connectionLost) {
+            kotlinx.coroutines.delay(1_000)
+            showReconnect = true
+        } else {
+            showReconnect = false
+        }
+    }
+    if (showReconnect && connectionLost && !showExitConfirmation) {
+        ArcadeDialog(
+            title = localized(TextKey.GameReconnectTitle),
+            subtitle = localized(TextKey.GameReconnectBody),
+            onDismissRequest = {},
+            heroIcon = Icons.Rounded.WifiOff,
+            heroTone = A1HeroTone.BLUE,
+            modifier = Modifier.testTag("game_reconnect_dialog")
+        ) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                androidx.compose.material3.LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(14.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .border(2.dp, A1Palette.Line, RoundedCornerShape(9.dp)),
+                    color = A1Palette.Blue2,
+                    trackColor = A1Palette.SurfaceAlt2
+                )
+                if (allowExit) A1DangerOutlineButton(
+                    label = localized(TextKey.LeaveMatchSentence),
+                    onClick = { showExitConfirmation = true },
+                    modifier = Modifier.fillMaxWidth().testTag("game_reconnect_leave")
                 )
             }
         }

@@ -1,39 +1,40 @@
 package com.hienthai.fastowin.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MonetizationOn
-import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material.icons.filled.Redeem
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.rounded.ConfirmationNumber
+import androidx.compose.material.icons.rounded.Redeem
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.hienthai.fastowin.localization.TextKey
 import com.hienthai.fastowin.localization.AppLanguage
 import com.hienthai.fastowin.localization.LocalLocalization
+import com.hienthai.fastowin.localization.TextKey
 import com.hienthai.fastowin.localization.localized
-import com.hienthai.fastowin.ui.theme.ArcadePalette
+import com.hienthai.fastowin.ui.theme.A1Palette
 
 /** Granted amounts for one acknowledged action; callers own receipt identity and consumption. */
 data class RewardReceiptAmounts(val gold: Long = 0, val xp: Long = 0, val gems: Long = 0, val plays: Long = 0)
 
+/**
+ * Hộp thoại "Nhận thưởng!" (thiết kế A1): ô quà vàng nhô lên, dòng mô tả, các ô phần thưởng nằm ngang
+ * (Vàng, XP, Gem, lượt chơi) và nút vàng lớn TUYỆT VỜI.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RewardReceiptDialog(
     reward: RewardReceiptAmounts,
     onDismiss: () -> Unit,
-    title: String = localized(TextKey.RewardsReceived),
+    title: String = localized(TextKey.RewardDialogTitle),
     subtitle: String? = null,
     xpLabel: String = "XP"
 ) {
@@ -41,39 +42,37 @@ fun RewardReceiptDialog(
         title = title,
         onDismissRequest = onDismiss,
         subtitle = subtitle,
+        heroIcon = Icons.Rounded.Redeem,
+        heroTone = A1HeroTone.YELLOW,
         modifier = Modifier.testTag("reward_receipt_dialog"),
-        scrollableContent = true,
         fixedActions = {
-            ArcadeActionButton(localized(TextKey.Close), onDismiss,
+            ArcadeActionButton(
+                localized(TextKey.ShopAwesome), onDismiss,
                 modifier = Modifier.fillMaxWidth().testTag("reward_receipt_close"),
-                style = ArcadeActionStyle.GOLD)
+                style = ArcadeActionStyle.GOLD,
+                large = true
+            )
         }
     ) {
         val groupSeparator = if (LocalLocalization.current.language == AppLanguage.VIETNAMESE) "." else ","
-        val rows = listOf(
-            Triple("gold", TextKey.Gold, reward.gold),
-            Triple("xp", null, reward.xp),
-            Triple("gems", TextKey.Gems, reward.gems),
-            Triple("plays", TextKey.BankedPlays, reward.plays)
-        )
-        rows.filter { it.third > 0 }.forEach { (kind, label, amount) ->
-            ArcadePanel(Modifier.fillMaxWidth().testTag("reward_receipt_$kind"), accent = ArcadePalette.Gold400) {
-                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon(when (kind) {
-                        "gold" -> Icons.Default.MonetizationOn
-                        "xp" -> Icons.Default.Star
-                        "gems" -> Icons.Default.Payments
-                        else -> Icons.Default.Redeem
-                    }, contentDescription = null, tint = ArcadePalette.Gold400, modifier = Modifier.size(32.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(label?.let { localized(it) } ?: xpLabel, style = MaterialTheme.typography.bodyMedium)
-                        Text("+" + amount.toString().reversed().chunked(3).joinToString(groupSeparator).reversed(),
-                            style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black,
-                            color = ArcadePalette.Mint400)
-                    }
-                }
-            }
+        fun format(amount: Long) = "+" + amount.toString().reversed().chunked(3).joinToString(groupSeparator).reversed()
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (reward.gold > 0) A1RewardTile({ A1CoinIcon(size = 36.dp) }, format(reward.gold), Modifier.testTag("reward_receipt_gold"))
+            if (reward.xp > 0) A1RewardTile(
+                { Icon(Icons.Rounded.Star, contentDescription = null, tint = A1Palette.Blue2, modifier = Modifier.size(38.dp)) },
+                "${format(reward.xp)} $xpLabel",
+                Modifier.testTag("reward_receipt_xp")
+            )
+            if (reward.gems > 0) A1RewardTile({ A1GemIcon(size = 34.dp) }, format(reward.gems), Modifier.testTag("reward_receipt_gems"))
+            if (reward.plays > 0) A1RewardTile(
+                { Icon(Icons.Rounded.ConfirmationNumber, contentDescription = null, tint = Color(0xFFFF4F8A), modifier = Modifier.size(38.dp)) },
+                "${format(reward.plays)} ${localized(TextKey.BankedPlays)}",
+                Modifier.testTag("reward_receipt_plays")
+            )
         }
     }
 }
