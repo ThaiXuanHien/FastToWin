@@ -23,6 +23,59 @@
     <div id="fastToWinSafeAreaProbe" aria-hidden="true"></div>
     <main id="fastToWinRoot" aria-label="Fast To Win"></main>
     <div id="fastToWinStatusBarTint" aria-hidden="true"></div>
+    <!-- Màn chờ tải (thiết kế A1 "Màn chờ tải bản web"); ứng dụng gọi fastToWinHideLoading() khi đã vẽ khung đầu tiên. -->
+    <div id="fastToWinLoading" role="status" aria-live="polite">
+        <div class="ftw-burst" aria-hidden="true"></div>
+        <span class="ftw-sun" aria-hidden="true"></span>
+        <span class="ftw-cloud" style="top:22%" aria-hidden="true"></span>
+        <span class="ftw-cloud ftw-cloud-small" style="top:60%" aria-hidden="true"></span>
+        <div class="ftw-hill" aria-hidden="true"></div>
+        <div class="ftw-hill2" aria-hidden="true"></div>
+        <div class="ftw-loading-content">
+            <svg class="ftw-tia" viewBox="0 0 140 150" aria-hidden="true">
+                <defs><linearGradient id="ftwTiaBody" x1="0" y1="36" x2="0" y2="124" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFE066"/><stop offset=".6" stop-color="#FFC21A"/><stop offset="1" stop-color="#FF9F0A"/></linearGradient></defs>
+                <ellipse cx="70" cy="144" rx="38" ry="6" fill="#0B2447" fill-opacity=".18"/>
+                <path d="M74 2 56 34h14l-8 20 26-32H74l8-20z" fill="#FFF3A6" stroke="#1C4F86" stroke-width="5" stroke-linejoin="round"/>
+                <rect x="44" y="118" width="20" height="20" rx="9" fill="#F59200" stroke="#1C4F86" stroke-width="5"/>
+                <rect x="76" y="118" width="20" height="20" rx="9" fill="#F59200" stroke="#1C4F86" stroke-width="5"/>
+                <path d="M28 76Q12 60 16 38M112 76Q128 60 124 38" fill="none" stroke="#1C4F86" stroke-width="6" stroke-linecap="round"/>
+                <circle cx="16" cy="34" r="9" fill="#FFC21A" stroke="#1C4F86" stroke-width="5"/>
+                <circle cx="124" cy="34" r="9" fill="#FFC21A" stroke="#1C4F86" stroke-width="5"/>
+                <rect x="22" y="36" width="96" height="88" rx="30" fill="url(#ftwTiaBody)" stroke="#1C4F86" stroke-width="6"/>
+                <rect x="34" y="46" width="44" height="12" rx="6" fill="#fff" fill-opacity=".6"/>
+                <ellipse cx="54" cy="78" rx="11" ry="13" fill="#fff" stroke="#1C4F86" stroke-width="4"/>
+                <ellipse cx="86" cy="78" rx="11" ry="13" fill="#fff" stroke="#1C4F86" stroke-width="4"/>
+                <circle cx="56" cy="80" r="6" fill="#173B66"/><circle cx="88" cy="80" r="6" fill="#173B66"/>
+                <circle cx="58.5" cy="77" r="2.2" fill="#fff"/><circle cx="90.5" cy="77" r="2.2" fill="#fff"/>
+                <ellipse cx="40" cy="96" rx="7" ry="4.5" fill="#FF6F91" fill-opacity=".65"/>
+                <ellipse cx="100" cy="96" rx="7" ry="4.5" fill="#FF6F91" fill-opacity=".65"/>
+                <path d="M58 98Q70 114 82 98z" fill="#FF6F6F" stroke="#1C4F86" stroke-width="4" stroke-linejoin="round"/>
+            </svg>
+            <h1 class="ftw-title">FAST TO WIN</h1>
+            <div class="ftw-card">
+                <span class="ftw-card-title" data-en="Loading the game…">Đang tải trò chơi…</span>
+                <div class="ftw-bar" role="progressbar" aria-label="Tiến độ tải" data-en-label="Loading progress"><i></i></div>
+                <span class="ftw-tip"><span class="ftw-bulb" aria-hidden="true"></span><span data-en="Tip: look 2–3 numbers ahead to keep your streak going.">Mẹo: nhìn trước 2–3 số tiếp theo để giữ chuỗi dài hơn.</span></span>
+            </div>
+            <span class="ftw-note" data-en="The first load can take a few seconds · it is faster next time">Lần đầu có thể mất vài giây · lần sau tải nhanh hơn</span>
+        </div>
+    </div>
+    <script>
+        (function () {
+            var lang = (navigator.language || 'vi').toLowerCase();
+            if (lang.indexOf('vi') !== 0) {
+                document.documentElement.lang = 'en';
+                document.querySelectorAll('#fastToWinLoading [data-en]').forEach(function (el) { el.textContent = el.getAttribute('data-en'); });
+                document.querySelectorAll('#fastToWinLoading [data-en-label]').forEach(function (el) { el.setAttribute('aria-label', el.getAttribute('data-en-label')); });
+            }
+            window.fastToWinHideLoading = function () {
+                var el = document.getElementById('fastToWinLoading');
+                if (!el || el.classList.contains('done')) return;
+                el.classList.add('done');
+                setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 400);
+            };
+        })();
+    </script>
     <script src="/pwa.js"></script>
     <script src="/fast-to-win.js"></script>
 </body>

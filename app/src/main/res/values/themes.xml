@@ -1,4 +1,10 @@
 <resources>
 
-    <style name="Theme.FastToWin" parent="Theme.MaterialComponents.Light" />
+    <!-- Nền trời A1 trong lúc ứng dụng khởi động, trước khi Compose vẽ màn Splash. -->
+    <style name="Theme.FastToWin" parent="Theme.MaterialComponents.Light">
+        <item name="android:windowBackground">@color/fast_to_win_sky</item>
+        <item name="android:statusBarColor">@color/fast_to_win_sky</item>
+    </style>
+
+    <color name="fast_to_win_sky">#4FC8FF</color>
 </resources>

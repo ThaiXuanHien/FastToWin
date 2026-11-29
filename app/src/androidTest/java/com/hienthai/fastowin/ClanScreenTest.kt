@@ -1,5 +1,6 @@
 package com.hienthai.fastowin
 
+import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsEnabled
@@ -164,6 +165,9 @@ class ClanScreenTest {
         composeRule.onNodeWithTag("create_clan_dialog").assertIsDisplayed()
         composeRule.onNodeWithTag("create_clan_name").performTextInput("Tia Chớp")
         composeRule.onNodeWithTag("create_clan_description").performTextInput("Nhanh và chính xác")
+        // Bàn phím thu nhỏ hộp thoại; đóng nó để nút không bị đẩy ra ngoài vùng nhìn khi chạm.
+        closeSoftKeyboard()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("create_clan_submit").performScrollTo().assertIsEnabled().performClick()
 
         composeRule.runOnIdle {

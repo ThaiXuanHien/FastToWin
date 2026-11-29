@@ -1,5 +1,6 @@
 package com.hienthai.fastowin
 
+import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DeviceConfigurationOverride
@@ -197,6 +198,9 @@ class CriticalFlowsUiTest {
         }
 
         composeRule.onNodeWithTag("challenge_input").performTextInput(expected.code.lowercase())
+        // Bàn phím thu nhỏ hộp thoại; đóng nó để nút không bị đẩy ra ngoài vùng nhìn khi chạm.
+        closeSoftKeyboard()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("challenge_open").performScrollTo().assertIsEnabled().performClick()
 
         composeRule.runOnIdle { assertEquals(expected, openedChallenge) }
@@ -218,6 +222,9 @@ class CriticalFlowsUiTest {
         }
 
         composeRule.onNodeWithTag("challenge_input").performTextInput(locked.code)
+        // Bàn phím thu nhỏ hộp thoại; đóng nó để nút không bị đẩy ra ngoài vùng nhìn khi chạm.
+        closeSoftKeyboard()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("challenge_open").performScrollTo().assertIsEnabled().performClick()
 
         composeRule.onNodeWithText("Chế độ Combo mở khóa ở cấp 12.")

@@ -305,7 +305,15 @@ fun FastToWinApp(
                 reachable = serviceReachable == true,
                 serverClock = serviceObservation.serverClock
             ) {
-            if (serviceObservation.fullyClosed) {
+            // Màn khởi động A1 trong lúc chờ lần kiểm tra máy chủ đầu tiên (tối đa 2,5 giây).
+            var splashTimedOut by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                kotlinx.coroutines.delay(2_500)
+                splashTimedOut = true
+            }
+            if (serviceReachable == null && !splashTimedOut) {
+                com.hienthai.fastowin.ui.screens.SplashScreen()
+            } else if (serviceObservation.fullyClosed) {
                 ArcadeBackdrop(modifier = Modifier.fillMaxSize()) {
                     MaintenanceScreen(
                         message = serviceStatus?.localizedMaintenanceMessage(resolvedLanguage),

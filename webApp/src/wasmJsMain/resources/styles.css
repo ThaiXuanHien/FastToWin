@@ -105,3 +105,196 @@ noscript {
         scroll-behavior: auto !important;
     }
 }
+
+/* ---- Màn chờ tải A1 (#fastToWinLoading) ---- */
+@font-face {
+    font-family: "Baloo 2";
+    src: url("/composeResources/com.hienthai.fastowin.resources/font/baloo2_variable.ttf") format("truetype");
+    font-weight: 400 800;
+    font-display: swap;
+}
+
+#fastToWinLoading {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px;
+    box-sizing: border-box;
+    text-align: center;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: #173b66;
+    background: linear-gradient(180deg, #4fc8ff 0%, #7ad8ff 45%, #c4f0ff 100%);
+    transition: opacity .35s ease;
+}
+
+#fastToWinLoading.done {
+    opacity: 0;
+    pointer-events: none;
+}
+
+#fastToWinLoading .ftw-burst {
+    position: absolute;
+    left: 50%;
+    top: 46%;
+    width: 640px;
+    height: 640px;
+    margin: -320px 0 0 -320px;
+    border-radius: 50%;
+    background: repeating-conic-gradient(#ffffff40 0 10deg, transparent 10deg 20deg);
+    -webkit-mask: radial-gradient(circle, #000 5%, transparent 55%);
+    mask: radial-gradient(circle, #000 5%, transparent 55%);
+    animation: ftw-spin 30s linear infinite;
+}
+
+#fastToWinLoading .ftw-sun {
+    position: absolute;
+    right: 10%;
+    top: 12%;
+    width: 78px;
+    height: 78px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 40% 38%, #fff6b0, #ffd23f 60%, #ffb800);
+    box-shadow: 0 0 0 10px #fff3a655, 0 0 0 22px #fff3a62a;
+}
+
+#fastToWinLoading .ftw-cloud {
+    position: absolute;
+    left: -160px;
+    width: 140px;
+    height: 34px;
+    border-radius: 40px;
+    background: #ffffffd0;
+    animation: ftw-drift 26s linear infinite;
+}
+
+#fastToWinLoading .ftw-cloud::before,
+#fastToWinLoading .ftw-cloud::after {
+    content: "";
+    position: absolute;
+    border-radius: 50%;
+    background: inherit;
+}
+
+#fastToWinLoading .ftw-cloud::before { width: 54px; height: 54px; left: 22px; top: -26px; }
+#fastToWinLoading .ftw-cloud::after { width: 40px; height: 40px; left: 66px; top: -16px; }
+#fastToWinLoading .ftw-cloud-small { animation-delay: -12s; }
+
+#fastToWinLoading .ftw-hill {
+    position: absolute;
+    left: -50px;
+    right: -50px;
+    bottom: 0;
+    height: 200px;
+    background: #6fdc6a;
+    border-radius: 50% 50% 0 0 / 40% 40% 0 0;
+    box-shadow: inset 0 10px 0 #9cf08f;
+}
+
+#fastToWinLoading .ftw-hill2 {
+    position: absolute;
+    left: 50%;
+    right: -90px;
+    bottom: 0;
+    height: 160px;
+    background: #4fc64a;
+    border-radius: 50% 50% 0 0 / 50% 50% 0 0;
+}
+
+#fastToWinLoading .ftw-loading-content {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    width: 100%;
+    max-width: 460px;
+}
+
+#fastToWinLoading .ftw-tia {
+    width: 170px;
+    height: 182px;
+    animation: ftw-bob 2.4s ease-in-out infinite;
+}
+
+#fastToWinLoading .ftw-title {
+    margin: 0;
+    font: 800 clamp(36px, 12vw, 52px)/1 "Baloo 2", system-ui, sans-serif;
+    white-space: nowrap;
+    color: #fff;
+    text-shadow: -2px -2px 0 #1c4f86, 2px -2px 0 #1c4f86, -2px 2px 0 #1c4f86, 2px 2px 0 #1c4f86, 0 3px 0 #1c4f86;
+}
+
+#fastToWinLoading .ftw-card {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    text-align: left;
+    background: #fff;
+    border: 3px solid #1c4f86;
+    border-radius: 22px;
+    box-shadow: 0 5px 0 #1c4f86;
+}
+
+#fastToWinLoading .ftw-card-title {
+    font: 800 17px/1.2 "Baloo 2", system-ui, sans-serif;
+}
+
+#fastToWinLoading .ftw-bar {
+    height: 14px;
+    border-radius: 9px;
+    overflow: hidden;
+    background: #dbe9fb;
+    border: 2px solid #1c4f86;
+}
+
+#fastToWinLoading .ftw-bar > i {
+    display: block;
+    height: 100%;
+    width: 8%;
+    box-shadow: inset 0 3px 0 #ffffff66;
+    background: linear-gradient(#ffd84a, #ffb800);
+    animation: ftw-load 6s ease-in-out infinite alternate;
+}
+
+#fastToWinLoading .ftw-tip {
+    font-size: 12.5px;
+    line-height: 1.45;
+    font-weight: 600;
+    color: #46658f;
+}
+
+#fastToWinLoading .ftw-bulb {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: #e09a00;
+    box-shadow: 0 0 0 3px #ffe9a8;
+}
+
+#fastToWinLoading .ftw-note {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #173b66;
+}
+
+@keyframes ftw-spin { to { transform: rotate(360deg); } }
+@keyframes ftw-drift { from { transform: translateX(0); } to { transform: translateX(calc(100vw + 320px)); } }
+@keyframes ftw-load { from { width: 8%; } to { width: 92%; } }
+@keyframes ftw-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+
+@media (prefers-reduced-motion: reduce) {
+    #fastToWinLoading .ftw-burst,
+    #fastToWinLoading .ftw-cloud,
+    #fastToWinLoading .ftw-tia { animation: none; }
+    #fastToWinLoading .ftw-bar > i { animation: none; width: 60%; }
+}

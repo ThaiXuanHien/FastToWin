@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'fast-to-win-';
-const SHELL_CACHE = `${CACHE_PREFIX}shell-v10`;
+const SHELL_CACHE = `${CACHE_PREFIX}shell-v11`;
 const APP_SHELL = [
     '/',
     '/index.html',
