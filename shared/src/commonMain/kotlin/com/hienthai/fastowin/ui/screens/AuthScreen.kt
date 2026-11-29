@@ -1,5 +1,6 @@
 package com.hienthai.fastowin.ui.screens
 
+import com.hienthai.fastowin.ui.components.a1ShadowOffset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -289,7 +290,7 @@ private fun LoginContent(
                         localized(TextKey.PlayAsGuest),
                         style = MaterialTheme.typography.bodyMedium.copy(
                             fontWeight = FontWeight.Bold,
-                            shadow = Shadow(A1Palette.GreenDeep, Offset(0f, 4f), 0f)
+                            shadow = Shadow(A1Palette.GreenDeep, a1ShadowOffset(2.dp), 0f)
                         ),
                         color = Color.White
                     )
@@ -355,7 +356,7 @@ private fun AuthBrand(modifier: Modifier = Modifier) {
                     androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
                     androidx.compose.ui.text.style.LineHeightStyle.Trim.Both
                 ),
-                shadow = Shadow(A1Palette.Line, Offset(0f, 8f), 0f)
+                shadow = Shadow(A1Palette.Line, a1ShadowOffset(3.dp), 0f)
             ),
             outlineWidth = 5.dp,
             textAlign = TextAlign.Center,
@@ -365,7 +366,7 @@ private fun AuthBrand(modifier: Modifier = Modifier) {
             localized(TextKey.AuthTagline),
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontWeight = FontWeight.Bold,
-                shadow = Shadow(A1Palette.Line, Offset(0f, 4f), 0f)
+                shadow = Shadow(A1Palette.Line, a1ShadowOffset(2.dp), 0f)
             ),
             color = Color.White,
             textAlign = TextAlign.Center,

@@ -114,7 +114,7 @@ class LocalizedSocialShopUiTest {
             ShopScreen(progression = null, onClose = {})
         }
         composeRule.onNodeWithText("Cửa hàng").assertIsDisplayed()
-        composeRule.onNodeWithText("Giá hiển thị theo App Store / Google Play của bạn.").assertIsDisplayed()
+        composeRule.onNodeWithText("Giá hiển thị theo Google Play của bạn.").assertIsDisplayed()
     }
 
     @Test

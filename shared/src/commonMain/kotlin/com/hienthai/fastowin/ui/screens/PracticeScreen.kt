@@ -490,7 +490,7 @@ private fun PracticeResult(
                     if (onShareChallenge != null) {
                         onShareChallenge(challengeText)
                     } else {
-                        textSharer.share(challengeText, localization.text(TextKey.ShareChallengeSheetTitle)).onFailure {
+                        textSharer.share(challengeText, localization.text(TextKey.ShareChallengeSheetTitle), localization.text(TextKey.ChallengeCopiedNotice)).onFailure {
                             shareError = localization.text(TextKey.ShareSheetError)
                         }
                     }

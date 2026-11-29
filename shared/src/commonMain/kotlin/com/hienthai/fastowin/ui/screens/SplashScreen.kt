@@ -1,5 +1,6 @@
 package com.hienthai.fastowin.ui.screens
 
+import com.hienthai.fastowin.ui.components.a1ShadowOffset
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -98,7 +99,7 @@ fun SplashScreen(modifier: Modifier = Modifier, versionLabel: String? = remember
                         style = MaterialTheme.typography.displayLarge.copy(
                             fontSize = 50.sp,
                             lineHeight = 50.sp,
-                            shadow = Shadow(A1Palette.Line, Offset(0f, 8f), 0f)
+                            shadow = Shadow(A1Palette.Line, a1ShadowOffset(3.dp), 0f)
                         ),
                         outlineWidth = 5.dp,
                         textAlign = TextAlign.Center,
@@ -108,7 +109,7 @@ fun SplashScreen(modifier: Modifier = Modifier, versionLabel: String? = remember
                         localized(TextKey.AuthTagline),
                         style = MaterialTheme.typography.bodyLarge.copy(
                             fontWeight = FontWeight.Bold,
-                            shadow = Shadow(A1Palette.Line, Offset(0f, 4f), 0f)
+                            shadow = Shadow(A1Palette.Line, a1ShadowOffset(2.dp), 0f)
                         ),
                         color = Color.White,
                         textAlign = TextAlign.Center
@@ -123,7 +124,7 @@ fun SplashScreen(modifier: Modifier = Modifier, versionLabel: String? = remember
                         localized(TextKey.SplashVersion, "version" to it),
                         style = MaterialTheme.typography.bodySmall.copy(
                             fontSize = 12.5.sp,
-                            shadow = Shadow(A1Palette.GreenDeep, Offset(0f, 4f), 0f)
+                            shadow = Shadow(A1Palette.GreenDeep, a1ShadowOffset(2.dp), 0f)
                         ),
                         fontWeight = FontWeight.Bold,
                         color = Color.White

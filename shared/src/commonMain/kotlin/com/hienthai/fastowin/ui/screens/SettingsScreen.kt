@@ -93,6 +93,8 @@ import com.hienthai.fastowin.ui.components.A1BottomSheet
 import com.hienthai.fastowin.ui.components.A1OutlinedText
 import com.hienthai.fastowin.ui.components.AnnouncementActionButton
 import com.hienthai.fastowin.ui.components.ArcadeActionButton
+import com.hienthai.fastowin.ui.components.ArcadeDialog
+import com.hienthai.fastowin.ui.components.A1HeroTone
 import com.hienthai.fastowin.ui.components.ArcadeActionStyle
 import com.hienthai.fastowin.ui.components.ArcadeBackdrop
 import com.hienthai.fastowin.ui.components.ArcadeSegmentedControl
@@ -138,6 +140,16 @@ fun SettingsScreen(
     val uriHandler = LocalUriHandler.current
     val legalLanguage = LocalLocalization.current.language
     var showLanguageDialog by rememberSaveable { mutableStateOf(false) }
+    var showResetConfirmation by rememberSaveable { mutableStateOf(false) }
+    if (showResetConfirmation) {
+        ResetSettingsDialog(
+            onConfirm = {
+                showResetConfirmation = false
+                onPreferencesChange(resetToDefaults(preferences))
+            },
+            onDismiss = { showResetConfirmation = false }
+        )
+    }
     // Máy chưa từng hỏi quyền thông báo: giải thích trước (hộp thoại "Đừng bỏ lỡ trận nào") rồi mới để hệ điều hành hỏi.
     var showPushRationale by rememberSaveable { mutableStateOf(false) }
     if (showPushRationale) {
@@ -356,7 +368,7 @@ fun SettingsScreen(
                             Icons.Rounded.RestartAlt, SettingsTile.WHITE, localized(TextKey.SettingsResetDefaults),
                             showDivider = false,
                             modifier = Modifier.testTag("settings_reset"),
-                            onClick = { onPreferencesChange(AppPreferences()) }
+                            onClick = { showResetConfirmation = true }
                         ) {}
                     }
                     versionLabel?.let {
@@ -671,7 +683,8 @@ internal fun LanguageDialog(
             LanguageOption(
                 code = "system",
                 title = localized(TextKey.SystemLanguage),
-                subtitle = localized(TextKey.ResolvedSystemLanguage, "language" to systemLanguage.nativeName),
+                // Tiêu đề đã là "Theo hệ thống"; dòng phụ chỉ cần tên ngôn ngữ đang áp dụng.
+                subtitle = systemLanguage.nativeName,
                 isSelected = selection == "system"
             ) { onSelected("system") }
             selectableAppLanguages.forEach { language ->
@@ -729,4 +742,43 @@ private fun AppPushStatus.descriptionKey(): TextKey = when (this) {
     AppPushStatus.ERROR -> TextKey.PushErrorDescription
     AppPushStatus.UNSUPPORTED -> TextKey.PushUnsupportedDescription
     AppPushStatus.UNCONFIGURED -> TextKey.PushUnconfiguredDescription
+}
+
+/**
+ * Khôi phục âm thanh, rung, hiệu ứng, cỡ chữ và kiểu bàn cờ về mặc định. Giữ ngôn ngữ người chơi đã chọn,
+ * trạng thái đã xem hướng dẫn và bộ đếm lời nhắc bật thông báo (không phải "cài đặt" để khôi phục).
+ */
+internal fun resetToDefaults(current: AppPreferences): AppPreferences = AppPreferences(
+    hasCompletedTutorial = current.hasCompletedTutorial,
+    languageCode = current.languageCode,
+    pushOptInPromptCount = current.pushOptInPromptCount,
+    pushOptInLastPromptMillis = current.pushOptInLastPromptMillis
+)
+
+@Composable
+private fun ResetSettingsDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    ArcadeDialog(
+        title = localized(TextKey.SettingsResetTitle),
+        subtitle = localized(TextKey.SettingsResetDescription),
+        onDismissRequest = onDismiss,
+        heroIcon = Icons.Rounded.RestartAlt,
+        heroTone = A1HeroTone.BLUE,
+        modifier = Modifier.testTag("settings_reset_dialog")
+    ) {
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            ArcadeActionButton(
+                label = localized(TextKey.SettingsResetAction),
+                onClick = onConfirm,
+                style = ArcadeActionStyle.GOLD,
+                large = true,
+                modifier = Modifier.fillMaxWidth().testTag("settings_reset_confirm")
+            )
+            ArcadeActionButton(
+                label = localized(TextKey.Cancel),
+                onClick = onDismiss,
+                style = ArcadeActionStyle.OUTLINE,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
 }

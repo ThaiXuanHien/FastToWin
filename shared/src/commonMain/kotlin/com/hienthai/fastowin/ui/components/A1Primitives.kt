@@ -58,8 +58,19 @@ internal object A1ButtonDefaults {
     val Disabled = A1ButtonColors(Color(0xFFE3EAF3), Color(0xFFCBD6E4), Color(0xFF8AA0BC), Color(0xFF8AA0BC), Color(0xFF4F6685), null)
 }
 
+@androidx.compose.runtime.Composable
+@androidx.compose.runtime.ReadOnlyComposable
 internal fun a1TextShadow(color: Color?): Shadow? =
-    color?.let { Shadow(color = it, offset = Offset(0f, 4f), blurRadius = 0f) }
+    color?.let { Shadow(color = it, offset = a1ShadowOffset(2.dp), blurRadius = 0f) }
+
+/**
+ * Độ lệch bóng chữ tính theo dp (thiết kế: text-shadow 0 2px 0). Shadow của Compose nhận pixel thật,
+ * nên ghi số pixel cố định sẽ khiến bóng dày gấp ~3 lần trên web (mật độ 1x) so với điện thoại.
+ */
+@androidx.compose.runtime.Composable
+@androidx.compose.runtime.ReadOnlyComposable
+fun a1ShadowOffset(y: androidx.compose.ui.unit.Dp): Offset =
+    Offset(0f, with(androidx.compose.ui.platform.LocalDensity.current) { y.toPx() })
 
 /** Độ dày viền và độ cao đế chuẩn của A1. */
 object A1Dimens {

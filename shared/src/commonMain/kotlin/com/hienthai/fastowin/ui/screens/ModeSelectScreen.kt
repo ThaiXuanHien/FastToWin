@@ -1,5 +1,7 @@
 package com.hienthai.fastowin.ui.screens
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -110,8 +112,29 @@ fun ModeSelectContent(
                     itemTestTag = { "play_kind:${PlayKind.entries[it].name}" }
                 )
         }
+        val gridScroll = rememberScrollState()
         Column(
-            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 12.dp),
+            modifier = Modifier
+                .weight(1f)
+                // Còn thẻ phía dưới thì làm mờ mép dưới, để hàng bị cắt đọc ra là "cuộn tiếp" chứ không phải bị che.
+                .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    if (gridScroll.canScrollForward) {
+                        val fade = 36.dp.toPx()
+                        drawRect(
+                            brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                                0f to Color.Black, 1f to Color.Transparent,
+                                startY = size.height - fade, endY = size.height
+                            ),
+                            topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - fade),
+                            size = androidx.compose.ui.geometry.Size(size.width, fade),
+                            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn
+                        )
+                    }
+                }
+                .verticalScroll(gridScroll)
+                .padding(top = 4.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Chú thích cuộn cùng lưới; chỉ thanh chọn kiểu trận đứng cố định.

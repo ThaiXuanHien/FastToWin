@@ -1,5 +1,6 @@
 package com.hienthai.fastowin.ui.screens
 
+import com.hienthai.fastowin.ui.components.a1ShadowOffset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -357,7 +358,7 @@ private fun MiniTile(number: String, state: TileState, modifier: Modifier) {
                 .background(Brush.verticalGradient(listOf(A1Palette.Green1, A1Palette.Green2)), shape),
             contentAlignment = Alignment.Center
         ) {
-            Text(text = number, style = textStyle.copy(shadow = Shadow(A1Palette.GreenDeep, Offset(0f, 4f), 0f)), color = Color.White)
+            Text(text = number, style = textStyle.copy(shadow = Shadow(A1Palette.GreenDeep, a1ShadowOffset(2.dp), 0f)), color = Color.White)
         }
         TileState.IDLE -> Box(modifier.height(53.dp).a1Card(radius = 15.dp, depth = 5.dp), contentAlignment = Alignment.Center) {
             Text(text = number, style = textStyle, color = A1Palette.Ink)
@@ -424,7 +425,7 @@ private fun OnSkyTitle(text: String, fontSize: Int) {
         style = MaterialTheme.typography.headlineLarge.copy(
             fontSize = fontSize.sp,
             lineHeight = (fontSize * 1.1f).sp,
-            shadow = Shadow(A1Palette.Line, Offset(0f, 4f), 0f)
+            shadow = Shadow(A1Palette.Line, a1ShadowOffset(2.dp), 0f)
         ),
         color = Color.White,
         textAlign = TextAlign.Center,

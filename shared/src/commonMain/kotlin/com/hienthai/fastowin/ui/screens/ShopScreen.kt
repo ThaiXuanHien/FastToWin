@@ -128,7 +128,7 @@ fun ShopScreen(
             icon = { A1GemIcon(size = 54.dp) },
             title = localized(TextKey.GemAmount, "count" to groupThousands(gemPackage.gems.toLong())),
             subtitle = if (gemPackage.featured) localized(TextKey.ShopMostPopular) else null,
-            note = localized(TextKey.ShopPaymentNote),
+            note = localized(TextKey.ShopPaymentNote, "store" to storeDisplayName(billingState.platform)),
             confirmLabel = localized(TextKey.ShopBuyWithPrice, "price" to price),
             confirmTag = "gem_purchase_confirm",
             sheetTag = "gem_purchase_confirmation",
@@ -275,7 +275,11 @@ private fun GemStore(
             Modifier.fillMaxWidth().a1Card(depth = 0.dp, background = Color(0xFFF5FAFF)).padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            ShopInfoRow(Icons.Rounded.Info, A1Palette.Blue2, localized(TextKey.ShopPriceNote))
+            // Apple 2.3.10: bản iOS chỉ nhắc App Store, bản Android chỉ nhắc Google Play; web không bán Gem.
+            if (billingState.error?.key != TextKey.BillingWebUnsupported) {
+                ShopInfoRow(Icons.Rounded.Info, A1Palette.Blue2,
+                    localized(TextKey.ShopPriceNote, "store" to storeDisplayName(billingState.platform)))
+            }
             ShopInfoRow(Icons.Rounded.VerifiedUser, A1Palette.Green2, localized(TextKey.ShopGemsInstant))
         }
         if (onOpenPurchaseHistory != null) {
@@ -598,4 +602,10 @@ internal fun ShopSuccessDialog(
 internal fun groupThousands(value: Long): String {
     val raw = kotlin.math.abs(value).toString().reversed().chunked(3).joinToString(".").reversed()
     return if (value < 0) "-$raw" else raw
+}
+
+/** Tên cửa hàng ứng dụng đúng với nền tảng đang chạy (tên riêng, không dịch). */
+internal fun storeDisplayName(platform: com.hienthai.fastowin.protocol.StorePlatform): String = when (platform) {
+    com.hienthai.fastowin.protocol.StorePlatform.APP_STORE -> "App Store"
+    com.hienthai.fastowin.protocol.StorePlatform.GOOGLE_PLAY -> "Google Play"
 }

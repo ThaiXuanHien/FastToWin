@@ -1,5 +1,6 @@
 package com.hienthai.fastowin.ui.screens
 
+import com.hienthai.fastowin.ui.components.a1ShadowOffset
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -541,7 +542,7 @@ private fun ResultRibbon(text: String, tone: RibbonTone, modifier: Modifier = Mo
             style = MaterialTheme.typography.displayMedium.copy(
                 fontSize = 32.sp,
                 lineHeight = 40.sp,
-                shadow = Shadow(tone.edge, Offset(0f, 7f), 0f)
+                shadow = Shadow(tone.edge, a1ShadowOffset(3.dp), 0f)
             ),
             color = Color.White,
             textAlign = TextAlign.Center,

@@ -853,7 +853,8 @@ fun ClanDetailView(
                 if (selectedTab == 0) overview(Modifier.weight(1f).fillMaxWidth(), true)
                 else {
                     clanTabs(Modifier.padding(top = 12.dp))
-                    chatPanel(Modifier.weight(1f).fillMaxWidth().padding(top = 12.dp, bottom = 12.dp))
+                    // Chừa chỗ cho nút Chơi nhô lên khỏi thanh tab dưới (~24dp) để ô nhập không bị sát/che.
+                    chatPanel(Modifier.weight(1f).fillMaxWidth().padding(top = 12.dp, bottom = 32.dp))
                 }
             }
         }

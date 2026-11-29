@@ -103,6 +103,8 @@ import com.hienthai.fastowin.ui.screens.LobbyScreen
 import com.hienthai.fastowin.ui.screens.ProfileScreen
 import com.hienthai.fastowin.ui.screens.rememberProfileEditorState
 import com.hienthai.fastowin.ui.screens.ProfileSection
+import com.hienthai.fastowin.ui.screens.ACCOUNT_PAGE_DEVICES
+import com.hienthai.fastowin.ui.screens.ACCOUNT_PAGE_SECURITY
 import com.hienthai.fastowin.ui.screens.ProfileSectionScreen
 import com.hienthai.fastowin.ui.screens.LeaderboardScreen
 import com.hienthai.fastowin.ui.screens.LeaderboardSeasonTag
@@ -558,6 +560,10 @@ private fun GameContent(
     var showPracticeModePicker by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showSeasonHistory by rememberSaveable { mutableStateOf(false) }
+    /** Trang con của tab Tôi đang mở: ACCOUNT_PAGE_DEVICES / ACCOUNT_PAGE_SECURITY. */
+    var accountPage by rememberSaveable { mutableStateOf<String?>(null) }
+    /** Bạn bè mở từ tab Tôi: Back quay về Tôi chứ không về Trang chủ. */
+    var friendsOpenedFromProfile by rememberSaveable { mutableStateOf(false) }
     var showGiftMailbox by rememberSaveable(accountUserId) { mutableStateOf(false) }
     LaunchedEffect(showGiftMailbox, mailboxController) {
         if (showGiftMailbox) mailboxController?.open()
@@ -694,6 +700,7 @@ private fun GameContent(
         savedPracticeRoute = null
     }
     val closeLocalScreens = {
+        accountPage = null
         showClanRace = false
         selectedAnnouncementId = null
         showAnnouncementUpdate = false
@@ -1200,9 +1207,12 @@ private fun GameContent(
     }
     val openFriendsTab = {
         if (isGuest) onUpgradeGuest() else {
+            val fromProfile = state.isProfileOpen
             navigateToAppRoute("/friends") {
                 profileSection = null
                 showSeasonHistory = false
+                accountPage = null
+                friendsOpenedFromProfile = fromProfile
                 controller.openFriends()
             }
         }
@@ -1212,6 +1222,7 @@ private fun GameContent(
             navigateToAppRoute("/account") {
                 profileSection = null
                 showSeasonHistory = false
+                accountPage = null
                 controller.backToModeSelection()
                 controller.openProfile()
             }
@@ -1500,7 +1511,15 @@ private fun GameContent(
             }
             route == "/account" -> {
                 closeLocalScreens()
+                accountPage = null
                 openRequestedAccount()
+            }
+            route == "/account/$ACCOUNT_PAGE_DEVICES" || route == "/account/$ACCOUNT_PAGE_SECURITY" -> {
+                closeLocalScreens()
+                if (isGuest) onUpgradeGuest() else {
+                    if (!state.isProfileOpen) openRequestedAccount()
+                    accountPage = route.substringAfter("/account/")
+                }
             }
             requestedHomeSection != null -> {
                 val canonicalRoute = checkNotNull(homeProfileSectionRoute(requestedHomeSection)) +
@@ -1734,6 +1753,7 @@ private fun GameContent(
         showSeasonHistory -> "/season-history"
         state.isFriendsOpen -> "/friends"
         state.isLeaderboardOpen -> "/leaderboard"
+        state.isProfileOpen && accountPage != null -> "/account/$accountPage"
         state.isProfileOpen -> "/account"
         state.isShopOpen -> "/shop"
         state.isClanOpen -> state.viewedLeaderboardClanId?.let { "/clan/$it" } ?: "/clan"
@@ -2046,7 +2066,13 @@ private fun GameContent(
 
                 state.isFriendsOpen -> FriendsScreen(
                     state = state,
-                    onBack = { navigateBack(controller::closeFriends) },
+                    onBack = {
+                        navigateBack {
+                            controller.closeFriends()
+                            if (friendsOpenedFromProfile) controller.openProfile()
+                            friendsOpenedFromProfile = false
+                        }
+                    },
                     onRefresh = controller::openFriends,
                     onSendRequest = controller::sendFriendRequest,
                     onRespondRequest = controller::respondFriendRequest,
@@ -2181,7 +2207,12 @@ private fun GameContent(
                     onOpenSection = openOwnProfileSection,
                     showBackButton = !showTopLevelNavigation,
                     modifier = contentModifier,
-                    profileEditState = profileEditor
+                    profileEditState = profileEditor,
+                    accountPage = accountPage,
+                    onAccountPageChange = { page ->
+                        if (page == null) navigateBack { accountPage = null }
+                        else navigateToAppRoute("/account/$page") { accountPage = page }
+                    }
                 ) }
                 
                 state.isClanOpen -> TopLevelTabIfNeeded(
@@ -2379,7 +2410,8 @@ private fun GameContent(
                                 deepLink = deepLink ?: buildRoomDeepLink(roomId),
                                 localization = localization
                             ),
-                            localization.text(TextKey.ShareRoom)
+                            localization.text(TextKey.ShareRoom),
+                            localization.text(TextKey.RoomInviteCopiedNotice)
                         )
                     },
                     onResolveRoomLink = controller::resolvePendingRoomLink,

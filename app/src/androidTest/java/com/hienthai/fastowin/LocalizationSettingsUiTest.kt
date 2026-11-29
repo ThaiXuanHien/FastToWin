@@ -1,7 +1,9 @@
 package com.hienthai.fastowin
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -71,7 +73,10 @@ class LocalizationSettingsUiTest {
         renderSettings(systemLanguageTags = listOf("ja-JP"))
 
         composeRule.onNodeWithTag("language_setting").performScrollTo().performClick()
-        composeRule.onNodeWithText("Theo hệ thống · English").performScrollTo().assertIsDisplayed()
+        // Dòng "Theo hệ thống" ghi tên ngôn ngữ thật sự được dùng (tiếng Nhật không hỗ trợ nên về English).
+        composeRule.onNodeWithTag("language_option_system").performScrollTo()
+            .assertIsDisplayed()
+            .assert(hasText("English", substring = true))
     }
 
     @Test

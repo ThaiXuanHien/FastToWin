@@ -56,6 +56,9 @@ import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Devices
+import androidx.compose.material.icons.rounded.WifiOff
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -213,6 +216,18 @@ import com.hienthai.fastowin.ui.theme.ArcadeSuccess
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/**
+ * Elo hiển thị cùng bậc hạng: Elo mùa hiện tại khi đã xong phân hạng (khớp Xếp hạng và Lịch sử mùa),
+ * nếu chưa có mùa hoặc đang phân hạng thì dùng Elo tổng.
+ */
+internal fun PlayerProfileSnapshot.displayedRating(): Int =
+    progression?.season?.takeIf { it.placementMatchesPlayed >= it.placementMatchesRequired }?.rating
+        ?: statistics.eloRating
+
+/** Trang con của tab Tôi có đường dẫn riêng (/account/devices, /account/security). */
+const val ACCOUNT_PAGE_DEVICES = "devices"
+const val ACCOUNT_PAGE_SECURITY = "security"
+
 enum class ProfileSection {
     STATISTICS,
     WALLET,
@@ -273,7 +288,11 @@ fun ProfileScreen(
         com.hienthai.fastowin.platform.ImagePicker(onImageSelected, content)
     },
     modifier: Modifier = Modifier,
-    profileEditState: ProfileEditorState? = null
+    profileEditState: ProfileEditorState? = null,
+    /** Trang con đang mở ("devices" / "security"); null khi do màn này tự giữ trạng thái. */
+    accountPage: String? = null,
+    /** Khi có, việc mở/đóng trang con đi qua điều hướng của app (để Back trình duyệt quay về Tôi). */
+    onAccountPageChange: ((String?) -> Unit)? = null
 ) {
     SystemBackHandler(enabled = showBackButton, onBack = onBack)
     val profile = if (isExternalProfile) profileOverride else state.profile
@@ -283,8 +302,15 @@ fun ProfileScreen(
     val editor = profileEditState ?: rememberProfileEditorState(profile?.userId, state.profileNotice)
     val isEditing = editor.isEditing
     var displayName by editor::displayName
-    var showAccountSecurity by remember { mutableStateOf(false) }
-    var showAccountSessions by remember { mutableStateOf(false) }
+    var localAccountPage by remember { mutableStateOf<String?>(null) }
+    val currentAccountPage = if (onAccountPageChange != null) accountPage else localAccountPage
+    val setAccountPage: (String?) -> Unit = onAccountPageChange ?: { localAccountPage = it }
+    val showAccountSecurity = currentAccountPage == ACCOUNT_PAGE_SECURITY
+    val showAccountSessions = currentAccountPage == ACCOUNT_PAGE_DEVICES
+    // Tải danh sách thiết bị mỗi lần trang mở, kể cả khi mở thẳng bằng đường dẫn hoặc Back/Forward.
+    LaunchedEffect(showAccountSessions && !isExternalProfile) {
+        if (showAccountSessions && !isExternalProfile) onLoadSessions()
+    }
     var showLogoutConfirmation by remember { mutableStateOf(false) }
     var showDeleteAccount by remember { mutableStateOf(false) }
     val avatarSelection = editor.avatarSelection
@@ -299,7 +325,7 @@ fun ProfileScreen(
             error = accountError,
             onDismiss = {
                 if (!isAccountLoading) {
-                    showAccountSecurity = false
+                    setAccountPage(null)
                     onClearAccountFeedback()
                 }
             },
@@ -329,7 +355,7 @@ fun ProfileScreen(
             onRevokeAllSessions = onRevokeAllSessions,
             onDismiss = {
                 if (!areSessionsLoading) {
-                    showAccountSessions = false
+                    setAccountPage(null)
                     onClearAccountFeedback()
                 }
             }
@@ -402,15 +428,17 @@ fun ProfileScreen(
                 }
             )
         }
-        if (isProfileLoading && profile == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val disconnected = state.connectionStatus != com.hienthai.fastowin.state.ConnectionStatus.CONNECTED
+        // Mất mạng: yêu cầu tải hồ sơ chỉ chạy lại khi có kết nối, nên không quay vòng mãi mà báo rõ trạng thái.
+        if (isProfileLoading && profile == null && !disconnected) {
+            Box(Modifier.fillMaxWidth().heightIn(min = 240.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
             return@Column
         }
 
         if (profile == null) {
-            Text(localized(TextKey.ProfileLoadError))
+            ProfileUnavailableCard(offline = disconnected, onRetry = onRefresh)
             return@Column
         }
         val progression = profile.progression
@@ -545,7 +573,7 @@ fun ProfileScreen(
                 stats = listOf(
                     localized(TextKey.Matches) to profile.statistics.totalMatches.toString(),
                     localized(TextKey.Wins) to profile.statistics.wins.toString(),
-                    "Elo" to profile.statistics.eloRating.toString()
+                    "Elo" to profile.displayedRating().toString()
                 )
             )
             Text(localized(TextKey.FeaturedAchievements), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
@@ -598,12 +626,11 @@ fun ProfileScreen(
                         ProfileTile.WHITE, onClick = onOpenSettings),
                     ProfileMenuItem("profile_sessions", Icons.Rounded.Devices, localized(TextKey.LoginDevices), ProfileTile.WHITE) {
                         onClearAccountFeedback()
-                        showAccountSessions = true
-                        onLoadSessions()
+                        setAccountPage(ACCOUNT_PAGE_DEVICES)
                     },
                     ProfileMenuItem("profile_security", Icons.Rounded.Lock, localized(TextKey.AccountSecurity), ProfileTile.WHITE) {
                         onClearAccountFeedback()
-                        showAccountSecurity = true
+                        setAccountPage(ACCOUNT_PAGE_SECURITY)
                     },
                     ProfileMenuItem("profile_logout", Icons.AutoMirrored.Rounded.Logout, localized(TextKey.Logout),
                         ProfileTile.WHITE, showChevron = false) { showLogoutConfirmation = true }
@@ -780,7 +807,7 @@ private fun ProfileIdentityPanel(
             }
             sessionStartedAtMillis.takeIf { !isExternalProfile }?.let { CurrentSessionDuration(it) }
         }
-        ProfileTierBox(profile.statistics.eloRating)
+        ProfileTierBox(profile.displayedRating())
     }
 }
 
@@ -1685,6 +1712,7 @@ private fun SessionRow(session: AccountSessionSnapshot, showDivider: Boolean, en
 private fun sessionDeviceLabel(platform: String?): String = when (platform?.lowercase()) {
     "android" -> "Android"
     "ios" -> "iPhone / iPad"
+    "web" -> localized(TextKey.WebBrowserDevice)
     else -> localized(TextKey.UnknownDevice)
 }
 
@@ -2271,4 +2299,35 @@ private fun CosmeticSnapshot.legacyUnlockRequirement(): String? = when (id) {
     "title_diligent" -> localized(TextKey.UnlockDiligentTitle)
     DAILY_CHECK_IN_AVATAR_ID -> localized(TextKey.UnlockCheckInAvatar)
     else -> null
+}
+
+/** Thẻ A1 khi chưa có hồ sơ: mất kết nối (chờ tự kết nối lại) hoặc tải lỗi, kèm nút Thử lại. */
+@Composable
+private fun ProfileUnavailableCard(offline: Boolean, onRetry: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().a1Card().padding(20.dp).testTag("profile_unavailable"),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Icon(
+            if (offline) Icons.Rounded.WifiOff else Icons.Rounded.ErrorOutline,
+            contentDescription = null,
+            tint = A1Palette.Muted,
+            modifier = Modifier.size(40.dp)
+        )
+        Text(
+            localized(if (offline) TextKey.ProfileOfflineMessage else TextKey.ProfileLoadError),
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = A1Palette.Ink,
+            textAlign = TextAlign.Center
+        )
+        ArcadeActionButton(
+            label = localized(TextKey.Retry),
+            onClick = onRetry,
+            icon = Icons.Rounded.Refresh,
+            style = ArcadeActionStyle.OUTLINE,
+            modifier = Modifier.fillMaxWidth().testTag("profile_retry")
+        )
+    }
 }

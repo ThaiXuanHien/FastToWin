@@ -151,6 +151,9 @@ internal fun HomeDashboard(
     serverUrl: String = "",
     onQuickMatch: (GameMode, MatchType) -> Unit,
     onOpenRooms: () -> Unit,
+    /** Nút "Tạo phòng" / "Vào phòng": mở danh sách phòng kèm bảng tạo phòng hoặc ô nhập mã. */
+    onCreateRoom: () -> Unit = onOpenRooms,
+    onJoinRoomByCode: () -> Unit = onOpenRooms,
     onOpenFriends: () -> Unit,
     onOpenLeaderboard: () -> Unit,
     onOpenProfile: () -> Unit,
@@ -196,7 +199,7 @@ internal fun HomeDashboard(
     val equippedFrameId = profile?.progression?.cosmetics?.firstOrNull {
         it.type == CosmeticType.FRAME && it.equipped
     }?.id ?: state.player.frameId
-    val elo = profile?.statistics?.eloRating
+    val elo = profile?.displayedRating()
     val rank = state.leaderboard?.homeRank()
     val onlineFriends = state.social.friends.count { it.presence != FriendPresence.OFFLINE }
     val openSocial = if (isGuest) onUpgradeGuest else onOpenFriends
@@ -393,7 +396,7 @@ internal fun HomeDashboard(
                     label = localized(TextKey.CreateRoom),
                     icon = Icons.Default.AddCircle,
                     style = ArcadeActionStyle.PRIMARY,
-                    onClick = onOpenRooms,
+                    onClick = onCreateRoom,
                     enabled = newOnlineIntentAllowed,
                     modifier = m.testTag("home_action:create_room")
                 )
@@ -403,7 +406,7 @@ internal fun HomeDashboard(
                     label = localized(TextKey.HomeJoinRoom),
                     icon = Icons.AutoMirrored.Filled.Login,
                     style = ArcadeActionStyle.SPECIAL,
-                    onClick = onOpenRooms,
+                    onClick = onJoinRoomByCode,
                     enabled = newOnlineIntentAllowed,
                     modifier = m.testTag("home_action:join_room")
                 )

@@ -5,6 +5,7 @@ import com.hienthai.fastowin.protocol.UgcTargetType
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -367,7 +368,9 @@ fun FriendsScreen(
                             SocialCard(
                                 title = localized(TextKey.FriendList),
                                 meta = {
-                                    Text(state.social.friends.size.toString(), style = MaterialTheme.typography.titleSmall, color = A1Palette.Muted)
+                                    // Số bạn bè to bằng tiêu đề "Danh sách bạn bè".
+                                    Text(state.social.friends.size.toString(), style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
+                                        color = A1Palette.Muted, modifier = Modifier.testTag("friend_list_count"))
                                 }
                             ) {
                                 if (state.social.friends.isEmpty()) {
@@ -407,7 +410,7 @@ fun FriendsScreen(
                             item(key = "outgoing_requests") {
                                 SocialCard(
                                     title = localized(TextKey.PendingReplies),
-                                    meta = { Text(state.social.outgoingRequests.size.toString(), style = MaterialTheme.typography.titleSmall, color = A1Palette.Muted) }
+                                    meta = { Text(state.social.outgoingRequests.size.toString(), style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp), color = A1Palette.Muted) }
                                 ) {
                                     val visible = state.social.outgoingRequests.take(visibleOutgoingRequestCount)
                                     visible.forEachIndexed { index, request ->
@@ -417,11 +420,13 @@ fun FriendsScreen(
                                             subtitle = localized(TextKey.SentFriendInvitation, "code" to request.playerCode),
                                             showDivider = index < visible.lastIndex
                                         ) {
+                                            // Nút vừa chữ: không chiếm hết hàng, chừa chỗ hiện tên người được mời.
                                             ArcadeActionButton(
                                                 label = localized(TextKey.Cancel),
                                                 onClick = { onCancelRequest(request.requestId) },
                                                 style = ArcadeActionStyle.OUTLINE,
-                                                compact = true
+                                                compact = true,
+                                                modifier = Modifier.width(IntrinsicSize.Max).testTag("outgoing_request_cancel:${request.requestId}")
                                             )
                                         }
                                     }
@@ -444,7 +449,7 @@ fun FriendsScreen(
                             item(key = "blocked_players") {
                                 SocialCard(
                                     title = localized(TextKey.BlockedPlayers),
-                                    meta = { Text(state.social.blockedPlayers.size.toString(), style = MaterialTheme.typography.titleSmall, color = A1Palette.Muted) }
+                                    meta = { Text(state.social.blockedPlayers.size.toString(), style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp), color = A1Palette.Muted) }
                                 ) {
                                     val visible = state.social.blockedPlayers.take(visibleBlockedPlayerCount)
                                     visible.forEachIndexed { index, player ->

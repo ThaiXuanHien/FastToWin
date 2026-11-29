@@ -193,8 +193,10 @@ fun LobbyScreen(
 ) {
     val hasBottomNavigation = state.lobbyStage == LobbyStage.SELECT_MODE ||
         state.lobbyStage == LobbyStage.ROOM_BROWSER
-    // Tab "Chơi" (A1) mở màn Chọn chế độ ngay trên sảnh; Tạo/Vào phòng ở Trang chủ vẫn mở danh sách phòng.
+    // Tab "Chơi" (A1) mở màn Chọn chế độ ngay trên sảnh.
     var showModeSelect by rememberSaveable { mutableStateOf(false) }
+    // Tạo/Vào phòng ở Trang chủ: mở danh sách phòng rồi bật luôn bảng tạo phòng hoặc ô nhập mã.
+    var pendingRoomAction by rememberSaveable { mutableStateOf<RoomBrowserAction?>(null) }
     val modeSelectVisible = showModeSelect && state.lobbyStage == LobbyStage.SELECT_MODE
     val displayName = (state.profile?.displayName ?: state.player.name).ifBlank { localized(TextKey.Player) }
     val localization = LocalLocalization.current
@@ -303,6 +305,8 @@ fun LobbyScreen(
                     serverUrl = serverUrl,
                     onQuickMatch = onStartMatchmaking,
                     onOpenRooms = openRoomBrowserAction,
+                    onCreateRoom = { pendingRoomAction = RoomBrowserAction.CREATE; openRoomBrowserAction() },
+                    onJoinRoomByCode = { pendingRoomAction = RoomBrowserAction.JOIN_CODE; openRoomBrowserAction() },
                     onOpenFriends = onOpenFriends,
                     onOpenLeaderboard = if (isGuest) onUpgradeGuest else onOpenLeaderboard,
                     onOpenProfile = onOpenProfile,
@@ -341,7 +345,9 @@ fun LobbyScreen(
                     isGuest = isGuest,
                     onUpgradeGuest = onUpgradeGuest,
                     onResolveRoomLink = onResolveRoomLink,
-                    onPlayQuotaExhausted = onPlayQuotaExhausted
+                    onPlayQuotaExhausted = onPlayQuotaExhausted,
+                    pendingAction = pendingRoomAction,
+                    onPendingActionConsumed = { pendingRoomAction = null }
                 )
                 LobbyStage.ROOM_WAITING -> RoomWaiting(
                     state = state,
@@ -647,6 +653,9 @@ private fun NameEntry(onContinue: (String) -> Unit) {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
+/** Việc cần làm ngay khi danh sách phòng mở từ nút ở Trang chủ. */
+enum class RoomBrowserAction { CREATE, JOIN_CODE }
+
 @Composable
 private fun RoomBrowser(
     state: GameState,
@@ -660,13 +669,23 @@ private fun RoomBrowser(
     isGuest: Boolean,
     onUpgradeGuest: () -> Unit,
     onResolveRoomLink: (String?) -> Unit,
-    onPlayQuotaExhausted: () -> Unit
+    onPlayQuotaExhausted: () -> Unit,
+    pendingAction: RoomBrowserAction? = null,
+    onPendingActionConsumed: () -> Unit = {}
 ) {
     val localization = LocalLocalization.current
     var selectedRoom by remember { mutableStateOf<AvailableRoom?>(null) }
     val newIntentAllowed = LocalNewOnlineIntentAllowed.current
     var showCreateSheet by remember { mutableStateOf(false) }
     var showJoinCode by remember { mutableStateOf(false) }
+    LaunchedEffect(pendingAction) {
+        when (pendingAction) {
+            RoomBrowserAction.CREATE -> showCreateSheet = true
+            RoomBrowserAction.JOIN_CODE -> showJoinCode = true
+            null -> return@LaunchedEffect
+        }
+        onPendingActionConsumed()
+    }
     var searchQuery by remember { mutableStateOf("") }
     var matchTypeFilter by remember { mutableStateOf<MatchType?>(null) }
     val filteredRooms = remember(state.availableRooms, searchQuery, matchTypeFilter) {

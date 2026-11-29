@@ -130,7 +130,8 @@ private val A1PurpleWash = Color(0xFFECE3FF)
 fun TournamentFriendInviteRow(
     friend: com.hienthai.fastowin.protocol.FriendSnapshot,
     onInvite: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    invited: Boolean = false
 ) {
     Row(
         modifier = modifier
@@ -156,13 +157,20 @@ fun TournamentFriendInviteRow(
             )
             FriendPresenceIndicator(friend.presence)
         }
-        ArcadeActionButton(
-            label = localized(TextKey.InviteAction),
-            onClick = { onInvite(friend.userId) },
-            icon = Icons.Rounded.GroupAdd,
-            compact = true,
-            modifier = Modifier.width(IntrinsicSize.Max).widthIn(min = 88.dp).testTag("tournament_invite_${friend.userId}")
-        )
+        // Bạn đang ở phòng/giải khác thì máy chủ sẽ từ chối lời mời: hiện nhãn "Đang bận" thay vì nút.
+        when {
+            invited -> A1Tag(localized(TextKey.InviteSent), A1TagTone.GREEN,
+                modifier = Modifier.testTag("tournament_invited_${friend.userId}"))
+            !isInvitablePresence(friend.presence) -> A1Tag(localized(TextKey.FriendBusyShort), A1TagTone.INK,
+                modifier = Modifier.testTag("tournament_invite_busy_${friend.userId}"))
+            else -> ArcadeActionButton(
+                label = localized(TextKey.InviteAction),
+                onClick = { onInvite(friend.userId) },
+                icon = Icons.Rounded.GroupAdd,
+                compact = true,
+                modifier = Modifier.width(IntrinsicSize.Max).widthIn(min = 88.dp).testTag("tournament_invite_${friend.userId}")
+            )
+        }
     }
 }
 
@@ -1050,12 +1058,21 @@ private fun ActiveTournamentContent(
         val availableFriends = state.social.friends.filter { friend -> tournament.players.none { it.playerId == friend.userId } }
         if (registrationOpen && tournament.players.size < tournament.maxPlayers) {
             SectionLabel(localized(TextKey.InviteFriends))
+            // Lỗi mời (bạn đang bận, giải đã đủ…) hiện ngay trên danh sách, không nằm khuất ở đầu trang.
+            state.error?.let { MessageCard(it, isError = true) }
             if (availableFriends.isEmpty()) {
                 InfoCard(localized(TextKey.TournamentInviteEmpty), Modifier.testTag("tournament_invite_empty"))
             } else {
+                var invitedIds by remember(tournament.tournamentId) { mutableStateOf(emptySet<String>()) }
+                LaunchedEffect(state.error) { if (state.error != null) invitedIds = emptySet() }
                 Column(Modifier.fillMaxWidth().a1Card().padding(vertical = 4.dp)) {
                     availableFriends.forEachIndexed { index, friend ->
-                        TournamentFriendInviteRow(friend = friend, onInvite = onInvite, modifier = Modifier.a1DashedDivider(index < availableFriends.lastIndex))
+                        TournamentFriendInviteRow(
+                            friend = friend,
+                            onInvite = { id -> invitedIds = invitedIds + id; onInvite(id) },
+                            modifier = Modifier.a1DashedDivider(index < availableFriends.lastIndex),
+                            invited = friend.userId in invitedIds
+                        )
                     }
                 }
             }

@@ -32,15 +32,55 @@ actual fun rememberResultImageSharer(): ResultImageSharer = remember {
 
 @Composable
 actual fun rememberTextSharer(): TextSharer = remember {
-    TextSharer { text, title -> runCatching { shareOrCopyText(text, title) } }
+    TextSharer { text, title, copiedNotice -> runCatching { shareOrCopyText(text, title, copiedNotice) } }
 }
 
-private fun shareOrCopyText(text: String, title: String): Unit = js(
+/**
+ * Điện thoại (màn cảm ứng) mở bảng chia sẻ của trình duyệt. Máy tính, hoặc khi bảng chia sẻ bị từ chối,
+ * thì sao chép vào clipboard (có cách dự phòng cho trình duyệt chặn Clipboard API) và hiện một thông báo nhỏ.
+ */
+private fun shareOrCopyText(text: String, title: String, copiedNotice: String): Unit = js(
     """{
-        if (navigator.share) {
-            navigator.share({ title: title, text: text });
-        } else if (navigator.clipboard) {
-            navigator.clipboard.writeText(text);
+        const toast = () => {
+            if (!copiedNotice) return;
+            const old = document.getElementById('ftw-copy-toast');
+            if (old) old.remove();
+            const el = document.createElement('div');
+            el.id = 'ftw-copy-toast';
+            el.setAttribute('role', 'status');
+            el.textContent = copiedNotice;
+            el.style.cssText = 'position:fixed;left:50%;top:24px;transform:translateX(-50%);z-index:2147483647;' +
+                'max-width:calc(100vw - 40px);padding:12px 20px;border-radius:18px;background:#ffffff;color:#173b66;' +
+                'border:3px solid #1c4f86;box-shadow:0 5px 0 #1c4f86;font:700 15px system-ui,sans-serif;text-align:center;';
+            document.body.appendChild(el);
+            setTimeout(() => el.remove(), 2600);
+        };
+        const legacyCopy = () => {
+            const area = document.createElement('textarea');
+            area.value = text;
+            area.setAttribute('readonly', '');
+            area.style.cssText = 'position:fixed;top:-1000px;opacity:0';
+            document.body.appendChild(area);
+            area.select();
+            let ok = false;
+            try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+            area.remove();
+            if (ok) toast();
+        };
+        const copy = () => {
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(text).then(toast, legacyCopy);
+            } else {
+                legacyCopy();
+            }
+        };
+        const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+        if (touch && navigator.share) {
+            navigator.share({ title: title, text: text }).catch(error => {
+                if (!error || error.name !== 'AbortError') copy();
+            });
+        } else {
+            copy();
         }
     }"""
 )

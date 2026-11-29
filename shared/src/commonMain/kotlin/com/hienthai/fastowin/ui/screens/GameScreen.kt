@@ -1,5 +1,6 @@
 package com.hienthai.fastowin.ui.screens
 
+import com.hienthai.fastowin.ui.components.a1ShadowOffset
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -24,9 +25,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.key
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -754,31 +752,33 @@ fun NumberGrid(
         val cellHeight = availableCellHeight.coerceAtMost(if (columnCount == 7) 52.dp else 56.dp)
         val cellSize = minOf(availableCellWidth, cellHeight)
         val compactCells = cellHeight < 46.dp || availableCellWidth < 46.dp
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(columnCount),
-            contentPadding = PaddingValues(gridPadding),
-            horizontalArrangement = Arrangement.spacedBy(gridSpacing),
-            verticalArrangement = Arrangement.spacedBy(gridSpacing),
-            userScrollEnabled = false,
-            modifier = Modifier.fillMaxSize().testTag("number_grid")
+        // Lưới cố định (không cuộn). Hàng cuối thiếu ô thì căn giữa, để ô lẻ (vd. số thứ 50 với
+        // 7 cột) không đứng một mình ở mép trái.
+        Column(
+            modifier = Modifier.fillMaxSize().padding(gridPadding).testTag("number_grid"),
+            verticalArrangement = Arrangement.spacedBy(gridSpacing)
         ) {
-            items(numbers, key = { it }) { number ->
-                Box(
-                    modifier = Modifier.fillMaxWidth().height(cellHeight),
-                    contentAlignment = Alignment.Center
+            numbers.chunked(columnCount).forEach { rowNumbers ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(gridSpacing, Alignment.CenterHorizontally)
                 ) {
-                    NumberCell(
-                        number = number,
-                        isCompleted = number in selectedNumbers,
-                        takenByOpponent = number in opponentNumbers,
-                        isWrong = number == wrongNumber,
-                        isHit = number == hitNumber,
-                        enabled = enabled,
-                        boardStyle = boardStyle,
-                        compact = compactCells,
-                        modifier = Modifier.fillMaxWidth().height(cellHeight),
-                        onClick = { onNumberClick(number) }
-                    )
+                    rowNumbers.forEach { number ->
+                        key(number) {
+                            NumberCell(
+                                number = number,
+                                isCompleted = number in selectedNumbers,
+                                takenByOpponent = number in opponentNumbers,
+                                isWrong = number == wrongNumber,
+                                isHit = number == hitNumber,
+                                enabled = enabled,
+                                boardStyle = boardStyle,
+                                compact = compactCells,
+                                modifier = Modifier.width(availableCellWidth).height(cellHeight),
+                                onClick = { onNumberClick(number) }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -841,7 +841,7 @@ fun NumberCell(
                 style = MaterialTheme.typography.headlineSmall.copy(
                     fontSize = if (compact) 18.sp else 21.sp,
                     lineHeight = if (compact) 20.sp else 24.sp,
-                    shadow = colors.textShadow?.let { Shadow(it, Offset(0f, 4f), 0f) }
+                    shadow = colors.textShadow?.let { Shadow(it, a1ShadowOffset(2.dp), 0f) }
                 ),
                 color = colors.text
             )
