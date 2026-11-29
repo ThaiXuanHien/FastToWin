@@ -60,22 +60,7 @@
             <span class="ftw-note" data-en="The first load can take a few seconds · it is faster next time">Lần đầu có thể mất vài giây · lần sau tải nhanh hơn</span>
         </div>
     </div>
-    <script>
-        (function () {
-            var lang = (navigator.language || 'vi').toLowerCase();
-            if (lang.indexOf('vi') !== 0) {
-                document.documentElement.lang = 'en';
-                document.querySelectorAll('#fastToWinLoading [data-en]').forEach(function (el) { el.textContent = el.getAttribute('data-en'); });
-                document.querySelectorAll('#fastToWinLoading [data-en-label]').forEach(function (el) { el.setAttribute('aria-label', el.getAttribute('data-en-label')); });
-            }
-            window.fastToWinHideLoading = function () {
-                var el = document.getElementById('fastToWinLoading');
-                if (!el || el.classList.contains('done')) return;
-                el.classList.add('done');
-                setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 400);
-            };
-        })();
-    </script>
+    <script src="/loading.js"></script>
     <script src="/pwa.js"></script>
     <script src="/fast-to-win.js"></script>
 </body>
