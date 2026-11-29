@@ -94,3 +94,18 @@ fun tournamentRunningA1() = TournamentFrame(baseState().copy(tournamentHub = Tou
 @Preview(name = "design_390", widthDp = 390, heightDp = 1100)
 @Composable
 fun tournamentFinishedA1() = TournamentFrame(baseState().copy(tournamentHub = TournamentHubSnapshot(activeTournament = designRunning(finished = true))))
+
+/** Màn "Kết quả giải" (VÔ ĐỊCH!) hiện khi server trao giải thưởng giải đấu. */
+@PreviewTest
+@Preview(name = "design_390", widthDp = 390, heightDp = 844)
+@Preview(name = "small_large_text", widthDp = 360, heightDp = 740, fontScale = 1.6f)
+@Composable
+fun tournamentChampionA1() {
+    ProvideLocalization(AppLanguage.VIETNAMESE) {
+        FastToWinTheme {
+            com.hienthai.fastowin.ui.screens.TournamentChampionScreen(
+                tournamentName = "Combo Masters", rank = 1, maxPlayers = 8, prize = 3_500, onClaim = {}
+            )
+        }
+    }
+}

@@ -1010,33 +1010,35 @@ private fun ActiveTournamentContent(
     }
 
     if (tournament.phase == TournamentPhase.RUNNING) {
-        val next = tournament.matches
-            .filter { it.phase != TournamentMatchPhase.FINISHED && (it.playerOneId == myId || it.playerTwoId == myId) }
-            .minByOrNull { it.round }
-        if (next != null) {
-            val opponentId = if (next.playerOneId == myId) next.playerTwoId else next.playerOneId
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .testTag("tournament_next_match")
-                    .a1Card(border = A1Palette.Blue2)
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                A1IconTile(Icons.Rounded.SportsEsports, A1Palette.Blue2)
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        localized(TextKey.TournamentNextMatch, "name" to (opponentId?.let { names[it] } ?: localized(TextKey.WaitingEllipsis))),
-                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp),
-                        fontWeight = FontWeight.ExtraBold,
-                        color = A1Palette.Ink
-                    )
-                    SmallMutedText(localized(if (next.phase == TournamentMatchPhase.PLAYING) TextKey.MatchPlaying else TextKey.AutomaticMatchesDescription))
-                }
+        val myMatches = tournament.matches.filter { it.playerOneId == myId || it.playerTwoId == myId }
+        val current = myMatches.filter { it.phase != TournamentMatchPhase.FINISHED }.minByOrNull { it.round }
+        val lastFinished = myMatches.filter { it.phase == TournamentMatchPhase.FINISHED }.maxByOrNull { it.round }
+        when {
+            current != null -> {
+                val opponentId = if (current.playerOneId == myId) current.playerTwoId else current.playerOneId
+                TournamentStatusCard(
+                    title = localized(TextKey.TournamentNextMatch, "name" to (opponentId?.let { names[it] } ?: localized(TextKey.WaitingEllipsis))),
+                    subtitle = localized(if (current.phase == TournamentMatchPhase.PLAYING) TextKey.TournamentMatchStartsSoon else TextKey.TournamentWaitingRound),
+                    live = current.phase == TournamentMatchPhase.PLAYING
+                )
             }
-        } else {
-            InfoCard(localized(TextKey.AutomaticMatchesDescription))
+            // Đã thắng trận gần nhất, vòng sau chưa xếp cặp: báo trước đối thủ (hoặc cặp đấu sẽ chọn ra đối thủ).
+            lastFinished != null && lastFinished.winnerPlayerId == myId -> {
+                val roundMatches = tournament.matches.filter { it.round == lastFinished.round }.sortedBy { it.position }
+                val sibling = roundMatches.getOrNull(roundMatches.indexOf(lastFinished) xor 1)
+                TournamentStatusCard(
+                    title = localized(TextKey.TournamentNextMatch, "name" to (sibling?.let { tournamentOpponentName(it, names) } ?: localized(TextKey.WaitingEllipsis))),
+                    subtitle = localized(TextKey.TournamentWaitingRound),
+                    live = false
+                )
+            }
+            lastFinished != null -> TournamentStatusCard(
+                title = localized(TextKey.TournamentEliminatedTitle),
+                subtitle = localized(TextKey.TournamentEliminatedHint),
+                live = false,
+                eliminated = true
+            )
+            else -> InfoCard(localized(TextKey.AutomaticMatchesDescription))
         }
     }
 
@@ -1044,11 +1046,15 @@ private fun ActiveTournamentContent(
     Column(Modifier.fillMaxWidth().a1Card().clip(RoundedCornerShape(22.dp)).padding(vertical = 4.dp)) {
         repeat(tournament.maxPlayers) { index ->
             val participant = tournament.players.getOrNull(index)
+            val isMe = participant?.playerId == myId
+            val friend = state.social.friends.firstOrNull { it.userId == participant?.playerId }
             ParticipantRow(
                 participant = participant,
-                isMe = participant?.playerId == myId,
+                isMe = isMe,
                 showDivider = index < tournament.maxPlayers - 1,
-                onOpen = { participant?.playerId?.takeIf { it != myId }?.let(onOpenFriendProfile) }
+                onOpen = { participant?.playerId?.takeIf { it != myId }?.let(onOpenFriendProfile) },
+                avatarId = if (isMe) state.player.avatarId else friend?.avatarId,
+                frameId = (if (isMe) state.player.frameId else friend?.frameId) ?: "frame_default"
             )
         }
     }
@@ -1148,12 +1154,66 @@ private fun Modifier.a1DashedDividerTop(): Modifier = this.drawBehind {
     )
 }
 
+/** Thẻ "Trận tiếp theo: vs X" (thiết kế "Giải đang diễn ra"); cũng dùng cho trạng thái chờ vòng sau / đã bị loại. */
+@Composable
+private fun TournamentStatusCard(title: String, subtitle: String, live: Boolean, eliminated: Boolean = false) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .testTag(if (eliminated) "tournament_eliminated" else "tournament_next_match")
+            .a1Card(border = if (eliminated) A1Palette.Line else A1Palette.Blue2)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        if (eliminated) A1IconTile(Icons.Rounded.EmojiEvents, A1Palette.SurfaceAlt2, A1Palette.Muted)
+        else A1IconTile(Icons.Rounded.SportsEsports, A1Palette.Blue2)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp), fontWeight = FontWeight.ExtraBold, color = A1Palette.Ink)
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                fontWeight = FontWeight.SemiBold,
+                color = if (live) A1Palette.RedText else A1Palette.Muted
+            )
+        }
+    }
+}
+
+/** Trận ở vòng trước đưa người chơi vào ô [slot] (0 = trên, 1 = dưới) của [match]; server ghép winners[index * 2 + slot]. */
+private fun TournamentSnapshot.feederMatch(match: TournamentMatchSnapshot, slot: Int): TournamentMatchSnapshot? {
+    if (match.round <= 1) return null
+    val index = matches.filter { it.round == match.round }.sortedBy { it.position }.indexOfFirst { it.matchId == match.matchId }
+    if (index < 0) return null
+    return matches.filter { it.round == match.round - 1 }.sortedBy { it.position }.getOrNull(index * 2 + slot)
+}
+
+/** Tên cho một ô nhánh đấu chưa có người: người thắng trận trước nếu đã xong, không thì "Thắng A – B". */
+@Composable
+private fun tournamentSlotName(feeder: TournamentMatchSnapshot, names: Map<String, String>): String? {
+    feeder.winnerPlayerId?.let { winner -> return names[winner] }
+    val a = feeder.playerOneId?.let { names[it] } ?: return null
+    val b = feeder.playerTwoId?.let { names[it] } ?: return null
+    return localized(TextKey.TournamentWinnerOfMatch, "a" to a, "b" to b)
+}
+
+/** Đối thủ vòng sau: người thắng trận kia nếu đã xong, không thì "A hoặc B". */
+@Composable
+private fun tournamentOpponentName(sibling: TournamentMatchSnapshot, names: Map<String, String>): String? {
+    sibling.winnerPlayerId?.let { winner -> return names[winner] }
+    val a = sibling.playerOneId?.let { names[it] } ?: return null
+    val b = sibling.playerTwoId?.let { names[it] } ?: return null
+    return localized(TextKey.TournamentOpponentEither, "a" to a, "b" to b)
+}
+
 @Composable
 private fun ParticipantRow(
     participant: com.hienthai.fastowin.protocol.TournamentPlayerSnapshot?,
     isMe: Boolean,
     showDivider: Boolean,
-    onOpen: () -> Unit
+    onOpen: () -> Unit,
+    avatarId: String? = null,
+    frameId: String = "frame_default"
 ) {
     Row(
         Modifier
@@ -1166,12 +1226,11 @@ private fun ParticipantRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        A1IconTile(
-            if (participant != null) Icons.Rounded.EmojiEvents else Icons.Rounded.GroupAdd,
-            if (participant != null) A1Palette.Purple2 else Color.White,
-            if (participant != null) Color.White else A1Palette.Muted,
-            size = 36.dp, radius = 11.dp, iconSize = 20.dp
-        )
+        if (participant != null) {
+            com.hienthai.fastowin.ui.components.PlayerAvatar(participant.displayName, avatarId, participant.playerId, frameId, size = 40.dp)
+        } else {
+            A1IconTile(Icons.Rounded.GroupAdd, Color.White, A1Palette.Muted, size = 40.dp, radius = 12.dp, iconSize = 20.dp)
+        }
         Column(Modifier.weight(1f)) {
             Text(
                 participant?.displayName ?: localized(TextKey.WaitingForPlayerEllipsis),
@@ -1211,7 +1270,7 @@ private fun TournamentBracket(tournament: TournamentSnapshot, myId: String? = nu
                     matches.chunked(columns).forEach { rowMatches ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             rowMatches.forEach { match ->
-                                Box(Modifier.weight(1f)) { TournamentMatchCard(match, names, myId, isFinal) }
+                                Box(Modifier.weight(1f)) { TournamentMatchCard(tournament, match, names, myId, isFinal) }
                             }
                             repeat(columns - rowMatches.size) { Spacer(Modifier.weight(1f)) }
                         }
@@ -1247,7 +1306,7 @@ private fun tournamentRoundLabel(round: Int, finalRound: Int): String = when (ro
 }
 
 @Composable
-private fun TournamentMatchCard(match: TournamentMatchSnapshot, names: Map<String, String>, myId: String?, isFinal: Boolean) {
+private fun TournamentMatchCard(tournament: TournamentSnapshot, match: TournamentMatchSnapshot, names: Map<String, String>, myId: String?, isFinal: Boolean) {
     val isPlaying = match.phase == TournamentMatchPhase.PLAYING
     val mine = myId != null && (match.playerOneId == myId || match.playerTwoId == myId)
     val shape = RoundedCornerShape(14.dp)
@@ -1263,8 +1322,15 @@ private fun TournamentMatchCard(match: TournamentMatchSnapshot, names: Map<Strin
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        TournamentPlayerLine(match.playerOneId, match.winnerPlayerId, names)
-        TournamentPlayerLine(match.playerTwoId, match.winnerPlayerId, names)
+        listOf(match.playerOneId, match.playerTwoId).forEachIndexed { slot, playerId ->
+            val feeder = if (playerId == null) tournament.feederMatch(match, slot) else null
+            TournamentPlayerLine(
+                playerId ?: feeder?.winnerPlayerId,
+                match.winnerPlayerId,
+                names,
+                placeholder = feeder?.let { tournamentSlotName(it, names) }
+            )
+        }
         Text(
             when (match.phase) {
                 TournamentMatchPhase.PENDING -> localized(TextKey.MatchPending)
@@ -1283,11 +1349,11 @@ private fun TournamentMatchCard(match: TournamentMatchSnapshot, names: Map<Strin
 }
 
 @Composable
-private fun TournamentPlayerLine(playerId: String?, winnerId: String?, names: Map<String, String>) {
+private fun TournamentPlayerLine(playerId: String?, winnerId: String?, names: Map<String, String>, placeholder: String? = null) {
     val isWinner = playerId != null && playerId == winnerId
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
-            playerId?.let { names[it] } ?: localized(TextKey.WaitingEllipsis),
+            playerId?.let { names[it] } ?: placeholder ?: localized(TextKey.WaitingEllipsis),
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
             fontWeight = if (isWinner) FontWeight.ExtraBold else FontWeight.SemiBold,

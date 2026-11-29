@@ -174,7 +174,12 @@ fun PracticeScreen(
         },
         bottomBar = {
             if (!game.isComplete && !compactLandscape) {
-                PracticeExitBar(onBack = onBack)
+                // "Kết thúc" giữa chừng: đã chọn ít nhất một số thì dừng và xem kết quả (KẾT THÚC!), chưa chơi thì thoát.
+                PracticeExitBar(onBack = {
+                    if (game.correctSelections + game.wrongSelections > 0) {
+                        game = game.tick(epochMillis()).copy(isComplete = true)
+                    } else onBack()
+                })
             }
         }
     ) { paddingValues ->

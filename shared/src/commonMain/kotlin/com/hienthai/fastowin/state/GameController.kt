@@ -931,8 +931,13 @@ class GameController private constructor(
         scope.launch { sendMessage(ClientMessage.CheckInTournament(tournament.tournamentId)) }
     }
 
+    /** Giải mà chính người chơi này (chủ giải) vừa huỷ: không cần popup "Giải đấu đã huỷ" báo lại cho họ. */
+    private var selfCancelledTournamentId: String? = null
+
     fun leaveTournament() {
-        val tournamentId = _uiState.value.tournamentHub.activeTournament?.tournamentId ?: return
+        val active = _uiState.value.tournamentHub.activeTournament ?: return
+        val tournamentId = active.tournamentId
+        if (active.hostPlayerId == _uiState.value.player.id) selfCancelledTournamentId = tournamentId
         _uiState.update { it.copy(isTournamentLoading = true, tournamentNotice = null, error = null) }
         scope.launch { sendMessage(ClientMessage.LeaveTournament(tournamentId)) }
     }
@@ -1898,7 +1903,12 @@ class GameController private constructor(
                             (createdTournamentId != null && activeTournament.tournamentId != createdTournamentId)
                         ) return@update state
                     }
-                    if (message.code == "TOURNAMENT_CANCELLED") {
+                    if (message.code == "TOURNAMENT_CANCELLED" && selfCancelledTournamentId != null &&
+                        (message.messageArgs["tournamentId"] == null || message.messageArgs["tournamentId"] == selfCancelledTournamentId)
+                    ) {
+                        selfCancelledTournamentId = null
+                        state.copy(isTournamentLoading = false, error = null)
+                    } else if (message.code == "TOURNAMENT_CANCELLED") {
                         state.copy(importantNotice = ImportantNotice(ImportantNoticeKind.TOURNAMENT_CANCELLED, messageMapper.message(message)),
                             isTournamentLoading = false, error = null)
                     } else {

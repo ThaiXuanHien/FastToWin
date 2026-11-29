@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Flag
@@ -281,18 +282,34 @@ fun ResultScreen(
         )
     }
 
-    val resultTitle = when (outcome) {
-        ResultOutcome.DRAW -> localized(TextKey.DrawResult)
-        ResultOutcome.WIN -> localized(TextKey.VictoryResult)
-        ResultOutcome.LOSS -> localized(TextKey.DefeatResult)
+    // Trận giải: vòng chung kết = vòng lớn nhất của nhánh đấu (4 người: 2, 8 người: 3, 16 người: 4).
+    val tournament = state.currentTournamentId?.let { id ->
+        state.tournamentHub.activeTournament?.takeIf { it.tournamentId == id }
+            ?: state.tournamentHub.recentTournaments.firstOrNull { it.tournamentId == id }
+    }
+    val finalRound = tournament?.matches?.maxOfOrNull { it.round } ?: 2
+    val isTournamentFinal = state.isTournamentMatch && state.currentTournamentRound == finalRound
+    val isChampion = isTournamentFinal && outcome == ResultOutcome.WIN
+    val resultTitle = when {
+        isChampion -> localized(TextKey.TournamentChampionCaps)
+        outcome == ResultOutcome.DRAW -> localized(TextKey.DrawResult)
+        outcome == ResultOutcome.WIN -> localized(TextKey.VictoryResult)
+        else -> localized(TextKey.DefeatResult)
+    }
+    val nextRoundName = when ((state.currentTournamentRound ?: 0) + 1) {
+        finalRound -> localized(TextKey.TournamentNextRoundFinal)
+        finalRound - 1 -> localized(TextKey.TournamentNextRoundSemifinal)
+        finalRound - 2 -> localized(TextKey.TournamentNextRoundQuarterfinal)
+        else -> localized(TextKey.TournamentNextRoundGeneric)
     }
     val margin = opponentScore - myScore
     // Lời của Tia trong bong bóng: chỉ khi thua/hòa hoặc có thông báo riêng (rời trận, giải đấu).
     val bubbleText = when {
         state.message != null -> state.message
-        state.isTournamentMatch -> localized(
-            if (state.currentTournamentRound == 2) TextKey.TournamentFinishedDescription else TextKey.BracketUpdatedDescription
-        )
+        isChampion -> localized(TextKey.TournamentChampionBubble, "tournament" to (tournament?.name ?: state.currentRoomName.orEmpty()))
+        state.isTournamentMatch && outcome == ResultOutcome.WIN -> localized(TextKey.TournamentAdvancedBubble, "round" to nextRoundName)
+        state.isTournamentMatch && isTournamentFinal -> localized(TextKey.TournamentFinishedDescription)
+        state.isTournamentMatch -> localized(TextKey.TournamentKnockedOutBubble)
         outcome == ResultOutcome.WIN -> null
         state.didForfeitLastMatch -> localized(TextKey.ForfeitResultDescription)
         outcome == ResultOutcome.DRAW -> localized(TextKey.DrawResultDescription)
@@ -610,12 +627,12 @@ private fun ResultStatsCard(
                 .padding(top = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            StatPair(localized(TextKey.Time), formatDuration(state.lastMatchDurationMillis))
-            StatPair(localized(TextKey.Accuracy), "$accuracy%")
+            StatPair(localized(TextKey.Time), formatDuration(state.lastMatchDurationMillis), Modifier.weight(1f))
+            StatPair(localized(TextKey.Accuracy), "$accuracy%", Modifier.weight(1f))
             if (state.gameMode == GameMode.COMBO) {
-                StatPair(localized(TextKey.ComboLabel), "x${state.player.combo}")
+                StatPair(localized(TextKey.ComboLabel), "x${state.player.combo}", Modifier.weight(1f))
             } else {
-                StatPair(localized(TextKey.AverageReaction), formatReaction(state.player.averageReactionMillis))
+                StatPair(localized(TextKey.AverageReaction), formatReaction(state.player.averageReactionMillis), Modifier.weight(1f))
             }
         }
         ResultEloBlock(state)
@@ -660,12 +677,15 @@ private fun ScoreText(score: Int, color: Color, align: TextAlign, modifier: Modi
     )
 }
 
-/** "Nhãn giá trị" nhỏ, đậm, màu muted (hàng Thời gian · Chính xác · …). */
+/** Một ô số liệu (Thời gian / Chính xác / Phản xạ TB): giá trị đậm phía trên, nhãn nhỏ phía dưới, ba ô chia đều
+ *  để chữ không dính vào nhau trên màn 360dp. */
 @Composable
-private fun StatPair(label: String, value: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), fontWeight = FontWeight.Bold, color = A1Palette.Muted)
-        Text(value, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), fontWeight = FontWeight.Bold, color = A1Palette.Muted)
+private fun StatPair(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Text(value, style = MaterialTheme.typography.titleSmall.copy(fontSize = 16.sp), fontWeight = FontWeight.ExtraBold,
+            color = A1Palette.Ink, maxLines = 1, softWrap = false)
+        Text(label, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), fontWeight = FontWeight.Bold,
+            color = A1Palette.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
     }
 }
 
@@ -674,6 +694,7 @@ private fun StatPair(label: String, value: String) {
 private fun ResultEloBlock(state: GameState) {
     val note = when {
         state.isBotMatch -> localized(TextKey.BotMatchRules)
+        state.isTournamentMatch -> localized(TextKey.TournamentNoEloImpact)
         state.matchType != MatchType.RANKED -> localized(TextKey.CasualNoEloImpact)
         else -> null
     }
@@ -1148,5 +1169,87 @@ fun ResultScreenPreview() {
             onConnectOpponent = {},
             onBlockOpponent = {}
         )
+    }
+}
+
+/**
+ * Thiết kế "Kết quả giải": cúp vàng lớn, dải "VÔ ĐỊCH!", thẻ tên giải + "Hạng 1/N" + giải thưởng, nút vàng NHẬN THƯỞNG.
+ * Hiện toàn màn hình khi server báo đã trao giải thưởng giải đấu (thay cho popup nhận thưởng chung).
+ */
+@Composable
+fun TournamentChampionScreen(
+    tournamentName: String,
+    rank: Int,
+    maxPlayers: Int,
+    prize: Long,
+    onClaim: () -> Unit
+) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClaim, properties = com.hienthai.fastowin.ui.components.arcadeDialogProperties()) {
+        Box(Modifier.fillMaxSize().testTag("tournament_champion_screen")) {
+            ResultBackdrop(outcome = ResultOutcome.WIN, animate = true)
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Column(
+                    Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(top = 60.dp, bottom = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Icon(
+                        Icons.Rounded.EmojiEvents,
+                        contentDescription = null,
+                        tint = Color(0xFFFFC928),
+                        modifier = Modifier.size(112.dp).drawBehind {
+                            drawCircle(Color.White.copy(alpha = 0.35f), radius = size.minDimension * 0.62f)
+                        }
+                    )
+                    ResultRibbon(localized(TextKey.TournamentChampionCaps), WinRibbon, Modifier.padding(horizontal = 4.dp))
+                    Column(
+                        Modifier.fillMaxWidth().a1Card().padding(horizontal = 18.dp, vertical = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                tournamentName,
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
+                                color = A1Palette.Ink,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            A1Tag(localized(TextKey.TournamentRankTag, "rank" to rank, "max" to maxPlayers), A1TagTone.YELLOW)
+                        }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                localized(TextKey.Prize),
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                                fontWeight = FontWeight.Bold,
+                                color = A1Palette.Muted
+                            )
+                            com.hienthai.fastowin.ui.components.A1CoinIcon(24.dp)
+                            Text(
+                                com.hienthai.fastowin.ui.format.fullNumber(prize),
+                                modifier = Modifier.padding(start = 6.dp).testTag("tournament_champion_prize"),
+                                style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp),
+                                color = A1Palette.Ink
+                            )
+                        }
+                    }
+                    ArcadeActionButton(
+                        label = localized(TextKey.ClaimReward),
+                        onClick = onClaim,
+                        style = ArcadeActionStyle.GOLD,
+                        large = true,
+                        modifier = Modifier.fillMaxWidth().testTag("tournament_champion_claim")
+                    )
+                }
+            }
+        }
     }
 }

@@ -281,6 +281,7 @@ internal val GameState.canOpenPushInbox: Boolean
 internal val GameState.matchTypeLabelKey: TextKey
     get() = when {
         isBotMatch -> TextKey.BotMatch
+        isTournamentMatch -> TextKey.Tournament
         matchType == MatchType.RANKED -> TextKey.Ranked
         else -> TextKey.Casual
     }

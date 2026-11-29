@@ -1185,6 +1185,19 @@ private fun GameContent(
     }
     GlobalPromptSlot(globalPrompt, GlobalPrompt.TOURNAMENT_REWARD) {
         pendingTournamentReward?.let { result ->
+            val rewardedTournament = state.tournamentHub.activeTournament?.takeIf { it.tournamentId == result.tournamentId }
+                ?: state.tournamentHub.recentTournaments.firstOrNull { it.tournamentId == result.tournamentId }
+            if (result.type == com.hienthai.fastowin.protocol.TournamentRewardType.PRIZE) {
+                // Thiết kế "Kết quả giải": màn VÔ ĐỊCH toàn màn hình thay cho popup nhận thưởng chung.
+                com.hienthai.fastowin.ui.screens.TournamentChampionScreen(
+                    tournamentName = rewardedTournament?.name ?: localized(TextKey.HomeTournament),
+                    rank = 1,
+                    maxPlayers = rewardedTournament?.maxPlayers ?: 4,
+                    prize = result.goldGranted.toLong(),
+                    onClaim = { controller.clearTournamentRewardResult(result.requestId) }
+                )
+                return@let
+            }
             val title = localized(
                 if (result.type == com.hienthai.fastowin.protocol.TournamentRewardType.PRIZE) {
                     TextKey.TournamentPrizeReceived

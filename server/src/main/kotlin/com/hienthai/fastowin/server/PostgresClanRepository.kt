@@ -503,12 +503,17 @@ class PostgresClanRepository(
                     "cm.donated_gold, cm.donated_gems, " +
                     "p.display_name, p.player_code, p.avatar_url, " +
                     "COALESCE(s.equipped_frame_id, 'frame_default') AS frame_id, " +
-                    "COALESCE(s.elo_rating, 1000) AS trophies " +
+                    // Cùng quy tắc với Home/Hồ sơ: Elo mùa hiện tại khi đã xong trận định vị, không thì Elo tổng.
+                    "CASE WHEN sr.placement_matches >= ? THEN sr.rating ELSE COALESCE(s.elo_rating, 1000) END AS trophies " +
                     "FROM clan_members cm JOIN profiles p ON cm.user_id = p.user_id " +
                     "LEFT JOIN player_stats s ON cm.user_id = s.user_id " +
+                    "LEFT JOIN season_ratings sr ON sr.user_id = cm.user_id AND sr.season_id = (" +
+                    "SELECT id FROM seasons WHERE CURRENT_TIMESTAMP >= starts_at AND CURRENT_TIMESTAMP < ends_at " +
+                    "ORDER BY starts_at DESC LIMIT 1) " +
                     "WHERE cm.clan_id = ?"
                 ).use {
-                    it.setObject(1, clanUuid)
+                    it.setInt(1, PostgresPlayerProfileRepository.PLACEMENT_MATCHES_REQUIRED)
+                    it.setObject(2, clanUuid)
                     it.executeQuery().use { rs ->
                         while (rs.next()) {
                             members.add(
