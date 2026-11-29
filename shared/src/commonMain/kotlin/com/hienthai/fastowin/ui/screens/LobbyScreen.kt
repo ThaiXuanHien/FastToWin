@@ -178,6 +178,10 @@ fun LobbyScreen(
     onOpenShop: () -> Unit,
     onShareRoom: (String, String) -> Result<Unit>,
     onResolveRoomLink: (String?) -> Unit,
+    /** Có thì nút "Mời" trong phòng mở bảng "Mời bạn vào phòng"; không có thì mở màn Bạn bè như trước. */
+    onInviteFriend: ((String) -> Unit)? = null,
+    /** Tải lại danh sách bạn bè khi mở bảng mời. */
+    onRefreshFriends: () -> Unit = {},
     onClaimDailyCheckIn: () -> Unit,
     onDismissDailyCheckInReward: () -> Unit = {},
     onPlayQuotaExhausted: () -> Unit = {},
@@ -347,6 +351,8 @@ fun LobbyScreen(
                     onKickOpponent = onKickOpponent,
                     onOpenFriendProfile = onOpenFriendProfile,
                     onShareRoom = onShareRoom,
+                    onInviteFriend = onInviteFriend,
+                    onRefreshFriends = onRefreshFriends,
                     isGuest = isGuest
                 )
                 LobbyStage.MATCHMAKING -> MatchmakingScreen(state, onCancelMatchmaking)
@@ -1252,8 +1258,12 @@ private fun RoomWaiting(
     onKickOpponent: () -> Unit,
     onOpenFriendProfile: (String) -> Unit,
     onShareRoom: (String, String) -> Result<Unit>,
-    isGuest: Boolean
+    isGuest: Boolean,
+    onInviteFriend: ((String) -> Unit)? = null,
+    onRefreshFriends: () -> Unit = {}
 ) {
+    var showInviteSheet by remember(state.currentRoomId) { mutableStateOf(false) }
+    LaunchedEffect(showInviteSheet) { if (showInviteSheet) onRefreshFriends() }
     val opponentFriend = state.social.friends.firstOrNull { it.userId == state.opponent.id }
     var shareError by remember(state.currentRoomId) { mutableStateOf<String?>(null) }
     var copied by remember(state.currentRoomId) { mutableStateOf(false) }
@@ -1266,6 +1276,17 @@ private fun RoomWaiting(
             shareError = null
             onShareRoom(roomId, state.currentRoomName ?: defaultRoomTitle).onFailure { shareError = shareSheetError }
         }
+    }
+    if (showInviteSheet && onInviteFriend != null) {
+        RoomInviteSheet(
+            friends = state.social.friends,
+            invitedIds = state.invitedRoomFriendIds,
+            sendingIds = state.sendingRoomInviteFriendIds,
+            onInvite = onInviteFriend,
+            onShareRoom = { share() },
+            onOpenFriends = onOpenFriends,
+            onDismiss = { showInviteSheet = false }
+        )
     }
     Column(
         modifier = Modifier.fillMaxSize().a1Hills(bushes = false),
@@ -1423,7 +1444,7 @@ private fun RoomWaiting(
                     label = localized(TextKey.RoomInviteShort),
                     icon = Icons.Rounded.PersonAdd,
                     style = ArcadeActionStyle.PRIMARY,
-                    onClick = onOpenFriends,
+                    onClick = { if (onInviteFriend != null) showInviteSheet = true else onOpenFriends() },
                     modifier = Modifier.weight(1f).testTag("room_invite")
                 )
             }

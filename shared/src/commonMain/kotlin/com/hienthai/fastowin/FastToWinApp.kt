@@ -1240,9 +1240,11 @@ private fun GameContent(
         }
     }
     val openGiftMailbox = {
+        // Mở từ tab Tôi thì giữ tab Tôi bên dưới, để nút quay lại trở về Tôi thay vì Trang chủ.
+        val fromProfile = state.isProfileOpen
         navigateToAppRoute("/gifts") {
             closeLocalScreens()
-            controller.openHome()
+            if (!fromProfile) controller.openHome()
             showGiftMailbox = true
         }
     }
@@ -2381,6 +2383,8 @@ private fun GameContent(
                         )
                     },
                     onResolveRoomLink = controller::resolvePendingRoomLink,
+                    onInviteFriend = if (isGuest) null else controller::inviteFriend,
+                    onRefreshFriends = controller::refreshClanSocial,
                     onClaimDailyCheckIn = controller::claimDailyCheckIn,
                     onDismissDailyCheckInReward = controller::clearDailyCheckInResult,
                     onPlayQuotaExhausted = controller::showPlayQuotaDialog

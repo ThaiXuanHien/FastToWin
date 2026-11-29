@@ -51,6 +51,7 @@ import com.hienthai.fastowin.ui.components.a1Card
 import com.hienthai.fastowin.ui.components.a1StandHills
 import com.hienthai.fastowin.ui.components.a1TrimTextBox
 import com.hienthai.fastowin.ui.components.drawLightRays
+import com.hienthai.fastowin.ui.components.drawSplashDecor
 import com.hienthai.fastowin.ui.theme.A1Palette
 
 /**
@@ -65,7 +66,10 @@ fun SplashScreen(modifier: Modifier = Modifier, versionLabel: String? = remember
             Modifier
                 .fillMaxSize()
                 .a1StandHills()
-                .drawBehind { drawLightRays(Offset(size.width / 2f, size.height * 0.45f), 320.dp.toPx()) }
+                .drawBehind {
+                    drawLightRays(Offset(size.width / 2f, size.height * 0.45f), 320.dp.toPx())
+                    drawSplashDecor()
+                }
         )
         Column(
             Modifier

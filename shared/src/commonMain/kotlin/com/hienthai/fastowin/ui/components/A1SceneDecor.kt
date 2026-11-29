@@ -106,6 +106,20 @@ fun Modifier.a1StandHills(): Modifier = this.a1RoundHill().drawBehind {
     )
 }
 
+/**
+ * Trang trí màn khởi động (thiết kế "Splash"): mặt trời góc phải, hai đám mây, bụi cây bên trái và hoa trên đồi.
+ * Toạ độ theo khung 390 × 844 của thiết kế, tính từ mép trên/dưới của [size].
+ */
+fun DrawScope.drawSplashDecor() {
+    val w = size.width
+    val h = size.height
+    sun(Offset(w - 30.dp.toPx(), 138.dp.toPx()))
+    cloud(Offset(w * 0.46f, h * 0.64f), 1f)
+    bush(Offset(-24.dp.toPx(), h - 170.dp.toPx() - 44.dp.toPx()), 1f)
+    flower(Offset(298.dp.toPx().coerceAtMost(w - 30.dp.toPx()), h - 88.dp.toPx()))
+    flower(Offset(78.dp.toPx(), h - 58.dp.toPx()))
+}
+
 /** Tia nắng toả từ [center] (".burst" của thiết kế) — dùng sau chữ VS, sau linh vật… */
 fun DrawScope.drawLightRays(center: Offset, radius: Float) = rays(center, radius)
 

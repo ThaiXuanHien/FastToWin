@@ -139,7 +139,7 @@ class ProfileDraftReconnectUiTest {
     @Test fun desktopViewportKeepsDraftAndSaveActionAfterReconnect() {
         render(desktop = true)
         try {
-            editDraft(hideSoftwareKeyboard = true)
+            editDraft()
         } catch (failure: Throwable) {
             runCatching { captureNativeInputFailure("profile-draft-desktop-failure") }.onFailure(failure::addSuppressed)
             runCatching {
@@ -163,12 +163,14 @@ class ProfileDraftReconnectUiTest {
         file.outputStream().use { screenshot.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    private fun editDraft(hideSoftwareKeyboard: Boolean = false) {
+    private fun editDraft() {
         composeRule.onNodeWithTag("profile_edit").performClick()
         composeRule.onNodeWithTag("profile_display_name").performScrollTo().performTextReplacement("Draft name")
-        // Forced desktop density does not scale the phone's real IME insets. Model hardware input here.
+        // The keyboard shrinks the editor, so the avatar picker could move out of view and the tap
+        // missed (flaky on phones; forced desktop density does not scale the real IME insets either).
         // The real Samsung IME failure is tracked independently in #41.
-        if (hideSoftwareKeyboard) closeSoftKeyboard()
+        closeSoftKeyboard()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("profile_avatar_picker").performScrollTo().performClick()
         composeRule.onNodeWithTag("profile_avatar_preview").performScrollTo().assertIsDisplayed()
     }

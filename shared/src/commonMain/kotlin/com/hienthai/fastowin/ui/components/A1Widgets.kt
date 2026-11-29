@@ -223,7 +223,7 @@ fun A1BottomSheet(
                         ) {
                             Text(
                                 title,
-                                style = MaterialTheme.typography.headlineSmall.copy(fontSize = titleFontSize),
+                                style = if (titleFontSize == androidx.compose.ui.unit.TextUnit.Unspecified) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineSmall.copy(fontSize = titleFontSize),
                                 color = A1Palette.Ink,
                                 modifier = Modifier.weight(1f)
                             )
