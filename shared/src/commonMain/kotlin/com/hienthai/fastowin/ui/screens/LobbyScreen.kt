@@ -174,6 +174,8 @@ fun LobbyScreen(
     onRefreshRewardEvents: () -> Unit = {},
     onOpenClan: () -> Unit,
     onOpenPractice: () -> Unit,
+    /** Bắt đầu luyện tập ngay với chế độ đã chọn ở tab Luyện tập của màn Chọn chế độ. */
+    onStartPractice: (GameMode) -> Unit = { onOpenPractice() },
     onOpenTournament: () -> Unit,
     onOpenShop: () -> Unit,
     onShareRoom: (String, String) -> Result<Unit>,
@@ -195,6 +197,7 @@ fun LobbyScreen(
         state.lobbyStage == LobbyStage.ROOM_BROWSER
     // Tab "Chơi" (A1) mở màn Chọn chế độ ngay trên sảnh.
     var showModeSelect by rememberSaveable { mutableStateOf(false) }
+    var practiceTabRequest by rememberSaveable { mutableStateOf(0) }
     // Tạo/Vào phòng ở Trang chủ: mở danh sách phòng rồi bật luôn bảng tạo phòng hoặc ô nhập mã.
     var pendingRoomAction by rememberSaveable { mutableStateOf<RoomBrowserAction?>(null) }
     val modeSelectVisible = showModeSelect && state.lobbyStage == LobbyStage.SELECT_MODE
@@ -297,8 +300,11 @@ fun LobbyScreen(
                     onPlay = { mode, matchType ->
                         if (isGuest) onUpgradeGuest() else onStartMatchmaking(mode, matchType)
                     },
-                    onPractice = onOpenPractice,
-                    onQuotaExhausted = onPlayQuotaExhausted
+                    onPractice = onStartPractice,
+                    onQuotaExhausted = onPlayQuotaExhausted,
+                    requestedKind = if (practiceTabRequest > 0) PlayKind.PRACTICE else null,
+                    requestToken = practiceTabRequest,
+                    onEnterChallengeCode = onOpenPractice
                 ) else HomeDashboard(
                     state = state,
                     isGuest = isGuest,
@@ -323,7 +329,7 @@ fun LobbyScreen(
                     onOpenRewardEvents = onOpenRewardEvents,
                     onRefreshRewardEvents = onRefreshRewardEvents,
                     onOpenClan = onOpenClan,
-                    onOpenPractice = onOpenPractice,
+                    onOpenPractice = { practiceTabRequest++; showModeSelect = true },
                     onOpenTournament = onOpenTournament,
                     onOpenShop = onOpenShop,
                     onClaimDailyCheckIn = onClaimDailyCheckIn,

@@ -1,5 +1,9 @@
 package com.hienthai.fastowin.ui.screens
 
+import androidx.compose.material.icons.rounded.MoreVert
+import com.hienthai.fastowin.ui.components.rememberUgcReport
+import com.hienthai.fastowin.ui.components.UgcBlockConfirmationDialog
+import com.hienthai.fastowin.ui.components.A1HeroTone
 import com.hienthai.fastowin.state.MissionState
 import com.hienthai.fastowin.ui.components.ServerMissionList
 
@@ -665,6 +669,10 @@ fun ClanDetailView(
     var kickTarget by remember { mutableStateOf<ClanMemberSnapshot?>(null) }
     var selectedMemberId by remember(clan.id) { mutableStateOf<String?>(null) }
     val selectedMember = clan.members.firstOrNull { it.userId == selectedMemberId }
+    // Bấm vào một thành viên mở bảng "Thao tác thành viên"; "Xem hồ sơ" trong bảng mới mở hồ sơ.
+    var actionMemberId by remember(clan.id) { mutableStateOf<String?>(null) }
+    val actionMember = clan.members.firstOrNull { it.userId == actionMemberId }
+    var blockTarget by remember(clan.id) { mutableStateOf<ClanMemberSnapshot?>(null) }
     LaunchedEffect(selectedMember?.userId) {
         if (selectedMember == null) selectedMemberId = null
     }
@@ -791,8 +799,10 @@ fun ClanDetailView(
                         isSelf = member.userId == currentUserId,
                         isOwner = isOwner,
                         canRemove = clan.ownerId != member.userId,
-                        onRemove = { kickTarget = member },
-                        onViewProfile = { selectedMemberId = member.userId },
+                        onRemove = { actionMemberId = member.userId },
+                        onViewProfile = {
+                            if (member.userId == currentUserId) selectedMemberId = member.userId else actionMemberId = member.userId
+                        },
                         showDivider = index < visibleMembers.lastIndex
                     )
                 }
@@ -860,6 +870,44 @@ fun ClanDetailView(
         }
     }
 
+    fun roleActionFor(member: ClanMemberSnapshot): ClanMemberRoleAction? =
+        if (isOwner && member.role != ClanRole.LEADER) ClanMemberRoleAction(
+            appoint = member.role == ClanRole.MEMBER,
+            enabled = member.role == ClanRole.CO_LEADER ||
+                clan.members.count { it.role == ClanRole.CO_LEADER } < CLAN_MAX_CO_LEADERS,
+            onClick = { onSetMemberRole(member.userId, if (member.role == ClanRole.MEMBER) ClanRole.CO_LEADER else ClanRole.MEMBER) }
+        ) else null
+
+    actionMember?.let { member ->
+        val report = rememberUgcReport(UgcTargetType.PLAYER_PROFILE, member.userId, member.displayName)
+        val blocked = social.blockedPlayers.any { it.userId == member.userId }
+        ClanMemberActionsSheet(
+            member = member,
+            friendAction = clanMemberFriendAction(member.userId, member.playerCode, currentUserId, social, isSocialLoading, isSocialReady),
+            roleAction = roleActionFor(member),
+            onViewProfile = { selectedMemberId = member.userId },
+            onFriendAction = { action ->
+                when (action.type) {
+                    ClanMemberFriendActionType.SEND -> onSendFriendRequest(member.playerCode)
+                    ClanMemberFriendActionType.ACCEPT -> action.requestId?.let { onRespondFriendRequest(it, true) }
+                    else -> Unit
+                }
+            },
+            onReport = report,
+            onBlock = if (currentUserId != null && !blocked) ({ blockTarget = member }) else null,
+            onKick = if (isOwner && clan.ownerId != member.userId) ({ kickTarget = member }) else null,
+            onDismiss = { actionMemberId = null }
+        )
+    }
+
+    blockTarget?.let { member ->
+        UgcBlockConfirmationDialog(
+            targetLabel = member.displayName,
+            onBlock = { chatActions.onBlock(member.userId); blockTarget = null },
+            onDismiss = { blockTarget = null }
+        )
+    }
+
     selectedMember?.let { member ->
         ClanMemberProfileDialog(
             member = member,
@@ -872,17 +920,7 @@ fun ClanDetailView(
             onRespondFriendRequest = onRespondFriendRequest,
             onDismiss = { selectedMemberId = null },
             isSocialReady = isSocialReady,
-            onRefreshSocial = onRefreshSocial,
-            roleAction = if (isOwner && member.role != ClanRole.LEADER) {
-                ClanMemberRoleAction(
-                    appoint = member.role == ClanRole.MEMBER,
-                    enabled = member.role == ClanRole.CO_LEADER ||
-                        clan.members.count { it.role == ClanRole.CO_LEADER } < CLAN_MAX_CO_LEADERS,
-                    onClick = {
-                        onSetMemberRole(member.userId, if (member.role == ClanRole.MEMBER) ClanRole.CO_LEADER else ClanRole.MEMBER)
-                    }
-                )
-            } else null
+            onRefreshSocial = onRefreshSocial
         )
     }
 
@@ -891,6 +929,8 @@ fun ClanDetailView(
             title = localized(TextKey.LeaveClanTitle),
             subtitle = localized(TextKey.LeaveClanDescription, "clan" to clan.name),
             onDismissRequest = { showLeaveConfirmation = false },
+            heroIcon = Icons.AutoMirrored.Rounded.Logout,
+            heroTone = A1HeroTone.RED,
             modifier = Modifier.testTag("leave_clan_confirmation_dialog")
         ) {
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -901,10 +941,11 @@ fun ClanDetailView(
                         onLeave()
                     },
                     style = ArcadeActionStyle.DANGER,
+                    large = true,
                     modifier = Modifier.fillMaxWidth().testTag("confirm_leave_clan")
                 )
                 ArcadeActionButton(
-                    label = localized(TextKey.Cancel),
+                    label = localized(TextKey.StayHere),
                     onClick = { showLeaveConfirmation = false },
                     style = ArcadeActionStyle.OUTLINE,
                     modifier = Modifier.fillMaxWidth()
@@ -928,9 +969,11 @@ fun ClanDetailView(
 
     kickTarget?.let { member ->
         ArcadeDialog(
-            title = localized(TextKey.RemoveClanMemberTitle),
+            title = localized(TextKey.RemoveClanMemberNamedTitle, "player" to member.displayName),
             subtitle = localized(TextKey.RemoveClanMemberDescription, "player" to member.displayName, "clan" to clan.name),
             onDismissRequest = { kickTarget = null },
+            heroIcon = Icons.Rounded.PersonRemove,
+            heroTone = A1HeroTone.RED,
             modifier = Modifier.testTag("kick_clan_member_dialog")
         ) {
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -941,6 +984,7 @@ fun ClanDetailView(
                         onKickMember(clan.id, member.userId)
                     },
                     style = ArcadeActionStyle.DANGER,
+                    large = true,
                     modifier = Modifier.fillMaxWidth().testTag("confirm_kick_clan_member")
                 )
                 ArcadeActionButton(
@@ -1253,20 +1297,13 @@ private fun ClanMemberCard(
             )
         }
         ClanRoleTag(member.role, member.role.localizedName())
-        if (isOwner && canRemove) {
-            ClanOverflowMenu(
-                localized(TextKey.RemoveClanMemberNamed, "player" to member.displayName),
-                buttonTag = "clan_member_menu:${member.userId}"
-            ) { dismiss ->
-                androidx.compose.material3.DropdownMenuItem(
-                    text = { Text(localized(TextKey.RemoveClanMemberNamed, "player" to member.displayName)) },
-                    leadingIcon = { Icon(Icons.Rounded.PersonRemove, contentDescription = null, tint = A1Palette.RedText) },
-                    onClick = {
-                        dismiss()
-                        onRemove()
-                    },
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("clan_kick:${member.userId}")
-                )
+        if (!isSelf) {
+            IconButton(
+                onClick = onRemove,
+                modifier = Modifier.size(44.dp).testTag("clan_member_menu:${member.userId}")
+            ) {
+                Icon(Icons.Rounded.MoreVert, contentDescription = localized(TextKey.ClanMemberActions, "player" to member.displayName),
+                    tint = A1Palette.Muted)
             }
         } else {
             Spacer(Modifier.width(10.dp))

@@ -918,7 +918,8 @@ internal fun GameModePickerDialog(
                 ModeChoice(
                     title = localized(mode.titleKey),
                     subtitle = if (unlocked) localized(mode.descriptionKey) else localized(TextKey.UnlockAtLevel, "level" to mode.unlockLevel),
-                    icon = mode.modeIcon(),
+                    icon = mode.a1Icon(),
+                    iconColors = mode.a1IconColors(),
                     enabled = gameModeChoiceEnabled(mode, playerLevel, requiresOnlineAdmission, LocalNewOnlineIntentAllowed.current),
                     modifier = Modifier.testTag("game_mode:${mode.name}")
                 ) { onSelect(mode) }
@@ -978,6 +979,7 @@ fun MatchTypePickerDialog(
                 title = localized(TextKey.CasualMatch),
                 subtitle = localized(TextKey.CasualMatchDescription),
                 icon = CrossedSwordsIcon,
+                iconColors = A1Palette.Blue2 to Color.White,
                 enabled = LocalNewOnlineIntentAllowed.current,
                 modifier = Modifier.testTag("match_type:CASUAL"),
                 onClick = {
@@ -989,6 +991,7 @@ fun MatchTypePickerDialog(
                 title = localized(TextKey.RankedMatch),
                 subtitle = localized(TextKey.RankedMatchDescription),
                 icon = Icons.Default.EmojiEvents,
+                iconColors = A1Palette.Yellow2 to Color(0xFF6A3300),
                 enabled = LocalNewOnlineIntentAllowed.current,
                 modifier = Modifier.testTag("match_type:RANKED"),
                 onClick = {
@@ -1013,16 +1016,26 @@ private fun ModeChoice(
     icon: ImageVector,
     enabled: Boolean,
     modifier: Modifier = Modifier,
+    /** Màu ô biểu tượng (nền, biểu tượng) như thẻ chế độ ở màn Chọn chế độ. */
+    iconColors: Pair<Color, Color> = A1Palette.Blue2 to Color.White,
     onClick: () -> Unit
 ) {
     Surface(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.fillMaxWidth().heightIn(min = 72.dp).alpha(if (enabled) 1f else 0.58f),
-        shape = RoundedCornerShape(16.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 72.dp)
+            .alpha(if (enabled) 1f else 0.58f)
+            .drawBehind {
+                val r = 18.dp.toPx()
+                drawRoundRect(A1Palette.Line, topLeft = androidx.compose.ui.geometry.Offset(0f, 4.dp.toPx()), size = size,
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r))
+            },
+        shape = RoundedCornerShape(18.dp),
         color = Color.White,
         contentColor = A1Palette.Ink,
-        border = BorderStroke(2.dp, A1Palette.Line)
+        border = BorderStroke(3.dp, A1Palette.Line)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
@@ -1032,11 +1045,11 @@ private fun ModeChoice(
             Surface(
                 modifier = Modifier.size(46.dp),
                 shape = RoundedCornerShape(14.dp),
-                color = if (enabled) A1Palette.Blue2 else A1Palette.SurfaceAlt2,
+                color = if (enabled) iconColors.first else A1Palette.SurfaceAlt2,
                 border = BorderStroke(2.dp, A1Palette.Line)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(icon, null, modifier = Modifier.size(24.dp), tint = if (enabled) Color.White else A1Palette.Muted)
+                    Icon(icon, null, modifier = Modifier.size(26.dp), tint = if (enabled) iconColors.second else A1Palette.Muted)
                 }
             }
             Column(

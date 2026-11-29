@@ -1,8 +1,19 @@
 package com.hienthai.fastowin.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import com.hienthai.fastowin.ui.theme.A1Palette
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
@@ -81,11 +92,26 @@ fun UgcSafetyProvider(serverUrl: String, revision: Long, controller: GameControl
 
 @Composable
 fun UgcBlockConfirmationDialog(targetLabel: String, onBlock: () -> Unit, onDismiss: () -> Unit) {
-    ArcadeDialog(localized(TextKey.BlockPlayerTitle, "player" to targetLabel), onDismiss,
-        subtitle = localized(TextKey.BlockFriendDescription, "player" to targetLabel)) {
-        ArcadeActionButton(localized(TextKey.Block), onBlock,
-            modifier = Modifier.fillMaxWidth(), style = ArcadeActionStyle.DANGER)
-        TextButton(onDismiss, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(localized(TextKey.Cancel)) }
+    A1BlockConfirmDialog(
+        title = localized(TextKey.BlockPlayerTitle, "player" to targetLabel),
+        description = localized(TextKey.BlockFriendDescription, "player" to targetLabel),
+        onBlock = onBlock,
+        onDismiss = onDismiss
+    )
+}
+
+/** Xác nhận chặn (A1): ô icon đỏ nhô lên, nút đỏ CHẶN và nút trắng Huỷ. */
+@Composable
+fun A1BlockConfirmDialog(title: String, description: String, onBlock: () -> Unit, onDismiss: () -> Unit,
+    modifier: Modifier = Modifier, confirmTag: String = "confirm_block") {
+    ArcadeDialog(title, onDismiss, subtitle = description, heroIcon = Icons.Rounded.Block, heroTone = A1HeroTone.RED,
+        modifier = modifier) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            ArcadeActionButton(localized(TextKey.Block), onBlock, style = ArcadeActionStyle.DANGER, large = true,
+                modifier = Modifier.fillMaxWidth().testTag(confirmTag))
+            ArcadeActionButton(localized(TextKey.Cancel), onDismiss, style = ArcadeActionStyle.OUTLINE,
+                modifier = Modifier.fillMaxWidth())
+        }
     }
 }
 
@@ -170,84 +196,117 @@ fun ContentTermsDialog(state: UgcState, onChecked: (Boolean) -> Unit, onAccept: 
 fun contentTermsLegalUrl(language: AppLanguage): String =
     com.hienthai.fastowin.platform.PublicEndpoints.legalUrl("terms", language)
 
+/**
+ * Báo cáo nội dung (thiết kế A1 "Báo cáo tin nhắn" / "Báo cáo bang"): bảng trượt, chọn lý do bằng danh sách
+ * radio, ghi chú tuỳ chọn, nút đỏ GỬI BÁO CÁO cố định ở đáy. Sau khi gửi xong thì hiện mã tiếp nhận.
+ */
 @Composable
 fun UgcReportDialog(draft: UgcReportDraft,
     onEdit: (UgcReportReason, String, UgcTargetType) -> Unit, onSubmit: () -> Unit,
     onDismiss: () -> Unit, onBlock: (() -> Unit)? = null) {
     val frozen = draft.request != null || draft.pending || draft.receipt != null
-    var reasonsExpanded by remember(draft.targetId, frozen) { mutableStateOf(false) }
-    ArcadeDialog(localized(TextKey.UgcReportTitle), onDismiss,
-        subtitle = draft.targetLabel, showCloseButton = true, scrollableContent = true,
-        modifier = Modifier.testTag("ugc_report_dialog"), fixedActions = {
+    val title = when (draft.targetType) {
+        UgcTargetType.CLAN, UgcTargetType.CLAN_LOGO -> localized(TextKey.UgcReportClanTitle, "clan" to draft.targetLabel)
+        UgcTargetType.CLAN_MESSAGE -> localized(TextKey.UgcReportMessageTitle)
+        UgcTargetType.PLAYER_PROFILE, UgcTargetType.PLAYER_AVATAR -> localized(TextKey.UgcReportPlayerTitle, "player" to draft.targetLabel)
+        else -> localized(TextKey.UgcReportTitle)
+    }
+    A1BottomSheet(
+        title = title,
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("ugc_report_dialog"),
+        footer = {
             if (draft.receipt == null) {
                 ArcadeActionButton(localized(when {
                     draft.pending -> TextKey.UgcReportSending
                     draft.request != null -> TextKey.UgcReportRetry
                     else -> TextKey.UgcReportSend
-                }), onSubmit, enabled = !draft.pending,
+                }), onSubmit, enabled = !draft.pending, large = true,
                     modifier = Modifier.fillMaxWidth().testTag("ugc_report_submit"), style = ArcadeActionStyle.DANGER)
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 onBlock?.let {
-                    TextButton(it, Modifier.weight(1f).heightIn(min = 48.dp)) { Text(localized(TextKey.Block)) }
+                    ArcadeActionButton(localized(TextKey.BlockPlayerAction, "player" to draft.targetLabel), it,
+                        style = ArcadeActionStyle.OUTLINE, modifier = Modifier.fillMaxWidth().testTag("ugc_report_block"))
                 }
-                TextButton(onDismiss, Modifier.weight(1f).heightIn(min = 48.dp)) {
-                    Text(localized(if (draft.receipt != null) TextKey.Close else TextKey.Cancel))
-                }
+            } else {
+                ArcadeActionButton(localized(TextKey.Close), onDismiss, style = ArcadeActionStyle.OUTLINE,
+                    modifier = Modifier.fillMaxWidth().testTag("ugc_report_close"))
             }
-        }) {
+        }
+    ) {
         if (draft.receipt != null) {
-            Text(localized(TextKey.UgcReportReceived), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            Text(localized(TextKey.UgcReportReceipt, "id" to draft.receipt.reportId), style = MaterialTheme.typography.bodySmall)
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = A1Palette.Green2,
+                    modifier = Modifier.size(48.dp))
+                Text(localized(TextKey.UgcReportReceived), style = MaterialTheme.typography.titleMedium,
+                    color = A1Palette.Ink, textAlign = TextAlign.Center,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                Text(localized(TextKey.UgcReportReceipt, "id" to draft.receipt.reportId),
+                    style = MaterialTheme.typography.bodySmall, color = A1Palette.Muted)
+            }
         } else {
-            Text(localized(TextKey.UgcReportDescription), style = MaterialTheme.typography.bodyMedium)
+            Text(localized(TextKey.UgcReportDescription), style = MaterialTheme.typography.bodyMedium, color = A1Palette.Muted)
             if (draft.targetType in playerTypes) ArcadeSegmentedControl(
                 labels = listOf(localized(TextKey.UgcPlayerProfile), localized(TextKey.UgcPlayerAvatar)),
                 selectedIndex = if (draft.targetType == UgcTargetType.PLAYER_AVATAR) 1 else 0,
                 onSelected = { onEdit(draft.reason, draft.note, if (it == 1) UgcTargetType.PLAYER_AVATAR else UgcTargetType.PLAYER_PROFILE) },
                 enabled = { !frozen }, modifier = Modifier.fillMaxWidth(),
                 itemTestTag = { if (it == 1) "ugc_report_avatar" else "ugc_report_nickname" })
-            else Text(localized(draft.targetType.labelKey()), fontWeight = FontWeight.Bold)
-            val reasonLabel = localized(TextKey.UgcReportReason)
-            Text(reasonLabel, style = MaterialTheme.typography.labelLarge)
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val dropdownWidth = maxWidth
-                OutlinedButton(
-                    onClick = { reasonsExpanded = !reasonsExpanded },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                        .semantics { contentDescription = reasonLabel }.testTag("ugc_report_reason"),
-                    enabled = !frozen
-                ) {
-                    Text(localized(draft.reason.labelKey()), Modifier.weight(1f))
-                    Spacer(Modifier.width(8.dp))
-                    Icon(if (reasonsExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = null)
-                }
-                DropdownMenu(expanded = reasonsExpanded && !frozen,
-                    onDismissRequest = { reasonsExpanded = false }, modifier = Modifier.width(dropdownWidth)) {
-                    UgcReportReason.entries.forEach { reason -> DropdownMenuItem(
-                        text = { Text(localized(reason.labelKey())) },
-                        onClick = { reasonsExpanded = false; onEdit(reason, draft.note, draft.targetType) },
+            Column(Modifier.fillMaxWidth().testTag("ugc_report_reasons"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                UgcReportReason.entries.forEach { reason ->
+                    ReportReasonOption(
+                        label = localized(reason.labelKey()),
+                        selected = reason == draft.reason,
                         enabled = !frozen,
-                        trailingIcon = if (reason == draft.reason) ({ Icon(Icons.Rounded.Check, contentDescription = null) }) else null,
-                        modifier = Modifier.heightIn(min = 48.dp).semantics { selected = reason == draft.reason }
-                            .testTag("ugc_report_reason:${reason.name}")) }
+                        onClick = { onEdit(reason, draft.note, draft.targetType) },
+                        modifier = Modifier.testTag("ugc_report_reason:${reason.name}")
+                    )
                 }
             }
             AppOutlinedTextField(draft.note, { onEdit(draft.reason, it, draft.targetType) },
                 label = localized(TextKey.UgcReportNote), enabled = !frozen, minLines = 2, maxLines = 5,
                 modifier = Modifier.fillMaxWidth().testTag("ugc_report_note"),
                 supportingText = { Text("${draft.note.length}/500") })
-            if (draft.pending) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (draft.pending) LinearProgressIndicator(Modifier.fillMaxWidth(), color = A1Palette.Blue2)
             draft.error?.let { code ->
                 Text(localized(when (code) {
                     "RATE_LIMITED", "REPORT_RATE_LIMITED" -> TextKey.UgcReportRateLimit
                     "TARGET_NOT_FOUND", "CONTENT_NOT_FOUND" -> TextKey.UgcReportUnavailable
                     else -> TextKey.UgcReportFailed
-                }), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error)
-                Text(localized(TextKey.UgcReportFrozen), style = MaterialTheme.typography.bodySmall)
+                }), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = A1Palette.RedText,
+                    fontWeight = FontWeight.SemiBold)
+                Text(localized(TextKey.UgcReportFrozen), style = MaterialTheme.typography.bodySmall, color = A1Palette.Muted)
             }
         }
+    }
+}
+
+/** Một lựa chọn lý do (".opt" của thiết kế): viền nhạt, chọn thì viền xanh nền xanh nhạt, chấm radio. */
+@Composable
+private fun ReportReasonOption(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit,
+    modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .background(if (selected) Color(0xFFEEF5FF) else Color.White, shape)
+            .border(2.dp, if (selected) A1Palette.Blue2 else A1Palette.SurfaceAlt2, shape)
+            .clip(shape)
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            Modifier
+                .size(22.dp)
+                .border(3.dp, A1Palette.Line, CircleShape)
+                .padding(5.dp)
+                .background(if (selected) A1Palette.Blue2 else Color.Transparent, CircleShape)
+        )
+        Text(label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold,
+            color = if (enabled) A1Palette.Ink else A1Palette.Muted)
     }
 }
 

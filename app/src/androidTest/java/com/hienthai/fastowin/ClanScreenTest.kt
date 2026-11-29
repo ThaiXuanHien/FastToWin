@@ -310,10 +310,10 @@ class ClanScreenTest {
             }
         }
 
-        // Nút ba chấm của dòng thành viên mở menu có lệnh mời rời bang.
+        // Nút ba chấm của dòng thành viên mở bảng thao tác có lệnh mời rời bang.
         composeRule.onNodeWithTag("clan_detail_list")
-            .performScrollToNode(hasContentDescription("Mời Thành viên thử rời bang"))
-        composeRule.onNodeWithContentDescription("Mời Thành viên thử rời bang").performClick()
+            .performScrollToNode(hasContentDescription("Thao tác với Thành viên thử"))
+        composeRule.onNodeWithContentDescription("Thao tác với Thành viên thử").performClick()
         composeRule.onNodeWithTag("clan_kick:member").performClick()
         composeRule.onNodeWithTag("kick_clan_member_dialog").assertIsDisplayed()
         composeRule.runOnIdle { assertEquals(null, kickedMember) }

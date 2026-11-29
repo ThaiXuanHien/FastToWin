@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.SportsScore
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -110,11 +111,14 @@ fun ClanRaceScreen(
                                 fontWeight = FontWeight.SemiBold, color = A1Palette.Muted)
                             Text(localized(TextKey.ClanRaceCutoff, "time" to raceTime(current.endEpochMillis)),
                                 style = MaterialTheme.typography.bodySmall, color = A1Palette.Muted)
+                            if (current.state == ClanRaceState.INACTIVE) {
+                                RaceEmptyBlock(localized(TextKey.ClanRaceInactiveHint), Modifier.testTag("race_inactive"))
+                            }
                             if (current.state != ClanRaceState.INACTIVE) {
                                 standings?.poolId?.let { A1Tag(racePoolLabel(it), A1TagTone.BLUE) }
                                 val rows = standings?.items.orEmpty()
                                 if (rows.isEmpty()) {
-                                    Text(localized(TextKey.ClanRaceEmpty), color = A1Palette.Muted)
+                                    RaceEmptyBlock(localized(TextKey.ClanRaceEmpty))
                                 }
                                 val maxPoints = (rows + listOfNotNull(standings?.ownClan)).maxOfOrNull { it.points.toDoubleOrNull() ?: 0.0 } ?: 0.0
                                 rows.forEach { row -> RaceLane(row, row.clanId == standings?.ownClan?.clanId, maxPoints) }
@@ -164,22 +168,43 @@ fun ClanRaceScreen(
                 }
                 state.history?.let { history ->
                     item("history_heading") {
-                        Text(localized(TextKey.ClanRaceHistory), style = MaterialTheme.typography.titleLarge, color = A1Palette.Ink,
-                            modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() })
+                        A1OutlinedText(localized(TextKey.ClanRaceHistory),
+                            style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 28.sp),
+                            modifier = Modifier.padding(start = 4.dp, top = 4.dp).semantics { heading() })
                     }
-                    if (history.items.isEmpty()) item("history_empty") { Text(localized(TextKey.ClanRaceEmpty), color = A1Palette.Muted) }
+                    if (history.items.isEmpty()) item("history_empty") {
+                        RaceCard { RaceEmptyBlock(localized(TextKey.ClanRaceHistoryEmpty), Modifier.testTag("race_history_empty")) }
+                    }
                     items(history.items, key = { "history:${it.weekStart}" }) { week -> RaceHistory(week) }
                     item("history_pages") { RacePagination(history.page, history.pageSize, history.total, state.isLoading, onHistoryPage) }
                 }
                 state.lastRefreshedAtEpochMillis?.let {
                     item("updated") {
-                        Text(localized(TextKey.ClanRaceUpdated, "time" to raceTime(it)), style = MaterialTheme.typography.bodySmall,
-                            color = A1Palette.Muted, modifier = Modifier.padding(horizontal = 4.dp))
+                        A1OutlinedText(localized(TextKey.ClanRaceUpdated, "time" to raceTime(it)),
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Bold),
+                            outlineWidth = 2.dp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth())
                     }
                 }
             }
             }
         }
+    }
+}
+
+/** Trạng thái trống trong thẻ: ô cờ đua xanh nhạt và một dòng giải thích. */
+@Composable private fun RaceEmptyBlock(text: String, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().background(A1Palette.SurfaceAlt, RoundedCornerShape(16.dp)).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            Modifier.size(44.dp).background(A1Palette.Blue2, RoundedCornerShape(14.dp)).border(2.dp, A1Palette.Line, RoundedCornerShape(14.dp)),
+            contentAlignment = Alignment.Center
+        ) { Icon(Icons.Rounded.SportsScore, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp)) }
+        Text(text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = A1Palette.Ink,
+            modifier = Modifier.weight(1f))
     }
 }
 

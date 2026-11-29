@@ -1324,6 +1324,12 @@ private fun GameContent(
     val openPractice = {
         navigateToAppRoute("/practice") { showPracticeLauncher = true }
     }
+    /** Tab Luyện tập của màn Chọn chế độ: vào thẳng ván luyện tập với chế độ đã chọn (thiết kế A1). */
+    val startPracticeMode: (com.hienthai.fastowin.navigation.GameMode) -> Unit = { mode ->
+        val now = epochMillis()
+        clearPracticeSession()
+        savedPracticeRoute = createPracticeChallenge(mode = mode, seed = (now xor (now ushr 32)).toInt()).code
+    }
     val openSeasonHistory = {
         navigateToAppRoute("/season-history") { showSeasonHistory = true }
     }
@@ -2399,6 +2405,7 @@ private fun GameContent(
                     onRefreshRewardEvents = { rewardEventScope.launch { rewardEventController.refresh() } },
                     onOpenClan = openClanTab,
                     onOpenPractice = openPractice,
+                    onStartPractice = startPracticeMode,
                     onOpenTournament = openTournament,
                     onOpenShop = openShop,
                     onShareRoom = { roomId, roomName ->

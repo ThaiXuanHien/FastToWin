@@ -1,5 +1,6 @@
 package com.hienthai.fastowin
 
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.DeviceConfigurationOverride
@@ -266,13 +267,15 @@ class ArcadeProfilePracticeUiTest {
         assertTrue(abs(xpBounds.center.y - levelBounds.center.y) <= 1f)
 
         composeRule.onNodeWithTag("profile_edit").performClick()
-        composeRule.onNodeWithText("Ảnh đại diện").performScrollTo().assertIsDisplayed()
+        // Trang Chỉnh sửa hồ sơ (A1): ảnh lớn có khung, nút Tải ảnh lên và Đổi khung.
+        composeRule.onNodeWithTag("profile_edit_screen").assertIsDisplayed()
         composeRule.onNodeWithText("Tải ảnh lên").assertIsDisplayed()
+        composeRule.onNodeWithText("Đổi khung").assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithText("Chọn ảnh đại diện").fetchSemanticsNodes().isEmpty())
         val displayNameField = composeRule.onNodeWithTag("profile_display_name")
         displayNameField.performTextClearance()
         displayNameField.performTextInput("Hiền mới")
-        composeRule.onNodeWithText("Lưu").performScrollTo().performClick()
+        composeRule.onNodeWithTag("profile_save").performScrollTo().performClick()
         composeRule.runOnIdle {
             assertEquals("Hiền mới", savedName)
             assertEquals("target", savedAvatar)
@@ -349,7 +352,7 @@ class ArcadeProfilePracticeUiTest {
         }
 
         composeRule.onNodeWithTag("profile_edit").performClick()
-        composeRule.onNodeWithTag("profile_avatar_picker").performScrollTo().performClick()
+        composeRule.onNodeWithTag("profile_avatar_picker").performClick()
         composeRule.onNodeWithTag("profile_avatar_preview").assertIsDisplayed()
         composeRule.runOnIdle {
             assertEquals(0, uploadCount)
@@ -362,7 +365,7 @@ class ArcadeProfilePracticeUiTest {
         composeRule.onNodeWithTag("profile_avatar_preview").assertIsDisplayed()
         composeRule.onNodeWithTag("profile_display_name").assertExists()
 
-        composeRule.onNodeWithText("Lưu").performScrollTo().performClick()
+        composeRule.onNodeWithTag("profile_save").performScrollTo().performClick()
         composeRule.runOnIdle {
             assertEquals(1, uploadCount)
             assertArrayEquals(selectedAvatar, uploadedAvatar)
@@ -407,9 +410,10 @@ class ArcadeProfilePracticeUiTest {
         }
 
         composeRule.onNodeWithTag("profile_edit").performClick()
-        composeRule.onNodeWithTag("profile_avatar_picker").performScrollTo().performClick()
+        composeRule.onNodeWithTag("profile_avatar_picker").performClick()
         composeRule.onNodeWithTag("profile_avatar_preview").assertIsDisplayed()
-        composeRule.onNodeWithText("Hủy").performScrollTo().performClick()
+        // Rời trang bằng nút quay lại thì bỏ ảnh đang xem trước.
+        composeRule.onNodeWithContentDescription("Quay lại").performClick()
 
         composeRule.onNodeWithTag("profile_avatar_preview").assertDoesNotExist()
         composeRule.runOnIdle { assertNull(uploadedAvatar) }

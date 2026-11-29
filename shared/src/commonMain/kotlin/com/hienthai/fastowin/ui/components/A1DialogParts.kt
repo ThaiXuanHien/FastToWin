@@ -159,3 +159,50 @@ fun A1DangerOutlineButton(label: String, onClick: () -> Unit, modifier: Modifier
         }
     )
 }
+
+/**
+ * Menu bật lên A1 (menu giữ lâu tin nhắn trong bảng "Chat bang"): thẻ trắng viền navy 3dp, bo 18dp,
+ * mỗi dòng có biểu tượng màu và chữ đậm. Dùng cho mọi nút ⋮ để các menu cùng một kiểu.
+ */
+@Composable
+fun A1PopoverMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
+) {
+    androidx.compose.material3.DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        modifier = modifier.widthIn(min = 200.dp),
+        shape = RoundedCornerShape(18.dp),
+        containerColor = Color.White,
+        border = androidx.compose.foundation.BorderStroke(3.dp, A1Palette.Line),
+        shadowElevation = 0.dp,
+        tonalElevation = 0.dp,
+        content = content
+    )
+}
+
+/** Một dòng trong [A1PopoverMenu]: biểu tượng màu, chữ đậm (đỏ khi là thao tác nguy hiểm). */
+@Composable
+fun A1PopoverMenuItem(
+    icon: ImageVector,
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    iconTint: Color = A1Palette.Blue2,
+    danger: Boolean = false,
+    enabled: Boolean = true
+) {
+    androidx.compose.material3.DropdownMenuItem(
+        text = {
+            Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold,
+                color = if (danger) A1Palette.RedText else A1Palette.Ink)
+        },
+        leadingIcon = { Icon(icon, contentDescription = null, tint = if (danger) A1Palette.Red2 else iconTint, modifier = Modifier.size(22.dp)) },
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.heightIn(min = 48.dp)
+    )
+}

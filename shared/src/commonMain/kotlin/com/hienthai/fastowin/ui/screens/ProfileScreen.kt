@@ -227,6 +227,7 @@ internal fun PlayerProfileSnapshot.displayedRating(): Int =
 /** Trang con của tab Tôi có đường dẫn riêng (/account/devices, /account/security). */
 const val ACCOUNT_PAGE_DEVICES = "devices"
 const val ACCOUNT_PAGE_SECURITY = "security"
+const val ACCOUNT_PAGE_EDIT = "edit"
 
 enum class ProfileSection {
     STATISTICS,
@@ -331,6 +332,51 @@ fun ProfileScreen(
             },
             onChangePassword = onChangePassword
         )
+    }
+    // Trang "Chỉnh sửa hồ sơ" đi theo đường dẫn /account/edit: Back (nút, hệ thống, trình duyệt) đóng trang
+    // và bỏ bản nháp; lưu xong thì trang tự đóng.
+    val editProfile = if (isExternalProfile) null else profile
+    LaunchedEffect(isEditing, currentAccountPage) {
+        if (isEditing && currentAccountPage != ACCOUNT_PAGE_EDIT && onAccountPageChange != null) editor.discard()
+        if (!isEditing && currentAccountPage == ACCOUNT_PAGE_EDIT) setAccountPage(null)
+    }
+    if (editProfile != null && isEditing) {
+        AccountFullScreen(
+            title = localized(TextKey.EditProfile),
+            onBack = { if (!state.isProfileSaving) { editor.discard(); setAccountPage(null) } },
+            tag = "profile_edit_screen"
+        ) {
+            ProfileEditContent(
+                profile = editProfile,
+                displayName = displayName,
+                onDisplayNameChange = { displayName = it },
+                avatarPreview = avatarSelection.preview,
+                isPreparingAvatar = avatarSelection.isPreparing,
+                isSaving = state.isProfileSaving,
+                canSave = avatarSelection.canSave(displayName, state.isProfileSaving),
+                equippingCosmeticId = state.equippingCosmeticId,
+                onPickAvatar = { content ->
+                    key(avatarSelection) {
+                        imagePicker(
+                            { bytes ->
+                                val bitmap = bytes?.let { runCatching { it.toImageBitmap() }.getOrNull() }
+                                avatarSelection.finishPreparation(bytes, bitmap)
+                            }
+                        ) { onClick ->
+                            content {
+                                avatarSelection.beginPreparation()
+                                onClick()
+                            }
+                        }
+                    }
+                },
+                onEquipCosmetics = onEquipCosmetics,
+                onSave = { avatarSelection.save(displayName, editProfile.avatarId, state.isProfileSaving, onSave) }
+            )
+            (state.profileSaveError ?: state.error)?.let {
+                Text(it, color = A1Palette.RedText, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("profile_edit_error"))
+            }
+        }
     }
     if (!isExternalProfile && showDeleteAccount) {
         DeleteAccountDialog(
@@ -452,7 +498,10 @@ fun ProfileScreen(
             isExternalProfile = isExternalProfile,
             sessionStartedAtMillis = sessionStartedAtMillis,
             onEdit = {
-                if (isEditing) editor.discard() else editor.begin(profile.displayName)
+                if (!isEditing) {
+                    setAccountPage(ACCOUNT_PAGE_EDIT)
+                    editor.begin(profile.displayName)
+                }
             },
             onCopyCode = {
                 coroutineScope.launch {
@@ -469,98 +518,6 @@ fun ProfileScreen(
                 style = ArcadeActionStyle.GOLD,
                 modifier = Modifier.fillMaxWidth()
             )
-        }
-
-        if (isEditing) {
-            Box(modifier = Modifier.fillMaxWidth().a1Card()) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(localized(TextKey.EditProfile), style = MaterialTheme.typography.titleLarge, color = A1Palette.Ink)
-                    OutlinedTextField(
-                        value = displayName,
-                        onValueChange = { if (it.length <= MAX_PROFILE_DISPLAY_NAME_LENGTH) displayName = it },
-                        label = localized(TextKey.Nickname),
-                        supportingText = { Text("${displayName.length}/$MAX_PROFILE_DISPLAY_NAME_LENGTH") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth().testTag("profile_display_name")
-                    )
-                    avatarSelection.preview?.let { bitmap ->
-                        Box(
-                            modifier = Modifier.fillMaxWidth().testTag("profile_avatar_preview"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            PlayerAvatar(
-                                displayName = displayName.ifBlank { profile.displayName },
-                                avatarId = if (profile.avatarId == com.hienthai.fastowin.protocol.MODERATED_AVATAR_ID) null else profile.avatarId,
-                                userId = profile.userId,
-                                frameId = progression.cosmetics
-                                    .firstOrNull { it.type == CosmeticType.FRAME && it.equipped }
-                                    ?.id
-                                    ?: "frame_default",
-                                size = 96.dp,
-                                previewBitmap = bitmap
-                            )
-                        }
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(localized(TextKey.Avatar), fontWeight = FontWeight.SemiBold, color = A1Palette.Ink)
-                        key(avatarSelection) {
-                            imagePicker(
-                                { bytes ->
-                                    val bitmap = bytes?.let { runCatching { it.toImageBitmap() }.getOrNull() }
-                                    avatarSelection.finishPreparation(bytes, bitmap)
-                                }
-                            ) { onClick ->
-                                TextButton(
-                                    onClick = {
-                                        avatarSelection.beginPreparation()
-                                        onClick()
-                                    },
-                                    enabled = !state.isProfileSaving,
-                                    modifier = Modifier.testTag("profile_avatar_picker")
-                                ) {
-                                    Text(localized(if (avatarSelection.isPreparing) TextKey.Processing else TextKey.UploadImage))
-                                }
-                            }
-                        }
-                    }
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ArcadeActionButton(
-                            label = localized(
-                                when {
-                                    state.isProfileSaving -> TextKey.Saving
-                                    avatarSelection.isPreparing -> TextKey.Processing
-                                    else -> TextKey.Save
-                                }
-                            ),
-                            onClick = {
-                                avatarSelection.save(displayName, profile.avatarId, state.isProfileSaving, onSave)
-                            },
-                            enabled = avatarSelection.canSave(displayName, state.isProfileSaving),
-                            modifier = Modifier.fillMaxWidth(),
-                            style = ArcadeActionStyle.GOLD
-                        )
-                        ArcadeActionButton(
-                            label = localized(TextKey.Cancel),
-                            onClick = {
-                                editor.discard()
-                            },
-                            enabled = !state.isProfileSaving,
-                            modifier = Modifier.fillMaxWidth(),
-                            style = ArcadeActionStyle.OUTLINE
-                        )
-                    }
-                }
-            }
         }
 
         if (!isExternalProfile) state.profileNotice?.let {
@@ -1144,7 +1101,7 @@ fun ProfileSectionScreen(
                     when (section) {
                         ProfileSection.STATISTICS -> A1StatisticsContent(profile)
                         ProfileSection.WALLET -> A1WalletHistoryContent(state.walletTransactions)
-                        ProfileSection.DAILY_CHECK_IN -> DailyCheckInDetailsContent(
+                        ProfileSection.DAILY_CHECK_IN -> A1CheckInDetailContent(
                             checkIn = profile.progression.dailyCheckIn,
                             initialMonth = checkInMonth
                         )
@@ -1752,14 +1709,6 @@ private fun SecurePasswordField(value: String, label: String, onValueChange: (St
     )
 }
 
-private data class DailyCheckInMilestone(
-    val icon: ImageVector,
-    val title: String,
-    val reward: String,
-    val progress: Int,
-    val target: Int
-)
-
 @Composable
 internal fun DailyCheckInContent(
     checkIn: DailyCheckInSnapshot,
@@ -1767,175 +1716,6 @@ internal fun DailyCheckInContent(
     onClaim: () -> Unit,
     onOpenDetails: (String) -> Unit
 ) = A1CheckInContent(checkIn, isClaiming, onClaim, onOpenDetails)
-
-@Composable
-private fun CheckInMonthNavigation(
-    month: ProfileCalendarMonth,
-    earliestMonth: ProfileCalendarMonth,
-    currentMonth: ProfileCalendarMonth,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
-    ) {
-        IconButton(onClick = onPrevious, enabled = month > earliestMonth) {
-            Icon(Icons.Default.ChevronLeft, localized(TextKey.PreviousMonth))
-        }
-        Text(
-            localized(TextKey.MonthYear, "month" to month.month, "year" to month.year),
-            fontWeight = FontWeight.Bold
-        )
-        IconButton(onClick = onNext, enabled = month < currentMonth) {
-            Icon(Icons.Default.ChevronRight, localized(TextKey.NextMonth))
-        }
-    }
-}
-
-@Composable
-private fun CheckInStatusLegend(label: String, color: Color, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(Modifier.size(8.dp).background(color, CircleShape))
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun DailyCheckInDetailsContent(checkIn: DailyCheckInSnapshot, initialMonth: String?) {
-    val date = checkIn.todayDate?.toProfileCalendarDate()
-    if (date != null) {
-        val currentMonth = ProfileCalendarMonth(date.year, date.month)
-        val earliestMonth = currentMonth.shift(-11)
-        val startMonth = initialMonth?.let { "$it-01".toProfileCalendarDate() }
-            ?.let { ProfileCalendarMonth(it.year, it.month).coerceIn(earliestMonth, currentMonth) }
-            ?: currentMonth
-        var monthOffset by rememberSaveable(startMonth.year, startMonth.month) { mutableStateOf(0) }
-        val month = startMonth.shift(monthOffset).coerceIn(earliestMonth, currentMonth)
-        val rewards = remember(month, checkIn) { monthlyCheckInRewards(month, checkIn) }
-        Column(
-            modifier = Modifier.fillMaxWidth().testTag("daily_check_in_month_rewards"),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                localized(TextKey.CheckInMonthlyRewards),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-            CheckInMonthNavigation(
-                month, earliestMonth, currentMonth,
-                onPrevious = { monthOffset-- },
-                onNext = { monthOffset++ }
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                CheckInStatusLegend(localized(TextKey.Claimed), ArcadePalette.Mint400)
-                CheckInStatusLegend(localized(TextKey.CheckInMissed), ArcadePalette.Coral400)
-            }
-            if (month == currentMonth && date.day < rewards.size) {
-                Text(
-                    localized(TextKey.CheckInForecast),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            MonthlyCheckInRewardGrid(rewards)
-        }
-    }
-    DailyCheckInMilestones(bestStreak = checkIn.bestStreak, totalCheckIns = checkIn.totalCheckIns)
-}
-
-@Composable
-private fun MonthlyCheckInRewardGrid(days: List<CheckInRewardDay>) {
-    Layout(
-        modifier = Modifier.fillMaxWidth(),
-        content = { days.forEach { CheckInRewardCard(it) } }
-    ) { cards, constraints ->
-        val width = constraints.maxWidth
-        val columns = (width.toDp() / (115.dp * fontScale.coerceAtLeast(1f))).toInt().coerceIn(2, 5)
-        val gap = 8.dp.roundToPx()
-        val cardWidth = ((width - gap * (columns - 1)) / columns).coerceAtLeast(0)
-        val minHeight = 72.dp.roundToPx()
-        // Choose one height for the whole month at the current column width and text scale.
-        val cardHeight = cards.fold(minHeight) { height, card ->
-            maxOf(height, card.minIntrinsicHeight(cardWidth))
-        }
-        val cardConstraints = Constraints.fixed(cardWidth, cardHeight)
-        val placedCards = cards.map { it.measure(cardConstraints) }
-        val rows = (cards.size + columns - 1) / columns
-        val height = rows * cardHeight + (rows - 1).coerceAtLeast(0) * gap
-        layout(width, constraints.constrainHeight(height)) {
-            placedCards.forEachIndexed { index, card ->
-                card.placeRelative(
-                    x = (index % columns) * (cardWidth + gap),
-                    y = (index / columns) * (cardHeight + gap)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun CheckInRewardCard(entry: CheckInRewardDay) {
-    val reward = entry.reward
-    val status = when {
-        entry.claimed -> TextKey.Claimed
-        reward == null && !entry.isToday -> TextKey.CheckInMissed
-        else -> null
-    }
-    val statusLabel = status?.let { localized(it) }
-    ArcadePanel(
-        modifier = Modifier.testTag("daily_check_in_reward:${entry.day}")
-            .semantics { if (statusLabel != null) stateDescription = statusLabel },
-        accent = if (entry.isToday) ArcadeGold else ArcadePalette.Blue700
-    ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    "${localized(TextKey.DayLabel)} ${entry.day}",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
-                )
-                if (entry.isToday && !entry.claimed) {
-                    Text(
-                        localized(TextKey.CheckInToday),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = ArcadeGold
-                    )
-                }
-                if (reward != null) {
-                    RewardAmount(localized(TextKey.RewardGoldDescription, "count" to reward.gold), RewardCurrency.GOLD)
-                    RewardAmount(localized(TextKey.RewardXpDescription, "count" to reward.xp), RewardCurrency.XP)
-                    if (reward.gems > 0) {
-                        RewardAmount(localized(TextKey.RewardGemsDescription, "count" to reward.gems), RewardCurrency.GEM)
-                    }
-                } else if (entry.claimed) {
-                    Text(
-                        localized(TextKey.CheckInRewardUnavailable),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
-            if (status != null) {
-                Box(
-                    Modifier.align(Alignment.TopEnd).padding(12.dp).size(8.dp)
-                        .background(if (entry.claimed) ArcadePalette.Mint400 else ArcadePalette.Coral400, CircleShape)
-                )
-            }
-        }
-    }
-}
 
 internal data class ProfileCalendarDate(val year: Int, val month: Int, val day: Int)
 
@@ -2000,87 +1780,6 @@ private fun localizedCalendarWeekdays() = listOf(
     localized(TextKey.WeekThursday), localized(TextKey.WeekFriday), localized(TextKey.WeekSaturday),
     localized(TextKey.WeekSunday)
 )
-
-@Composable
-private fun DailyCheckInMilestones(bestStreak: Int, totalCheckIns: Int) {
-    val milestones = listOf(
-        DailyCheckInMilestone(
-            icon = Icons.Default.EmojiEvents,
-            title = localized(TextKey.ConsecutiveDays, "count" to 7),
-            reward = localized(TextKey.SteadyStartAchievement),
-            progress = bestStreak,
-            target = DAILY_CHECK_IN_STREAK_ACHIEVEMENT_TARGET
-        ),
-        DailyCheckInMilestone(
-            icon = Icons.Default.MilitaryTech,
-            title = localized(TextKey.ConsecutiveDays, "count" to 30),
-            reward = localized(TextKey.DiligentTitle),
-            progress = bestStreak,
-            target = DAILY_CHECK_IN_TITLE_TARGET
-        ),
-        DailyCheckInMilestone(
-            icon = Icons.Default.Shield,
-            title = localized(TextKey.TotalCheckIns, "count" to 100),
-            reward = localized(TextKey.PersistentFrame),
-            progress = totalCheckIns,
-            target = DAILY_CHECK_IN_FRAME_TARGET
-        )
-    )
-    Column(
-        modifier = Modifier.fillMaxWidth().testTag("daily_check_in_milestones"),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text(localized(TextKey.CheckInMilestones), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text(
-            localized(TextKey.CheckInSummary, "best" to bestStreak, "total" to totalCheckIns),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodySmall
-        )
-        milestones.forEach { milestone ->
-            val progress = milestone.progress.coerceAtMost(milestone.target)
-            val unlocked = progress >= milestone.target
-            ArcadePanel(
-                modifier = Modifier.fillMaxWidth(),
-                accent = if (unlocked) ArcadeGold else MaterialTheme.colorScheme.primary
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = if (unlocked) MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surfaceContainerHighest,
-                        modifier = Modifier.size(44.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                milestone.icon,
-                                contentDescription = null,
-                                tint = if (unlocked) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(milestone.title, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            milestone.reward,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        LinearProgressIndicator(
-                            progress = { progress.toFloat() / milestone.target },
-                            modifier = Modifier.fillMaxWidth().height(6.dp)
-                        )
-                    }
-                    Text("$progress/${milestone.target}", fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun StatCard(label: String, value: Int, modifier: Modifier = Modifier) {

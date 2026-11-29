@@ -181,7 +181,7 @@ internal fun ClanOverflowMenu(
         ) {
             Icon(Icons.Rounded.MoreVert, contentDescription = contentDescription, tint = A1Palette.Muted)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) { content { open = false } }
+        com.hienthai.fastowin.ui.components.A1PopoverMenu(expanded = open, onDismissRequest = { open = false }) { content { open = false } }
     }
 }
 

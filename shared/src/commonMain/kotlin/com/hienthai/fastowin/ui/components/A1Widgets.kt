@@ -129,6 +129,8 @@ fun A1BottomSheet(
     titleTrailing: (@Composable () -> Unit)? = null,
     /** Cỡ chữ tiêu đề riêng (Điểm danh dùng 26sp). */
     titleFontSize: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified,
+    /** Nút cố định ở đáy bảng, không cuộn theo nội dung (vd. GỬI BÁO CÁO khi danh sách lý do dài). */
+    footer: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Dialog(onDismissRequest = onDismissRequest, properties = arcadeDialogProperties()) {
@@ -231,10 +233,20 @@ fun A1BottomSheet(
                         }
                     }
                     Column(
-                        modifier = Modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState())
+                            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = if (footer == null) 24.dp else 12.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         content()
+                    }
+                    footer?.let {
+                        Column(
+                            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            content = it
+                        )
                     }
                 }
             }

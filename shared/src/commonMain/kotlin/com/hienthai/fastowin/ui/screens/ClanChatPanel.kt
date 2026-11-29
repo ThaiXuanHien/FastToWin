@@ -1,5 +1,14 @@
 package com.hienthai.fastowin.ui.screens
 
+import kotlinx.coroutines.launch
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.ContentCopy
+import com.hienthai.fastowin.ui.components.A1BlockConfirmDialog
+import com.hienthai.fastowin.ui.components.A1PopoverMenuItem
+import com.hienthai.fastowin.ui.components.A1PopoverMenu
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -116,6 +125,7 @@ fun ClanChatPanel(
     val byId = remember(members) { members.associateBy { it.userId } }
     val viewerRole = byId[currentUserId]?.role
     var selected by remember { mutableStateOf<ClanChatMessageSnapshot?>(null) }
+    var blockRequest by remember { mutableStateOf<ClanChatMessageSnapshot?>(null) }
     val listState = rememberLazyListState()
     // Newest line sits at index 0 of the reversed list; follow it unless the reader scrolled away.
     val newestKey = chat.pending.lastOrNull()?.requestId ?: chat.newestMessageId
@@ -166,7 +176,19 @@ fun ClanChatPanel(
                                     mutedUntil = message.senderId?.let { chat.mutedMembers[it] }?.takeIf { it > nowMillis },
                                     nowMillis = nowMillis,
                                     timeZone = timeZone,
-                                    onOpen = if (canOpen) ({ selected = message }) else null
+                                    onOpen = if (canOpen) ({ selected = message }) else null,
+                                    menu = if (selected?.id == message.id) ({
+                                        ClanChatMessageMenu(
+                                            message = message,
+                                            sender = byId[message.senderId],
+                                            viewerRole = viewerRole,
+                                            currentUserId = currentUserId,
+                                            mutedUntil = message.senderId?.let { chat.mutedMembers[it] }?.takeIf { it > nowMillis },
+                                            actions = actions,
+                                            onBlockRequest = { blockRequest = message },
+                                            onDismiss = { selected = null }
+                                        )
+                                    }) else null
                                 )
                             }
                         }
@@ -187,15 +209,15 @@ fun ClanChatPanel(
         }
     }
 
-    selected?.let { message ->
-        ClanChatMessageActionsDialog(
-            message = message,
-            sender = byId[message.senderId],
-            viewerRole = viewerRole,
-            currentUserId = currentUserId,
-            mutedUntil = message.senderId?.let { chat.mutedMembers[it] }?.takeIf { it > nowMillis },
-            actions = actions,
-            onDismiss = { selected = null }
+    blockRequest?.let { message ->
+        val name = byId[message.senderId]?.displayName ?: message.senderName
+        A1BlockConfirmDialog(
+            title = localized(TextKey.BlockPlayerTitle, "player" to name),
+            description = localized(TextKey.ClanChatBlockDescription, "player" to name),
+            onBlock = { message.senderId?.let(actions.onBlock); blockRequest = null },
+            onDismiss = { blockRequest = null },
+            modifier = Modifier.testTag("clan_chat_block_confirmation"),
+            confirmTag = "clan_chat_confirm_block"
         )
     }
 }
@@ -245,7 +267,9 @@ private fun MessageBubble(
     mutedUntil: Long?,
     nowMillis: Long,
     timeZone: TimeZone,
-    onOpen: (() -> Unit)?
+    onOpen: (() -> Unit)?,
+    /** Menu giữ lâu, hiện ngay dưới bong bóng tin nhắn (null khi đang đóng). */
+    menu: (@Composable () -> Unit)? = null
 ) {
     val name = if (own) localized(TextKey.ClanChatYou) else (sender?.displayName ?: message.senderName)
     val time = chatTime(message.createdAtEpochMillis, nowMillis, timeZone)
@@ -261,7 +285,7 @@ private fun MessageBubble(
             PlayerAvatar(name, sender?.avatarId, message.senderId, sender?.frameId ?: "frame_default", size = 36.dp)
             Box(Modifier.size(8.dp))
         }
-        Column(
+        Box { Column(
             Modifier.widthIn(max = 300.dp)
                 .padding(bottom = 4.dp)
                 .drawBehind {
@@ -295,6 +319,7 @@ private fun MessageBubble(
             Text(message.text, style = MaterialTheme.typography.bodyLarge, color = A1Palette.Ink, modifier = Modifier.padding(end = 8.dp))
             Text(time, style = MaterialTheme.typography.labelMedium, color = A1Palette.Muted)
         }
+        menu?.invoke() }
     }
 }
 
@@ -511,6 +536,56 @@ fun ClanChatMessageActionsDialog(
             ArcadeActionButton(localized(TextKey.Close), onDismiss, style = ArcadeActionStyle.OUTLINE,
                 modifier = Modifier.fillMaxWidth())
         }
+    }
+}
+
+/**
+ * Menu giữ lâu tin nhắn (thiết kế "Chat bang"): thẻ trắng bật lên dưới tin nhắn với Sao chép, Xoá,
+ * Tắt tiếng (quản trị), Báo cáo tin nhắn và Chặn người gửi.
+ */
+@Composable
+private fun ClanChatMessageMenu(
+    message: ClanChatMessageSnapshot,
+    sender: ClanMemberSnapshot?,
+    viewerRole: ClanRole?,
+    currentUserId: String?,
+    mutedUntil: Long?,
+    actions: ClanChatActions,
+    onBlockRequest: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val own = message.senderId == currentUserId
+    val moderator = viewerRole?.canModerateClan() == true
+    val targetRole = sender?.role
+    val canMute = !own && moderator && sender != null && targetRole != ClanRole.LEADER &&
+        (viewerRole == ClanRole.LEADER || targetRole == ClanRole.MEMBER)
+    val report = if (own) null else rememberUgcReport(UgcTargetType.CLAN_MESSAGE, message.id, message.text.take(60))
+    val senderName = sender?.displayName ?: message.senderName
+    val clipboard = androidx.compose.ui.platform.LocalClipboard.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    A1PopoverMenu(expanded = true, onDismissRequest = onDismiss, modifier = Modifier.testTag("clan_chat_message_actions")) {
+        A1PopoverMenuItem(Icons.Rounded.ContentCopy, localized(TextKey.CopyAction), onClick = {
+            scope.launch { clipboard.setClipEntry(com.hienthai.fastowin.platform.createPlainTextClipEntry(message.text)) }
+            onDismiss()
+        }, modifier = Modifier.testTag("clan_chat_copy"))
+        if (own || moderator) A1PopoverMenuItem(Icons.Rounded.Delete, localized(TextKey.ClanChatDelete), danger = true,
+            onClick = { actions.onDelete(message.id); onDismiss() }, modifier = Modifier.testTag("clan_chat_delete"))
+        if (canMute && sender != null) {
+            if (mutedUntil != null) A1PopoverMenuItem(Icons.Rounded.VolumeUp, localized(TextKey.ClanChatUnmute),
+                iconTint = A1Palette.Purple2, onClick = { actions.onMute(sender.userId, 0); onDismiss() },
+                modifier = Modifier.testTag("clan_chat_unmute"))
+            A1PopoverMenuItem(Icons.Rounded.VolumeOff, localized(TextKey.ClanChatMuteHour), iconTint = A1Palette.Purple2,
+                onClick = { actions.onMute(sender.userId, 60); onDismiss() }, modifier = Modifier.testTag("clan_chat_mute_hour"))
+            A1PopoverMenuItem(Icons.Rounded.VolumeOff, localized(TextKey.ClanChatMuteDay), iconTint = A1Palette.Purple2,
+                onClick = { actions.onMute(sender.userId, 24 * 60); onDismiss() }, modifier = Modifier.testTag("clan_chat_mute_day"))
+        }
+        report?.let { open ->
+            A1PopoverMenuItem(Icons.Rounded.Flag, localized(TextKey.UgcReportMessageTitle), iconTint = A1Palette.Yellow3,
+                onClick = { onDismiss(); open() }, modifier = Modifier.testTag("clan_chat_report"))
+        }
+        if (!own && message.senderId != null && currentUserId != null) A1PopoverMenuItem(Icons.Rounded.Block,
+            localized(TextKey.BlockPlayerAction, "player" to senderName), danger = true,
+            onClick = { onDismiss(); onBlockRequest() }, modifier = Modifier.testTag("clan_chat_block"))
     }
 }
 

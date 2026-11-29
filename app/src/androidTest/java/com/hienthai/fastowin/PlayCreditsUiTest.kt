@@ -184,7 +184,8 @@ class PlayCreditsUiTest {
         composeRule.onNodeWithText("2.468").assertIsDisplayed()
         val label = composeRule.onNodeWithText("Thắng").fetchSemanticsNode().boundsInRoot
         val value = composeRule.onNodeWithText("93").fetchSemanticsNode().boundsInRoot
-        assertTrue(label.bottom <= value.top)
+        // Ô số liệu A1: số to ở trên, nhãn nhỏ ở dưới.
+        assertTrue(value.bottom <= label.top)
         assertEquals(label.center.x, value.center.x, 1f)
         composeRule.onNodeWithTag("leaderboard_player_friend_action").performClick()
         composeRule.runOnIdle { assertEquals("LINHCHI", sentCode) }

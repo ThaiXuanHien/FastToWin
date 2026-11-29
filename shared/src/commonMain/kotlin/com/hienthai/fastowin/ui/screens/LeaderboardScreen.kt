@@ -1,5 +1,7 @@
 package com.hienthai.fastowin.ui.screens
 
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -242,74 +244,81 @@ fun LeaderboardPlayerDialog(
         isSocialReady = state.isClanSocialReady
     )
     val winRate = if (entry.totalMatches == 0) 0 else entry.wins.toLong() * 100 / entry.totalMatches
-    ArcadeDialog(
-        title = entry.displayName,
+    val report = if (isSelf || onUpgradeGuest != null) null
+        else com.hienthai.fastowin.ui.components.rememberUgcReport(
+            com.hienthai.fastowin.protocol.UgcTargetType.PLAYER_PROFILE, entry.userId, entry.displayName)
+    // Bảng người chơi (thiết kế A1, hộp thoại "Minh"): đầu bảng, 3 ô số liệu, danh sách thao tác, nút Đóng.
+    com.hienthai.fastowin.ui.components.A1BottomSheet(
+        title = "",
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag("leaderboard_player_profile_dialog"),
-        scrollableContent = true,
-        fixedActions = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (onUpgradeGuest != null && !isSelf) {
-                    ArcadeActionButton(localized(TextKey.AddFriend), onUpgradeGuest, Modifier.fillMaxWidth())
-                } else if (action != null) {
-                    ArcadeActionButton(
-                        label = localized(if (state.isFriendsLoading) TextKey.Processing else action.textKey),
-                        onClick = {
-                            when (action.type) {
-                                ClanMemberFriendActionType.SEND -> onSendFriendRequest(entry.playerCode)
-                                ClanMemberFriendActionType.ACCEPT -> action.requestId?.let { onRespondFriendRequest(it, true) }
-                                else -> Unit
-                            }
-                        },
-                        enabled = action.enabled,
-                        modifier = Modifier.fillMaxWidth().testTag("leaderboard_player_friend_action")
-                    )
-                    if (!state.isClanSocialReady && !state.isFriendsLoading) {
-                        ArcadeActionButton(
-                            localized(TextKey.Retry), onRefreshSocial, Modifier.fillMaxWidth(),
-                            style = ArcadeActionStyle.OUTLINE
-                        )
-                    }
-                }
-                ArcadeActionButton(
-                    localized(TextKey.Close), onDismiss, Modifier.fillMaxWidth(),
-                    style = ArcadeActionStyle.OUTLINE
-                )
-            }
+        footer = {
+            ArcadeActionButton(localized(TextKey.Close), onDismiss, Modifier.fillMaxWidth(), style = ArcadeActionStyle.OUTLINE)
         }
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            PlayerAvatar(entry.displayName, size = 56.dp, avatarId = entry.avatarId,
-                userId = entry.userId, frameId = entry.frameId)
-            Text(localizedRankedTierName(rankedTierFor(entry.eloRating)), textAlign = TextAlign.Center)
-            if (onUpgradeGuest == null && !isSelf) {
-                (state.error ?: state.socialNotice)?.let { Text(it, textAlign = TextAlign.Center) }
+        com.hienthai.fastowin.ui.components.A1SheetPlayerHeader(
+            avatar = { PlayerAvatar(entry.displayName, size = 56.dp, avatarId = entry.avatarId, userId = entry.userId, frameId = entry.frameId) },
+            name = entry.displayName,
+            subtitle = "Elo ${formatArcadeNumber(entry.eloRating)} · ${localizedRankedTierName(rankedTierFor(entry.eloRating))}"
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LeaderboardProfileMetric("Elo", formatArcadeNumber(entry.eloRating), Modifier.weight(1f))
+            LeaderboardProfileMetric(localized(TextKey.Wins), formatArcadeNumber(entry.wins), Modifier.weight(1f))
+            LeaderboardProfileMetric(localized(TextKey.WinRate), "$winRate%", Modifier.weight(1f))
+        }
+        if (onUpgradeGuest == null && !isSelf) {
+            (state.error ?: state.socialNotice)?.let {
+                Text(it, textAlign = TextAlign.Center, color = A1Palette.Muted, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.fillMaxWidth())
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                LeaderboardProfileMetric("Elo", formatArcadeNumber(entry.eloRating), Modifier.weight(1f))
-                LeaderboardProfileMetric(localized(TextKey.Wins), formatArcadeNumber(entry.wins), Modifier.weight(1f))
-                LeaderboardProfileMetric(localized(TextKey.WinRate), "$winRate%", Modifier.weight(1f))
+        }
+        val friendRow: Triple<String, Boolean, () -> Unit>? = when {
+            isSelf -> null
+            onUpgradeGuest != null -> Triple(localized(TextKey.AddFriend), true) { onUpgradeGuest() }
+            action != null && (action.type == ClanMemberFriendActionType.SEND || action.type == ClanMemberFriendActionType.ACCEPT) ->
+                Triple(localized(if (state.isFriendsLoading) TextKey.Processing else action.textKey), action.enabled) {
+                    when (action.type) {
+                        ClanMemberFriendActionType.SEND -> onSendFriendRequest(entry.playerCode)
+                        ClanMemberFriendActionType.ACCEPT -> action.requestId?.let { onRespondFriendRequest(it, true) }
+                        else -> Unit
+                    }
+                }
+            else -> null
+        }
+        if (friendRow != null || report != null) com.hienthai.fastowin.ui.components.A1ActionList {
+            friendRow?.let { (label, enabled, onClick) ->
+                com.hienthai.fastowin.ui.components.A1ActionListItem(
+                    Icons.Rounded.PersonAdd, com.hienthai.fastowin.ui.components.A1IconTone.GREEN, label,
+                    onClick = onClick, enabled = enabled, showChevron = true, showDivider = false,
+                    modifier = Modifier.testTag("leaderboard_player_friend_action"))
             }
+            report?.let { open ->
+                com.hienthai.fastowin.ui.components.A1ActionListItem(
+                    Icons.Rounded.Flag, com.hienthai.fastowin.ui.components.A1IconTone.YELLOW, localized(TextKey.UgcReportPlayer),
+                    onClick = { onDismiss(); open() }, subtitle = localized(TextKey.ReportPlayerHint), showChevron = true,
+                    showDivider = friendRow != null, modifier = Modifier.testTag("leaderboard_player_report"))
+            }
+        }
+        if (action != null && !state.isClanSocialReady && !state.isFriendsLoading && onUpgradeGuest == null) {
+            ArcadeActionButton(localized(TextKey.Retry), onRefreshSocial, Modifier.fillMaxWidth(), style = ArcadeActionStyle.OUTLINE)
         }
     }
 }
 
+/** Ô số liệu A1 (".stat"): nền xanh nhạt viền navy, số to và nhãn nhỏ. */
 @Composable
 private fun LeaderboardProfileMetric(label: String, value: String, modifier: Modifier) {
-    ArcadePanel(modifier = modifier) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(label, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
-            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black,
-                color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
-        }
+    Column(
+        modifier = modifier
+            .background(A1Palette.SurfaceAlt, RoundedCornerShape(16.dp))
+            .border(2.dp, A1Palette.Line, RoundedCornerShape(16.dp))
+            .padding(vertical = 10.dp, horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(value, style = MaterialTheme.typography.titleLarge, color = A1Palette.Ink, textAlign = TextAlign.Center, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = A1Palette.Muted,
+            textAlign = TextAlign.Center)
     }
 }
 

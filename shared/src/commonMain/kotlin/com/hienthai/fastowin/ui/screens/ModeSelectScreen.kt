@@ -4,6 +4,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -74,7 +75,7 @@ import com.hienthai.fastowin.ui.components.a1Card
 import com.hienthai.fastowin.ui.theme.A1Palette
 
 /** Ba lựa chọn đầu màn Chọn chế độ (thiết kế A1): luyện tập offline, đấu thường, xếp hạng. */
-internal enum class PlayKind { PRACTICE, CASUAL, RANKED }
+enum class PlayKind { PRACTICE, CASUAL, RANKED }
 
 /** Chế độ hiện chọn được ở màn Chọn chế độ (bỏ chế độ cũ và 2v2 như hộp thoại trước đây). */
 internal val selectableGameModes: List<GameMode>
@@ -89,11 +90,17 @@ fun ModeSelectContent(
     playerLevel: Int,
     quota: PlayQuotaSnapshot?,
     onPlay: (GameMode, MatchType) -> Unit,
-    onPractice: () -> Unit,
+    onPractice: (GameMode) -> Unit,
     onQuotaExhausted: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Mở sẵn một tab (vd. Luyện tập khi bấm thẻ "Luyện tập offline" ở Trang chủ); đổi [requestToken] để áp lại. */
+    requestedKind: PlayKind? = null,
+    requestToken: Int = 0,
+    /** Tab Luyện tập: dòng "Có mã thử thách?" mở ô nhập mã. */
+    onEnterChallengeCode: (() -> Unit)? = null
 ) {
     var kind by rememberSaveable { mutableStateOf(PlayKind.RANKED) }
+    LaunchedEffect(requestToken) { requestedKind?.let { kind = it } }
     var selected by rememberSaveable { mutableStateOf(GameMode.ORDER) }
     val onlineAllowed = LocalNewOnlineIntentAllowed.current
     val modes = selectableGameModes
@@ -151,6 +158,21 @@ fun ModeSelectContent(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
+            if (kind == PlayKind.PRACTICE && onEnterChallengeCode != null) {
+                Text(
+                    localized(TextKey.HaveChallengeCode),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = A1Palette.Blue2,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color.White.copy(alpha = 0.85f), RoundedCornerShape(10.dp))
+                        .clickable(role = Role.Button, onClick = onEnterChallengeCode)
+                        .padding(vertical = 10.dp)
+                        .testTag("mode_select_challenge_code")
+                )
+            }
             // Lưới 2 cột: mọi thẻ cao bằng thẻ cao nhất (kể cả thẻ mô tả ngắn); thẻ lẻ cuối trải hết hàng.
             EqualHeightGrid(spacing = 12.dp) {
                 modes.forEachIndexed { index, mode ->
@@ -178,7 +200,7 @@ fun ModeSelectContent(
                 enabled = kind == PlayKind.PRACTICE || onlineAllowed,
                 onClick = {
                     when {
-                        kind == PlayKind.PRACTICE -> onPractice()
+                        kind == PlayKind.PRACTICE -> onPractice(chosen)
                         quota?.remainingMatches == 0 -> onQuotaExhausted()
                         else -> onPlay(chosen, if (kind == PlayKind.RANKED) MatchType.RANKED else MatchType.CASUAL)
                     }
@@ -345,7 +367,7 @@ internal fun A1TicketIcon(width: Dp = 30.dp, height: Dp = 20.dp) {
 }
 
 /** Icon chế độ theo thiết kế A1 (Cổ điển là ô lưới, Combo là tia chớp…). */
-private fun GameMode.a1Icon(): androidx.compose.ui.graphics.vector.ImageVector = when (this) {
+internal fun GameMode.a1Icon(): androidx.compose.ui.graphics.vector.ImageVector = when (this) {
     GameMode.ORDER -> androidx.compose.material.icons.Icons.Rounded.GridView
     GameMode.COMBO -> androidx.compose.material.icons.Icons.Rounded.Bolt
     GameMode.RANDOM_TARGET -> androidx.compose.material.icons.Icons.Rounded.Shuffle
@@ -355,7 +377,7 @@ private fun GameMode.a1Icon(): androidx.compose.ui.graphics.vector.ImageVector =
 }
 
 /** Màu icon chế độ theo thiết kế: Cổ điển xanh, Combo vàng, Ngẫu nhiên tím, Tăng tốc đỏ, Sinh tồn xanh lá. */
-private fun GameMode.a1IconColors(): Pair<Color, Color> = when (this) {
+internal fun GameMode.a1IconColors(): Pair<Color, Color> = when (this) {
     GameMode.ORDER -> A1Palette.Blue2 to Color.White
     GameMode.COMBO -> A1Palette.Yellow2 to Color(0xFF6A3300)
     GameMode.RANDOM_TARGET -> A1Palette.Purple2 to Color.White
