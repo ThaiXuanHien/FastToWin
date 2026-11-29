@@ -1,5 +1,6 @@
 package com.hienthai.fastowin.ui.screens
 
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -466,6 +467,8 @@ fun ProfileScreen(
                 onNotifications = onOpenNotifications,
                 onBack = onBack,
                 applySafeDrawingInset = false,
+                showBalances = !isExternalProfile,
+                showNotifications = !isExternalProfile,
                 actions = {
                     HeaderRefreshAction(
                         isRefreshing = isProfileLoading,
@@ -520,26 +523,36 @@ fun ProfileScreen(
             )
         }
 
-        if (!isExternalProfile) state.profileNotice?.let {
-            Text(it, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
-        }
         (state.profileSaveError ?: state.error)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
         if (isExternalProfile) {
-            ArcadeStatGrid(
-                stats = listOf(
-                    localized(TextKey.Matches) to profile.statistics.totalMatches.toString(),
-                    localized(TextKey.Wins) to profile.statistics.wins.toString(),
-                    "Elo" to profile.displayedRating().toString()
-                )
-            )
-            Text(localized(TextKey.FeaturedAchievements), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
-            ArcadeStatGrid(
-                stats = listOf(
-                    localized(TextKey.BestStreak) to profile.statistics.bestWinStreak.toString(),
-                    localized(TextKey.AverageReactionShort) to "${profile.statistics.averageReactionMillis} ms"
-                )
-            )
+            // Thiết kế "Hồ sơ người chơi": 4 ô số liệu A1, rồi thành tích nổi bật (đã mở khoá gần đây nhất).
+            val stats = profile.statistics
+            val winRate = if (stats.totalMatches == 0) 0 else stats.wins * 100 / stats.totalMatches
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).testTag("external_profile_stats"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ExternalStatTile(stats.totalMatches.toString(), localized(TextKey.Matches), Modifier.weight(1f).fillMaxHeight())
+                ExternalStatTile("$winRate%", localized(TextKey.Wins), Modifier.weight(1f).fillMaxHeight())
+                ExternalStatTile(stats.bestWinStreak.toString(), localized(TextKey.BestStreak), Modifier.weight(1f).fillMaxHeight())
+                ExternalStatTile(formatReactionSeconds(stats.averageReactionMillis), localized(TextKey.AverageReactionShort), Modifier.weight(1f).fillMaxHeight())
+            }
+            val featured = profile.achievements.filter { it.unlocked }.sortedByDescending { it.unlockedAtEpochMillis }.take(3)
+            if (featured.isNotEmpty()) {
+                ProfileSkyTitle(localized(TextKey.FeaturedAchievements))
+                Row(Modifier.fillMaxWidth().testTag("external_profile_achievements"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    featured.forEach { achievement ->
+                        Column(
+                            Modifier.weight(1f).a1Card(radius = 16.dp, depth = 3.dp).padding(horizontal = 4.dp, vertical = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(Icons.Rounded.MilitaryTech, contentDescription = null, tint = A1Palette.Yellow3, modifier = Modifier.size(30.dp))
+                            Text(localizedAchievementTitle(achievement), style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.ExtraBold, color = A1Palette.Ink, textAlign = TextAlign.Center, maxLines = 2)
+                        }
+                    }
+                    repeat(3 - featured.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
         }
 
         val activityItems = buildList {
@@ -1837,144 +1850,7 @@ private fun MatchDetailDialog(
     isLoading: Boolean,
     onDismiss: () -> Unit,
     onOpenRewardEvent: ((String) -> Unit)? = null
-) {
-    val events = detail?.events.orEmpty()
-
-    ArcadeDialog(
-        onDismissRequest = onDismiss,
-        title = localized(if (isLoading) TextKey.LoadingMatch else TextKey.MatchDetails),
-        subtitle = detail?.let {
-            "${it.summary.gameMode.localizedDisplayName()} · ${localized(if (it.summary.matchType == MatchType.RANKED) TextKey.Ranked else TextKey.Casual)}"
-        }
-    ) {
-        if (isLoading || detail == null) {
-            Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-        } else {
-                val mine = events.filter { it.isCurrentPlayer }
-                val correct = mine.count { it.accepted }
-                val wrong = mine.size - correct
-                val accuracy = if (mine.isEmpty()) 0 else correct * 100 / mine.size
-                val acceptedTimes = mine.filter { it.accepted }
-                    .sortedBy { it.occurredAtEpochMillis }
-                    .map { it.occurredAtEpochMillis }
-                val reactionSamples = acceptedTimes.zipWithNext { previous, next ->
-                    (next - previous).coerceAtLeast(0L)
-                }
-                val averageReaction = if (reactionSamples.isEmpty()) {
-                    if (correct == 0) 0L else detail.durationMillis / correct
-                } else {
-                    reactionSamples.average().toLong()
-                }
-                Column(
-                    modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-
-                    MatchDetailScoreboard(detail.summary, Modifier.testTag("match_detail_scoreboard"))
-                    com.hienthai.fastowin.ui.components.RewardBreakdownCard(detail.summary.rewardBreakdown, persisted = true, onOpenEvent = onOpenRewardEvent)
-                    ArcadeStatGrid(
-                        modifier = Modifier.testTag("match_detail_metrics"),
-                        stats = listOf(
-                            localized(TextKey.ReactionLabel) to if (averageReaction > 0) "${averageReaction} ms" else "--",
-                            localized(TextKey.AccuracyLabel) to "$accuracy%",
-                            "Elo" to if (detail.summary.matchType == MatchType.RANKED) {
-                                if (detail.summary.eloChange >= 0) "+${detail.summary.eloChange}" else detail.summary.eloChange.toString()
-                            } else {
-                                localized(TextKey.NoEloChange)
-                            }
-                        )
-                    )
-                    Text(
-                        localized(
-                            TextKey.MatchTapSummary,
-                            "duration" to formatMatchDuration(detail.durationMillis),
-                            "correct" to correct,
-                            "wrong" to wrong
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (reactionSamples.isNotEmpty()) {
-                        ArcadePanel(modifier = Modifier.fillMaxWidth(), accent = ArcadePalette.Violet400) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(14.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(localized(TextKey.Fastest).uppercase(), style = MaterialTheme.typography.labelSmall, color = ArcadeSuccess)
-                                    Text("${reactionSamples.minOrNull()} ms", fontWeight = FontWeight.Black)
-                                }
-                                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(localized(TextKey.Slowest).uppercase(), style = MaterialTheme.typography.labelSmall, color = ArcadeOpponent)
-                                    Text("${reactionSamples.maxOrNull()} ms", fontWeight = FontWeight.Black)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        ArcadeActionButton(
-            label = localized(TextKey.Close).uppercase(),
-            onClick = onDismiss,
-            style = ArcadeActionStyle.GOLD,
-            modifier = Modifier.fillMaxWidth()
-        )
-    }
-}
-
-@Composable
-private fun MatchDetailScoreboard(summary: MatchHistorySnapshot, modifier: Modifier = Modifier) {
-    val outcomeAccent = when (summary.outcome) {
-        MatchHistoryOutcome.WIN -> ArcadeSuccess
-        MatchHistoryOutcome.LOSS -> ArcadeOpponent
-        MatchHistoryOutcome.DRAW -> ArcadeGold
-    }
-    ArcadePanel(modifier = modifier.fillMaxWidth(), accent = outcomeAccent) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
-                Text(
-                    summary.playerScore.toString(),
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(localized(TextKey.You).uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Black)
-            }
-            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-                Text(
-                    localized(TextKey.Versus),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                    fontWeight = FontWeight.Black
-                )
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
-                Text(
-                    summary.opponentScore.toString(),
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.Black,
-                    color = ArcadeOpponent
-                )
-                Text(
-                    summary.opponentName,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Black,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
-}
-
-private fun formatMatchDuration(millis: Long): String {
-    val totalSeconds = millis.coerceAtLeast(0L) / 1_000L
-    return "${totalSeconds / 60}:${(totalSeconds % 60).toString().padStart(2, '0')}"
-}
+) = MatchDetailSheet(detail, isLoading, onDismiss, onOpenRewardEvent)
 
 @Composable
 internal fun CosmeticSnapshot.localizedName(): String =
@@ -2028,5 +1904,20 @@ private fun ProfileUnavailableCard(offline: Boolean, onRetry: () -> Unit) {
             style = ArcadeActionStyle.OUTLINE,
             modifier = Modifier.fillMaxWidth().testTag("profile_retry")
         )
+    }
+}
+
+/** Ô số liệu A1 của hồ sơ người chơi: số to, nhãn nhỏ, nền xanh nhạt viền navy. */
+@Composable
+private fun ExternalStatTile(value: String, label: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier.background(A1Palette.SurfaceAlt, RoundedCornerShape(16.dp)).border(2.dp, A1Palette.Line, RoundedCornerShape(16.dp))
+            .padding(horizontal = 4.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
+    ) {
+        Text(value, style = MaterialTheme.typography.titleMedium, color = A1Palette.Ink, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = A1Palette.Muted,
+            textAlign = TextAlign.Center, maxLines = 2)
     }
 }

@@ -1,5 +1,9 @@
 package com.hienthai.fastowin.ui.components
 
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.drawBehind
+import com.hienthai.fastowin.ui.theme.A1Palette
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -74,28 +78,36 @@ fun ConnectionRecoveryNotice(
         connectionStatus == ConnectionStatus.CONNECTED && serviceRecoveryAvailable
     } ?: return
 
+    // Thiết kế "Thanh trạng thái kết nối" (A1): thẻ sáng viền navy có đế; vàng = đang kết nối lại,
+    // đỏ nhạt = ngoại tuyến, xanh lá = đã kết nối lại, xanh dương = bản mới / dịch vụ có vấn đề.
     val (container, accent, icon) = when (shown) {
-        RecoveryNoticeKind.CONNECTING -> Triple(ArcadePalette.Navy800, ArcadePalette.Blue300, null)
-        RecoveryNoticeKind.OFFLINE -> Triple(Color(0xFF3A2A08), ArcadePalette.Gold400, Icons.Rounded.WifiOff)
-        RecoveryNoticeKind.RESTORED -> Triple(ArcadePalette.Mint900, ArcadePalette.Mint400, Icons.Rounded.CheckCircle)
-        RecoveryNoticeKind.UNAVAILABLE -> Triple(ArcadePalette.Navy800, ArcadePalette.Blue300, Icons.Rounded.Info)
+        RecoveryNoticeKind.CONNECTING -> Triple(Color(0xFFFFF8DD), A1Palette.Yellow3, null)
+        RecoveryNoticeKind.OFFLINE -> Triple(Color(0xFFFFF0F0), A1Palette.Red2, Icons.Rounded.WifiOff)
+        RecoveryNoticeKind.RESTORED -> Triple(Color(0xFFEAFFDF), A1Palette.Green2, Icons.Rounded.CheckCircle)
+        RecoveryNoticeKind.UNAVAILABLE -> Triple(Color(0xFFEEF5FF), A1Palette.Blue2, Icons.Rounded.Info)
     }
     BoxWithConstraints(modifier.widthIn(max = 560.dp).fillMaxWidth()) {
         val narrow = maxWidth < 480.dp // Offline copy plus two actions needs about 480 dp on one line.
         Surface(
-            modifier = Modifier.fillMaxWidth().testTag("connection_recovery_notice")
+            modifier = Modifier.fillMaxWidth()
+                .drawBehind {
+                    val r = 16.dp.toPx()
+                    drawRoundRect(A1Palette.Line, topLeft = androidx.compose.ui.geometry.Offset(0f, 4.dp.toPx()), size = size,
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r))
+                }
+                .testTag("connection_recovery_notice")
                 .semantics { liveRegion = LiveRegionMode.Polite },
             shape = RoundedCornerShape(16.dp),
             color = container,
-            contentColor = Color.White,
-            border = BorderStroke(1.dp, accent.copy(alpha = 0.55f))
+            contentColor = A1Palette.Ink,
+            border = BorderStroke(3.dp, A1Palette.Line)
         ) {
             Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (icon == null) {
-                        CircularProgressIndicator(Modifier.size(18.dp), color = accent, strokeWidth = 2.dp)
+                        CircularProgressIndicator(Modifier.size(22.dp), color = accent, strokeWidth = 3.dp)
                     } else {
-                        Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                        Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(26.dp))
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -104,10 +116,13 @@ fun ConnectionRecoveryNotice(
                             RecoveryNoticeKind.OFFLINE -> TextKey.RecoveryOffline
                             RecoveryNoticeKind.RESTORED -> TextKey.RecoveryRestored
                             RecoveryNoticeKind.UNAVAILABLE -> TextKey.RecoveryUnavailable
-                        }), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                        if (shown == RecoveryNoticeKind.OFFLINE) {
-                            Text(localized(TextKey.RecoveryOfflineHint), style = MaterialTheme.typography.bodyMedium,
-                                color = Color.White.copy(alpha = 0.82f))
+                        }), style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), fontWeight = FontWeight.ExtraBold, color = A1Palette.Ink)
+                        when (shown) {
+                            RecoveryNoticeKind.OFFLINE -> TextKey.RecoveryOfflineHint
+                            RecoveryNoticeKind.CONNECTING -> TextKey.RecoveryConnectingHint
+                            else -> null
+                        }?.let { hint ->
+                            Text(localized(hint), style = MaterialTheme.typography.bodySmall, color = A1Palette.Muted)
                         }
                     }
                     // Wide screens keep every action on one line; a narrow phone moves offline actions
@@ -140,20 +155,18 @@ private fun NoticeActions(
         RecoveryNoticeKind.CONNECTING, RecoveryNoticeKind.OFFLINE -> Row(verticalAlignment = Alignment.CenterVertically) {
             onPractice?.takeIf { shown == RecoveryNoticeKind.OFFLINE }?.let { practice ->
                 TextButton(onClick = practice, modifier = Modifier.heightIn(min = 48.dp).testTag("connection_recovery_practice")) {
-                    Text(localized(TextKey.RecoveryPractice), color = accent)
+                    Text(localized(TextKey.RecoveryPractice), color = A1Palette.Blue2, fontWeight = FontWeight.Bold)
                 }
             }
-            TextButton(onClick = onReconnect, modifier = Modifier.heightIn(min = 48.dp).testTag("connection_recovery_action")) {
-                Text(localized(TextKey.Retry), color = accent, fontWeight = FontWeight.SemiBold)
-            }
+            ArcadeActionButton(localized(TextKey.Retry), onReconnect, style = ArcadeActionStyle.OUTLINE, compact = true,
+                modifier = Modifier.width(IntrinsicSize.Max).testTag("connection_recovery_action"))
         }
         RecoveryNoticeKind.UNAVAILABLE -> Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onReload, modifier = Modifier.heightIn(min = 48.dp).testTag("connection_recovery_action")) {
-                Text(localized(TextKey.RecoveryReload), color = accent, fontWeight = FontWeight.SemiBold)
-            }
+            ArcadeActionButton(localized(TextKey.RecoveryReload), onReload, style = ArcadeActionStyle.OUTLINE, compact = true,
+                modifier = Modifier.width(IntrinsicSize.Max).testTag("connection_recovery_action"))
             IconButton(onClick = onDismiss, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                 .testTag("connection_recovery_dismiss")) {
-                Icon(Icons.Rounded.Close, contentDescription = localized(TextKey.Close), tint = Color.White)
+                Icon(Icons.Rounded.Close, contentDescription = localized(TextKey.Close), tint = A1Palette.Ink)
             }
         }
     }

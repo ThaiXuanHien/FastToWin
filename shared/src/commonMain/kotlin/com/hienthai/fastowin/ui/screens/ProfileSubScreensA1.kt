@@ -1,5 +1,9 @@
 package com.hienthai.fastowin.ui.screens
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import com.hienthai.fastowin.ui.components.A1HeroTone
+import com.hienthai.fastowin.protocol.MissionDifficulty
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -382,23 +386,81 @@ private fun AchievementsCard(achievements: List<AchievementSnapshot>, onOpen: (A
     }
 }
 
+/**
+ * Chi tiết thành tích (thiết kế "Chi tiết thành tích"): ô icon vàng nhô lên, nhãn độ khó, tên, mô tả, thanh tiến
+ * độ, các ô phần thưởng (Vàng / Gem / XP) và dòng mở khoá danh hiệu hoặc khung nếu có.
+ */
 @Composable
 private fun AchievementDialog(achievement: AchievementSnapshot, onDismiss: () -> Unit) {
+    val progress = achievement.progress.coerceIn(0, achievement.target.coerceAtLeast(1))
+    val target = achievement.target.coerceAtLeast(1)
     ArcadeDialog(
         title = localizedAchievementTitle(achievement),
         subtitle = localizedAchievementDescription(achievement),
-        onDismissRequest = onDismiss
+        onDismissRequest = onDismiss,
+        heroIcon = Icons.Rounded.MilitaryTech,
+        heroTone = if (achievement.unlocked) A1HeroTone.YELLOW else A1HeroTone.BLUE,
+        modifier = Modifier.testTag("achievement_dialog")
     ) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (achievement.unlocked) {
-                A1Tag(localized(TextKey.Unlocked), A1TagTone.GREEN)
-            } else {
-                A1Tag("${achievement.progress.coerceAtMost(achievement.target)}/${achievement.target}", A1TagTone.BLUE)
+            A1Tag(
+                localized(when (achievement.difficulty) {
+                    MissionDifficulty.EASY -> TextKey.DifficultyEasy
+                    MissionDifficulty.NORMAL -> TextKey.DifficultyNormal
+                    MissionDifficulty.HARD -> TextKey.DifficultyHard
+                    MissionDifficulty.ELITE -> TextKey.DifficultyElite
+                }),
+                A1TagTone.PURPLE
+            )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.weight(1f).height(12.dp).clip(CircleShape).background(A1Palette.SurfaceAlt2)) {
+                    Box(Modifier.fillMaxWidth(progress.toFloat() / target).height(12.dp)
+                        .background(if (achievement.unlocked) A1Palette.Green2 else A1Palette.Yellow2, CircleShape))
+                }
+                Text(if (achievement.unlocked) localized(TextKey.Unlocked) else "$progress/$target",
+                    style = MaterialTheme.typography.titleSmall, color = A1Palette.Ink, modifier = Modifier.testTag("achievement_progress"))
+            }
+            val rewards = buildList {
+                if (achievement.rewardGold > 0) add(achievement.rewardGold.toString() to localized(TextKey.Gold))
+                if (achievement.rewardGems > 0) add(achievement.rewardGems.toString() to "Gem")
+                if (achievement.rewardXp > 0) add("+${achievement.rewardXp}" to "XP")
+            }
+            if (rewards.isNotEmpty()) {
+                Text(localized(TextKey.AchievementRewardLabel), style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold, color = A1Palette.Muted)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    rewards.forEach { (value, label) ->
+                        Column(
+                            Modifier.weight(1f).background(A1Palette.SurfaceAlt, RoundedCornerShape(16.dp))
+                                .border(2.dp, A1Palette.Line, RoundedCornerShape(16.dp)).padding(vertical = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(value, style = MaterialTheme.typography.titleLarge, color = A1Palette.Ink)
+                            Text(label, style = MaterialTheme.typography.labelMedium, color = A1Palette.Muted)
+                        }
+                    }
+                }
+            }
+            val unlockLine = when {
+                achievement.titleId != null -> localized(TextKey.AchievementUnlocksTitle, "title" to localizedAchievementTitle(achievement))
+                achievement.frameId != null -> localized(TextKey.AchievementUnlocksFrame)
+                else -> null
+            }
+            unlockLine?.let {
+                Row(
+                    Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(14.dp))
+                        .border(2.dp, A1Palette.Line, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(Icons.Rounded.WorkspacePremium, contentDescription = null, tint = A1Palette.Purple2)
+                    Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = A1Palette.Ink)
+                }
             }
             ArcadeActionButton(
-                label = localized(TextKey.Close).uppercase(),
+                label = localized(TextKey.Close),
                 onClick = onDismiss,
-                style = ArcadeActionStyle.GOLD,
+                style = ArcadeActionStyle.OUTLINE,
                 modifier = Modifier.fillMaxWidth()
             )
         }

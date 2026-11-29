@@ -1,5 +1,7 @@
 package com.hienthai.fastowin.ui.screens
 
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.MoreVert
 import com.hienthai.fastowin.ui.components.rememberUgcReport
 import com.hienthai.fastowin.ui.components.UgcBlockConfirmationDialog
@@ -663,6 +665,7 @@ fun ClanDetailView(
     initialChatTab: Boolean = false
 ) {
     var showLogoDialog by remember { mutableStateOf(false) }
+    var showClanMenu by remember { mutableStateOf(false) }
     var handledSettingsRequest by remember { mutableStateOf(settingsRequest) }
     var showLeaveConfirmation by remember { mutableStateOf(false) }
     var showDonationDialog by remember { mutableStateOf(false) }
@@ -684,7 +687,7 @@ fun ClanDetailView(
     LaunchedEffect(settingsRequest) {
         if (settingsRequest != handledSettingsRequest) {
             handledSettingsRequest = settingsRequest
-            if (canManageLogo) showLogoDialog = true
+            showClanMenu = true
         }
     }
     val chatAvailable = clanChat != null && currentMember != null
@@ -760,7 +763,8 @@ fun ClanDetailView(
             )
         }
 
-        if (currentMember != null && missionState != null) {
+        // Không có nhiệm vụ (và không lỗi tải) thì không hiện khối nhiệm vụ, cũng không có nút "Tải lại nhiệm vụ".
+        if (currentMember != null && missionState != null && (missionState.items.isNotEmpty() || missionState.loadError != null)) {
             item(key = "clan_missions") {
                 ServerMissionList(missionState, onRefreshMissions, onClaimMissionInstance, onDismissMissionReward)
             }
@@ -820,20 +824,7 @@ fun ClanDetailView(
             )
         }
 
-        if (currentMember != null) item(key = "leave_clan") {
-            ArcadeActionButton(
-                label = localized(TextKey.LeaveClanShort),
-                onClick = { showLeaveConfirmation = true },
-                icon = Icons.AutoMirrored.Rounded.Logout,
-                style = ArcadeActionStyle.OUTLINE,
-                modifier = Modifier.fillMaxWidth().testTag("leave_clan")
-            ) {
-                Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, tint = A1Palette.RedText, modifier = Modifier.size(24.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(localized(TextKey.LeaveClanShort), style = MaterialTheme.typography.titleMedium, color = A1Palette.RedText)
-            }
-        }
-        if (canReportClan) {
+        if (canReportClan && currentMember == null) {
             item(key = "clan_report") {
                 UgcClanReportAction(clan.id, clan.name, Modifier.fillMaxWidth())
             }
@@ -841,6 +832,22 @@ fun ClanDetailView(
     } }
 
     BoxWithConstraints(modifier) {
+        // Neo menu ⋮ ở góc trên bên phải, ngay dưới nút ⋮ trên thanh tiêu đề.
+        Box(Modifier.align(Alignment.TopEnd).padding(end = 4.dp)) {
+            val reportClan = rememberUgcReport(UgcTargetType.CLAN, clan.id, clan.name).takeIf { canReportClan }
+            com.hienthai.fastowin.ui.components.A1PopoverMenu(expanded = showClanMenu, onDismissRequest = { showClanMenu = false },
+                modifier = Modifier.testTag("clan_menu")) {
+                if (canManageLogo) com.hienthai.fastowin.ui.components.A1PopoverMenuItem(Icons.Rounded.Image, localized(TextKey.ChangeClanLogo),
+                    onClick = { showClanMenu = false; showLogoDialog = true }, modifier = Modifier.testTag("clan_menu_logo"))
+                reportClan?.let { open ->
+                    com.hienthai.fastowin.ui.components.A1PopoverMenuItem(Icons.Rounded.Flag, localized(TextKey.UgcReportClan),
+                        iconTint = A1Palette.Yellow3, onClick = { showClanMenu = false; open() }, modifier = Modifier.testTag("report:CLAN:${clan.id}"))
+                }
+                if (currentMember != null) com.hienthai.fastowin.ui.components.A1PopoverMenuItem(Icons.AutoMirrored.Rounded.Logout,
+                    localized(TextKey.LeaveClanShort), danger = true, onClick = { showClanMenu = false; showLeaveConfirmation = true },
+                    modifier = Modifier.testTag("leave_clan"))
+            }
+        }
         val sideBySide = chatAvailable && maxWidth >= 840.dp
         val chatPanel: @Composable (Modifier) -> Unit = { panelModifier ->
             ClanChatPanel(

@@ -11,6 +11,11 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Celebration
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Redeem
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -35,15 +40,33 @@ fun RewardEventDetailsScreen(state: RewardEventUiState, onBack: () -> Unit, onRe
     SystemBackHandler(onBack = onBack)
     Scaffold(modifier = modifier.fillMaxSize().testTag("reward_event_details"), containerColor = androidx.compose.ui.graphics.Color.Transparent, topBar = {
         FastToWinHeader(title = localized(TextKey.RewardEventsTitle), gold = 0, gems = 0,
-            unreadNotifications = 0, onNotifications = {}, onBack = onBack, showBalances = false, showNotifications = false)
+            unreadNotifications = 0, onNotifications = {}, onBack = onBack, showBalances = false, showNotifications = false,
+            actions = {
+                HeaderRefreshAction(isRefreshing = state.isRefreshing || state.load == RewardEventLoad.LOADING,
+                    onRefresh = { if (state.load != RewardEventLoad.LOADING && !state.isRefreshing) onRefresh() })
+            })
     }) { padding ->
         ResponsiveScreen(modifier = Modifier.padding(padding), maxContentWidth = 760.dp, applySafeDrawingInsets = false) { content ->
             Column(content.verticalScroll(rememberScrollState()).padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                RewardEventActionButton(label = localized(TextKey.RewardEventsRefresh), onClick = onRefresh,
-                    enabled = state.load != RewardEventLoad.LOADING && !state.isRefreshing)
-                if (state.isRefreshing) Text(localized(TextKey.RewardEventsLoading))
-                if (state.load != RewardEventLoad.READY || (state.selected == null && state.items.isEmpty())) Text(localized(rewardEventLoadKey(state.load)))
-                val events = if (state.load == RewardEventLoad.READY) state.selected?.let { listOf(it) } ?: state.items else emptyList()
+                if (state.load != RewardEventLoad.READY || (state.selected == null && state.items.isEmpty())) {
+                    // Trạng thái trống / đang tải / lỗi: thẻ A1 có biểu tượng, không để chữ trơ trên nền trời.
+                    Row(
+                        Modifier.fillMaxWidth().a1Card().padding(18.dp).testTag("reward_events_empty"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Box(Modifier.size(52.dp).background(com.hienthai.fastowin.ui.theme.A1Palette.Yellow2, androidx.compose.foundation.shape.RoundedCornerShape(16.dp)),
+                            contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.Celebration, contentDescription = null, tint = androidx.compose.ui.graphics.Color(0xFF6A3300), modifier = Modifier.size(30.dp))
+                        }
+                        Text(localized(rewardEventLoadKey(state.load)), style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.SemiBold, color = com.hienthai.fastowin.ui.theme.A1Palette.Ink, modifier = Modifier.weight(1f))
+                    }
+                }
+                val ready = state.load == RewardEventLoad.READY
+                // Danh sách (thiết kế "Sự kiện thưởng"): sự kiện đang diễn ra là thẻ lớn; sắp tới / đã kết thúc là các dòng.
+                val heroIds = if (ready && state.selected == null) state.items.filter { it.state == RewardEventState.ACTIVE }.map { it.id }.toSet() else emptySet()
+                val events = if (ready) state.selected?.let { listOf(it) } ?: state.items.filter { it.id in heroIds } else emptyList()
                 events.forEach { event ->
                     val displayZone = try {
                         TimeZone.of(event.timezone)
@@ -99,12 +122,73 @@ fun RewardEventDetailsScreen(state: RewardEventUiState, onBack: () -> Unit, onRe
                         }
                     }
                 }
-                Text(localized(TextKey.RewardEventAuthority), style = MaterialTheme.typography.bodySmall, color = com.hienthai.fastowin.ui.theme.A1Palette.Muted)
+                val others = if (ready && state.selected == null) state.items.filter { it.id !in heroIds } else emptyList()
+                if (others.isNotEmpty()) {
+                    A1OutlinedText(localized(TextKey.RewardEventsOtherSection),
+                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 26.sp),
+                        modifier = Modifier.padding(start = 4.dp))
+                    Column(Modifier.fillMaxWidth().a1Card().testTag("reward_events_others")) {
+                        others.forEachIndexed { index, event ->
+                            RewardEventRow(event, language, showDivider = index < others.lastIndex,
+                                enabled = !state.isRefreshing, onClick = { onSelect(event.id) })
+                        }
+                    }
+                }
+                A1OutlinedText(localized(TextKey.RewardEventAuthority),
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Bold), outlineWidth = 2.dp)
                 if (state.selected == null && state.hasMore) RewardEventActionButton(label = localized(TextKey.RewardEventsMore), onClick = onMore,
                     enabled = state.load == RewardEventLoad.READY && !state.isLoadingMore && !state.isRefreshing)
             }
         }
     }
+}
+
+/** Một dòng sự kiện sắp tới / đã kết thúc: ô biểu tượng màu theo trạng thái, tên, mốc thời gian, nhãn. */
+@Composable
+private fun RewardEventRow(event: RewardEventPublicView, language: AppLanguage, showDivider: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val zone = try { TimeZone.of(event.timezone) } catch (_: IllegalTimeZoneException) { TimeZone.UTC }
+    val upcoming = event.state == RewardEventState.SCHEDULED
+    val ended = event.state != RewardEventState.ACTIVE && !upcoming
+    val (tileColor, icon) = when {
+        upcoming -> com.hienthai.fastowin.ui.theme.A1Palette.Purple2 to Icons.Rounded.EmojiEvents
+        ended -> com.hienthai.fastowin.ui.theme.A1Palette.Green2 to Icons.Rounded.Redeem
+        else -> com.hienthai.fastowin.ui.theme.A1Palette.Yellow3 to Icons.Rounded.Celebration
+    }
+    val whenText = when {
+        upcoming -> localized(TextKey.RewardEventStartsAt, "time" to eventShortTime(Instant.fromEpochMilliseconds(event.startsAtEpochMillis), zone))
+        ended -> localized(TextKey.RewardEventEndedAt, "time" to eventShortTime(Instant.fromEpochMilliseconds(event.endsAtEpochMillis), zone))
+        else -> localized(TextKey.RewardEventEndsAt, "time" to eventShortTime(Instant.fromEpochMilliseconds(event.endsAtEpochMillis), zone))
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .a1DashedDivider(showDivider)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .testTag("reward_event_row:${event.id}"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            Modifier.size(52.dp)
+                .background(tileColor, androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                .border(2.dp, com.hienthai.fastowin.ui.theme.A1Palette.Line, androidx.compose.foundation.shape.RoundedCornerShape(16.dp)),
+            contentAlignment = Alignment.Center
+        ) { Icon(icon, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(28.dp)) }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(if (language == AppLanguage.VIETNAMESE) event.nameVi else event.nameEn,
+                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold,
+                color = com.hienthai.fastowin.ui.theme.A1Palette.Ink, maxLines = 2)
+            Text(whenText, style = MaterialTheme.typography.bodySmall, color = com.hienthai.fastowin.ui.theme.A1Palette.Muted)
+        }
+        A1Tag(localized(rewardEventStateKey(event.state)), if (upcoming) A1TagTone.BLUE else if (ended) A1TagTone.INK else A1TagTone.YELLOW)
+    }
+}
+
+private fun eventShortTime(instant: Instant, zone: TimeZone): String {
+    val local = instant.toLocalDateTime(zone)
+    fun two(n: Int) = n.toString().padStart(2, '0')
+    return "${two(local.day)}/${two(local.month.ordinal + 1)} ${two(local.hour)}:${two(local.minute)}"
 }
 
 private val eventVietnameseDate = LocalDate.Format {

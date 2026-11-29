@@ -778,6 +778,21 @@ class GameController private constructor(
         }
     }
 
+    /** Thông báo nhanh đã hiện xong: xoá để lần sau cùng câu vẫn hiện lại. */
+    fun consumeNotice(text: String) {
+        _uiState.update { state ->
+            state.copy(
+                socialNotice = state.socialNotice.takeUnless { it == text },
+                tournamentNotice = state.tournamentNotice.takeUnless { it == text },
+                clanNotice = state.clanNotice.takeUnless { it == text }
+            )
+        }
+    }
+
+    fun dismissImportantNotice() {
+        _uiState.update { it.copy(importantNotice = null) }
+    }
+
     fun closeFriends() {
         _uiState.update { it.copy(isFriendsOpen = false, isFriendsLoading = false, error = null) }
     }
@@ -1883,7 +1898,12 @@ class GameController private constructor(
                             (createdTournamentId != null && activeTournament.tournamentId != createdTournamentId)
                         ) return@update state
                     }
-                    state.copy(tournamentNotice = messageMapper.message(message), isTournamentLoading = false, error = null)
+                    if (message.code == "TOURNAMENT_CANCELLED") {
+                        state.copy(importantNotice = ImportantNotice(ImportantNoticeKind.TOURNAMENT_CANCELLED, messageMapper.message(message)),
+                            isTournamentLoading = false, error = null)
+                    } else {
+                        state.copy(tournamentNotice = messageMapper.message(message), isTournamentLoading = false, error = null)
+                    }
                 }
             }
 
@@ -1973,7 +1993,15 @@ class GameController private constructor(
                 }
             }
             is ServerMessage.ClanActionResult -> {
-                _uiState.update { it.copy(clanNotice = messageMapper.message(message), error = null) }
+                val importantKind = when (message.messageKey) {
+                    TextKey.ClanJoinApprovedNotice.name -> ImportantNoticeKind.CLAN_JOIN_APPROVED
+                    TextKey.ClanJoinRejectedNotice.name -> ImportantNoticeKind.CLAN_JOIN_REJECTED
+                    else -> null
+                }
+                _uiState.update {
+                    if (importantKind != null) it.copy(importantNotice = ImportantNotice(importantKind, messageMapper.message(message)), error = null)
+                    else it.copy(clanNotice = messageMapper.message(message), error = null)
+                }
                 if (message.success) {
                     when (message.action) {
                         "create_clan", "join_clan_approved" -> {

@@ -704,7 +704,7 @@ class ProfileSectionsUiTest {
         composeRule.onNodeWithTag("match_detail_metrics").assertIsDisplayed()
         composeRule.onNodeWithText("Lượt 1/2").assertDoesNotExist()
         composeRule.onNodeWithText("PHÁT LẠI").assertDoesNotExist()
-        composeRule.onNodeWithText("ĐÓNG").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Đóng").assertIsDisplayed().performClick()
         composeRule.runOnIdle { assertEquals(1, closes) }
     }
 

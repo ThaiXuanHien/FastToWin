@@ -84,8 +84,9 @@ class LocalizedGameplayUiTest {
             val bounds = "Bắt đầu: $start\nKết thúc: $end\nMúi giờ: $zone"
             composeRule.onNodeWithText(bounds, substring = true).performScrollTo().assertIsDisplayed()
         }
-        assertBounds("22/11/2026 17:44:44.061", "29/11/2026 17:44:48.374", "Giờ Việt Nam (UTC+7)")
-        composeRule.onNodeWithText("Xem sự kiện").performScrollTo().performClick()
+        // Danh sách (thiết kế "Sự kiện thưởng"): sự kiện sắp diễn ra là một dòng có giờ bắt đầu theo múi giờ sự kiện.
+        composeRule.onNodeWithText("Bắt đầu 22/11 17:44").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("reward_event_row:reward").performScrollTo().performClick()
         assertBounds("22/11/2026 17:44:44.061", "29/11/2026 17:44:48.374", "Giờ Việt Nam (UTC+7)")
         composeRule.runOnIdle {
             selected.value = event.copy(

@@ -267,7 +267,7 @@ fun LeaderboardPlayerDialog(
             LeaderboardProfileMetric(localized(TextKey.WinRate), "$winRate%", Modifier.weight(1f))
         }
         if (onUpgradeGuest == null && !isSelf) {
-            (state.error ?: state.socialNotice)?.let {
+            state.error?.let {
                 Text(it, textAlign = TextAlign.Center, color = A1Palette.Muted, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.fillMaxWidth())
             }

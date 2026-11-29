@@ -1,5 +1,11 @@
 package com.hienthai.fastowin.ui.screens
 
+import kotlinx.coroutines.launch
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.rounded.ContentCopy
 import com.hienthai.fastowin.ui.components.a1Card
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -438,80 +444,109 @@ private fun PracticeResult(
         game.mode == GameMode.TIME_ATTACK -> localized(TextKey.TimeAttackEnded)
         else -> localized(TextKey.ChallengeEnded)
     }
+    val clipboard = androidx.compose.ui.platform.LocalClipboard.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val finishedBoard = game.correctSelections >= GAME_NUMBER_COUNT
+    // Thiết kế "Kết quả luyện tập": chữ lớn trên nền trời, thẻ thời gian, 3 ô số liệu, thẻ mã thử thách,
+    // nút vàng CHƠI LẠI, hàng Thách bạn / Về sảnh.
     Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 20.dp),
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 16.dp).testTag("practice_result"),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        ArcadeFeatureHero(
-            illustration = Res.drawable.arcade_leaderboard_trophy,
-            title = localized(TextKey.Completed),
-            subtitle = localized(TextKey.PracticeCompletionSummary, "message" to completionMessage, "score" to game.score, "mode" to localized(game.mode.titleKey)),
-            accent = ArcadePalette.Gold500
+        com.hienthai.fastowin.ui.components.A1OutlinedText(
+            localized(if (finishedBoard) TextKey.PracticeDoneTitle else TextKey.PracticeEndedTitle),
+            style = MaterialTheme.typography.displaySmall.copy(fontSize = 40.sp, lineHeight = 44.sp),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
         )
+        com.hienthai.fastowin.ui.components.A1Tag(
+            localized(TextKey.PracticeHeader, "mode" to localized(game.mode.titleKey)),
+            com.hienthai.fastowin.ui.components.A1TagTone.INK
+        )
+        Column(
+            Modifier.fillMaxWidth().a1Card().padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(localized(TextKey.Time), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                color = com.hienthai.fastowin.ui.theme.A1Palette.Muted)
+            Text(formatPracticeTime(game.elapsedMillis), style = MaterialTheme.typography.displayMedium.copy(fontSize = 52.sp),
+                color = com.hienthai.fastowin.ui.theme.A1Palette.Ink, modifier = Modifier.testTag("practice_result_time"))
+            Text(completionMessage, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                color = com.hienthai.fastowin.ui.theme.A1Palette.Muted, textAlign = TextAlign.Center)
+        }
         PracticeResultMetrics(game)
-        PracticeAnalysisCard(game)
         game.challengeCode?.let { code ->
-            ArcadePanel(accent = MaterialTheme.colorScheme.secondary) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(localized(TextKey.ChallengeCode), style = MaterialTheme.typography.labelMedium)
-                    Text(code, fontWeight = FontWeight.Black, modifier = Modifier.testTag("challenge_code"))
-                    Text(
-                        localized(TextKey.ChallengeCodeHint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
+            Row(
+                Modifier.fillMaxWidth().a1Card(depth = 3.dp, background = com.hienthai.fastowin.ui.theme.A1Palette.SurfaceAlt)
+                    .padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(localized(TextKey.ChallengeCode), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                        color = com.hienthai.fastowin.ui.theme.A1Palette.Muted)
+                    Text(code, style = MaterialTheme.typography.titleMedium, color = com.hienthai.fastowin.ui.theme.A1Palette.Ink,
+                        modifier = Modifier.testTag("challenge_code"))
+                }
+                IconButton(onClick = {
+                    scope.launch { clipboard.setClipEntry(com.hienthai.fastowin.platform.createPlainTextClipEntry(code)) }
+                }, modifier = Modifier.testTag("challenge_code_copy")) {
+                    Icon(Icons.Rounded.ContentCopy, contentDescription = localized(TextKey.CopyAction),
+                        tint = com.hienthai.fastowin.ui.theme.A1Palette.Blue2)
                 }
             }
         }
-        Text(
-            localized(TextKey.PracticeNoElo),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-        if (challengeText != null) {
-            ArcadeActionButton(
-                label = localized(TextKey.ShareChallenge),
-                onClick = {
-                    shareError = null
-                    if (onShareChallenge != null) {
-                        onShareChallenge(challengeText)
-                    } else {
-                        textSharer.share(challengeText, localization.text(TextKey.ShareChallengeSheetTitle), localization.text(TextKey.ChallengeCopiedNotice)).onFailure {
-                            shareError = localization.text(TextKey.ShareSheetError)
-                        }
-                    }
-                },
-                style = ArcadeActionStyle.OUTLINE,
-                icon = Icons.Rounded.Share,
-                modifier = Modifier.fillMaxWidth().testTag("share_challenge")
-            )
-        }
-        shareError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         ArcadeActionButton(
-            label = localized(TextKey.ReplaySameBoard),
+            label = localized(TextKey.PlayAgainCaps),
             onClick = onRestart,
             style = ArcadeActionStyle.GOLD,
-            icon = Icons.Rounded.RestartAlt,
-            modifier = Modifier.fillMaxWidth()
+            large = true,
+            modifier = Modifier.fillMaxWidth().testTag("practice_replay")
         )
-        ArcadeActionButton(
-            label = localized(TextKey.CreateNewChallenge),
-            onClick = onNewChallenge,
-            style = ArcadeActionStyle.PRIMARY,
-            icon = Icons.Rounded.Add,
-            modifier = Modifier.fillMaxWidth()
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (challengeText != null) {
+                ArcadeActionButton(
+                    label = localized(TextKey.ChallengeFriendShort),
+                    onClick = {
+                        shareError = null
+                        if (onShareChallenge != null) {
+                            onShareChallenge(challengeText)
+                        } else {
+                            textSharer.share(challengeText, localization.text(TextKey.ShareChallengeSheetTitle), localization.text(TextKey.ChallengeCopiedNotice)).onFailure {
+                                shareError = localization.text(TextKey.ShareSheetError)
+                            }
+                        }
+                    },
+                    style = ArcadeActionStyle.PRIMARY,
+                    icon = Icons.Rounded.Share,
+                    modifier = Modifier.weight(1f).testTag("share_challenge")
+                )
+            }
+            ArcadeActionButton(
+                label = localized(TextKey.BackToLobby),
+                onClick = onBack,
+                style = ArcadeActionStyle.OUTLINE,
+                modifier = Modifier.weight(1f).testTag("practice_back_to_lobby")
+            )
+        }
+        shareError?.let { Text(it, color = com.hienthai.fastowin.ui.theme.A1Palette.RedText, style = MaterialTheme.typography.bodySmall) }
+        Text(
+            localized(TextKey.CreateNewChallenge),
+            style = MaterialTheme.typography.titleSmall,
+            color = com.hienthai.fastowin.ui.theme.A1Palette.Blue2,
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color.White.copy(alpha = 0.85f), RoundedCornerShape(10.dp))
+                .clickable(onClick = onNewChallenge)
+                .padding(horizontal = 14.dp, vertical = 8.dp)
+                .testTag("practice_new_challenge")
         )
-        ArcadeActionButton(
-            label = localized(TextKey.ReturnHome),
-            onClick = onBack,
-            style = ArcadeActionStyle.OUTLINE,
+        com.hienthai.fastowin.ui.components.A1OutlinedText(
+            localized(TextKey.PracticeNoElo),
+            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+            outlineWidth = 2.dp,
+            textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(8.dp))
@@ -543,9 +578,9 @@ private fun PracticeResultMetrics(game: PracticeGameState) {
 private fun PracticeResultMetric(label: String, value: String, modifier: Modifier) {
     Surface(
         modifier = modifier.heightIn(min = 76.dp),
-        shape = RoundedCornerShape(18.dp),
-        color = ArcadePalette.Navy800,
-        border = BorderStroke(1.dp, ArcadePalette.Blue300.copy(alpha = 0.42f))
+        shape = RoundedCornerShape(16.dp),
+        color = com.hienthai.fastowin.ui.theme.A1Palette.SurfaceAlt,
+        border = BorderStroke(2.dp, com.hienthai.fastowin.ui.theme.A1Palette.Line)
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
@@ -556,44 +591,17 @@ private fun PracticeResultMetric(label: String, value: String, modifier: Modifie
                 value,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Black,
-                color = MaterialTheme.colorScheme.primary,
+                color = com.hienthai.fastowin.ui.theme.A1Palette.Ink,
                 textAlign = TextAlign.Center
             )
             Text(
                 label,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = com.hienthai.fastowin.ui.theme.A1Palette.Muted,
                 textAlign = TextAlign.Center
             )
         }
-    }
-}
-
-@Composable
-private fun PracticeAnalysisCard(game: PracticeGameState) {
-    val averageReaction = if (game.correctSelections == 0) 0L else game.elapsedMillis / game.correctSelections
-    ArcadePanel(accent = MaterialTheme.colorScheme.primary) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(localized(TextKey.PaceAnalysis), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
-            PracticeAnalysisRow(localized(TextKey.CorrectWrong), "${game.correctSelections} / ${game.wrongSelections}")
-            PracticeAnalysisRow(localized(TextKey.Time), formatPracticeTime(game.elapsedMillis))
-            PracticeAnalysisRow(localized(TextKey.AveragePerNumber), formatPracticeReaction(averageReaction))
-        }
-    }
-}
-
-@Composable
-private fun PracticeAnalysisRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
     }
 }
 

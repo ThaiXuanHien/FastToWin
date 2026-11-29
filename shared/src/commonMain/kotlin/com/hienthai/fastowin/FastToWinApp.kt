@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.MoreVert
 import com.hienthai.fastowin.protocol.canModerateClan
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -1068,6 +1069,23 @@ private fun GameContent(
                 onDefer = controller::dismissRoomInvitationPrompt
             )
         }
+    }
+    // Thông báo nhanh dùng chung (thiết kế "Thông báo nhanh"): thay cho các dòng chữ chen trong trang.
+    com.hienthai.fastowin.ui.components.A1ToastHost(
+        message = state.socialNotice ?: state.tournamentNotice ?: state.clanNotice,
+        onShown = controller::consumeNotice
+    )
+    // Thông báo của hồ sơ (đã lưu, đã nhận thưởng) hiện riêng: trường này còn dùng để đóng trang chỉnh sửa nên không xoá.
+    com.hienthai.fastowin.ui.components.A1ToastHost(message = state.profileNotice, onShown = {})
+    state.importantNotice?.let { notice ->
+        com.hienthai.fastowin.ui.components.ImportantNoticeDialog(
+            notice = notice,
+            onPrimary = {
+                controller.dismissImportantNotice()
+                navigateToAppRoute("/clan") { controller.backToModeSelection(); controller.openClan() }
+            },
+            onDismiss = controller::dismissImportantNotice
+        )
     }
     GlobalPromptSlot(globalPrompt, GlobalPrompt.TOURNAMENT_INVITATION) {
         state.tournamentInvitationPrompt?.let { invitation ->
@@ -2237,14 +2255,14 @@ private fun GameContent(
                     headerActions = {
                         val clan = state.currentClan
                         val userId = state.profile?.userId
-                        val canManageClan = clan != null && clan.id == state.profile?.clanId && userId != null &&
-                            (clan.ownerId == userId || clan.members.firstOrNull { it.userId == userId }?.role?.canModerateClan() == true)
-                        if (canManageClan) {
+                        val isOwnClan = clan != null && clan.id == state.profile?.clanId && userId != null
+                        // Menu ⋮ của bang (thiết kế "Menu bang"): đổi logo, báo cáo, rời bang — mục hiện theo quyền.
+                        if (isOwnClan) {
                             com.hienthai.fastowin.ui.components.ArcadeHeaderIconButton(
                                 onClick = { clanSettingsRequest += 1 },
                                 modifier = Modifier.testTag("clan_settings")
                             ) {
-                                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Settings, contentDescription = localized(TextKey.SelectClanLogo),
+                                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.MoreVert, contentDescription = localized(TextKey.ClanMenu),
                                     tint = com.hienthai.fastowin.ui.theme.A1Palette.Ink)
                             }
                         }
@@ -2257,11 +2275,11 @@ private fun GameContent(
                      pendingJoinClanIds = state.pendingClanJoinIds,
                      currentClan = state.currentClan,
                      viewedClanId = state.viewedLeaderboardClanId,
-                     notice = state.clanNotice ?: state.error,
+                     notice = state.error,
                     loadError = state.clanLoadError,
                     social = state.social,
                     isSocialLoading = state.isFriendsLoading,
-                    socialNotice = state.socialNotice,
+                    socialNotice = null,
                     socialError = state.error,
                     onSendFriendRequest = controller::sendFriendRequest,
                     onRespondFriendRequest = controller::respondFriendRequest,

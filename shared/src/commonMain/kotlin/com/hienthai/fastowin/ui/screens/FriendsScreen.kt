@@ -242,9 +242,6 @@ fun FriendsScreen(
                             enabled = playerCode.isNotBlank() && !state.isFriendsLoading
                         )
                     }
-                    state.socialNotice?.let { notice ->
-                        item { NoticePanel(notice, isError = false) }
-                    }
                     state.error?.let { error ->
                         item { NoticePanel(error, isError = true) }
                     }

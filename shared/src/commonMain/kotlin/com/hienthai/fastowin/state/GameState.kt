@@ -244,6 +244,8 @@ data class GameState(
     val isPublicTournamentsLoading: Boolean = false,
     val tournamentInvitationPrompt: TournamentInvitationSnapshot? = null,
     val tournamentNotice: String? = null,
+    /** Việc quan trọng (được duyệt vào bang, giải bị huỷ…) hiện bằng popup thay cho thông báo nhanh. */
+    val importantNotice: ImportantNotice? = null,
     val notifications: List<AppNotification> = emptyList(),
     val dismissedNotificationIds: Set<String> = emptySet(),
     val progressionRewardQueue: List<AppNotification> = emptyList()
@@ -569,3 +571,8 @@ internal fun GameState.prepareForRoomWaiting(): GameState = copy(
     roomInvitationPrompt = null,
     tournamentInvitationPrompt = null
 )
+
+enum class ImportantNoticeKind { CLAN_JOIN_APPROVED, CLAN_JOIN_REJECTED, TOURNAMENT_CANCELLED }
+
+/** Thông báo cần người chơi để ý (popup có nút), khác thông báo nhanh tự tắt. */
+data class ImportantNotice(val kind: ImportantNoticeKind, val message: String)

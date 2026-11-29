@@ -239,7 +239,6 @@ fun TournamentScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 state.error?.takeIf { !showCreate }?.let { MessageCard(it, isError = true) }
-                state.tournamentNotice?.let { MessageCard(it, isError = false) }
                 if (state.isTournamentLoading && tournament == null) {
                     Row(Modifier.fillMaxWidth().padding(24.dp), horizontalArrangement = Arrangement.Center) {
                         CircularProgressIndicator(color = Color.White)

@@ -337,6 +337,8 @@ class ClanScreenTest {
             trophies = 125
         )
 
+        // Rời bang nằm trong menu ⋮ ở thanh tiêu đề; nút ⋮ tăng settingsRequest để mở menu.
+        val menuRequest = androidx.compose.runtime.mutableStateOf(0)
         composeRule.setContent {
             FastToWinTheme {
                 ClanScreen(
@@ -356,13 +358,13 @@ class ClanScreenTest {
                     onUpdateLogo = { _, _ -> },
                     onClaimQuest = {},
                     onViewClan = {},
-                    onBack = {}
+                    onBack = {},
+                    settingsRequest = menuRequest.value
                 )
             }
         }
 
-        composeRule.onNodeWithTag("clan_detail_list")
-            .performScrollToNode(hasTestTag("leave_clan"))
+        composeRule.runOnIdle { menuRequest.value += 1 }
         composeRule.onNodeWithTag("leave_clan").performClick()
         composeRule.runOnIdle { assertEquals(false, leftClan) }
         composeRule.onNodeWithTag("leave_clan_confirmation_dialog").assertIsDisplayed()
