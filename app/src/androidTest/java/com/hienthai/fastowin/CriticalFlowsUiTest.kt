@@ -197,7 +197,7 @@ class CriticalFlowsUiTest {
         }
 
         composeRule.onNodeWithTag("challenge_input").performTextInput(expected.code.lowercase())
-        composeRule.onNodeWithTag("challenge_open").performClick()
+        composeRule.onNodeWithTag("challenge_open").performScrollTo().assertIsEnabled().performClick()
 
         composeRule.runOnIdle { assertEquals(expected, openedChallenge) }
     }
@@ -218,7 +218,7 @@ class CriticalFlowsUiTest {
         }
 
         composeRule.onNodeWithTag("challenge_input").performTextInput(locked.code)
-        composeRule.onNodeWithTag("challenge_open").performClick()
+        composeRule.onNodeWithTag("challenge_open").performScrollTo().assertIsEnabled().performClick()
 
         composeRule.onNodeWithText("Chế độ Combo mở khóa ở cấp 12.")
             .performScrollTo()

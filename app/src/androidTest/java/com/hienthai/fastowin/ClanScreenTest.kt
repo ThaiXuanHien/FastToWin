@@ -164,7 +164,7 @@ class ClanScreenTest {
         composeRule.onNodeWithTag("create_clan_dialog").assertIsDisplayed()
         composeRule.onNodeWithTag("create_clan_name").performTextInput("Tia Chớp")
         composeRule.onNodeWithTag("create_clan_description").performTextInput("Nhanh và chính xác")
-        composeRule.onNodeWithTag("create_clan_submit").performClick()
+        composeRule.onNodeWithTag("create_clan_submit").performScrollTo().assertIsEnabled().performClick()
 
         composeRule.runOnIdle {
             assertEquals("Tia Chớp" to "Nhanh và chính xác", createdClan)
