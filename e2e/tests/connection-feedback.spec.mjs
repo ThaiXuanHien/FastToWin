@@ -39,8 +39,10 @@ test('connection feedback offers safe reload and reconnect actions without a red
   await click(actor.page, tag(actor.page, 'connection_recovery_action'));
   await expect(notice).not.toBeAttached();
   await expect.poll(() => sent.slice(before).includes('get_leaderboard')).toBe(true);
-  expect(sent.slice(before).every(type => ['list_rooms', 'get_profile', 'get_play_quota',
-    'get_leaderboard', 'measure_latency', 'get_gem_store_catalog', 'get_wallet_history'].includes(type))).toBe(true);
+  // Reload must only re-read. A slow runner can still be finishing other start-up reads
+  // (badges, missions) in this window, so check for commands rather than an exact list.
+  expect(sent.slice(before).filter(type => !/^(get_|list_|measure_)/.test(type)),
+    'Reload sends only read requests').toEqual([]);
 
   offline = true;
   await Promise.all([...sockets].flatMap(pair => [
