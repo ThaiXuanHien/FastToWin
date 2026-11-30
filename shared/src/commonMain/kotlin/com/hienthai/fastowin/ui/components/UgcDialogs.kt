@@ -1,5 +1,7 @@
 package com.hienthai.fastowin.ui.components
 
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -158,6 +160,10 @@ fun UgcClanReportAction(id: String, label: String, modifier: Modifier = Modifier
     )
 }
 
+/**
+ * Đồng ý quy tắc nội dung (thiết kế A1 "Quy tắc nội dung cộng đồng"): ô icon tài liệu nhô lên, tiêu đề căn giữa,
+ * mô tả, nhãn phiên bản, nút viền "Đọc Điều khoản sử dụng", ô tích kiểu A1, nút vàng ĐỒNG Ý VÀ TIẾP TỤC và nút Huỷ.
+ */
 @Composable
 fun ContentTermsDialog(state: UgcState, onChecked: (Boolean) -> Unit, onAccept: () -> Unit,
     onRetry: () -> Unit, onDismiss: () -> Unit, dismissWhileSubmitting: Boolean = true) {
@@ -165,31 +171,65 @@ fun ContentTermsDialog(state: UgcState, onChecked: (Boolean) -> Unit, onAccept: 
     val dismiss = { if (dismissEnabled) onDismiss() }
     val uri = LocalUriHandler.current
     val language = LocalLocalization.current.language
-    ArcadeDialog(localized(TextKey.UgcTermsTitle), dismiss, scrollableContent = true,
-        modifier = Modifier.testTag("ugc_terms_dialog")) {
-        Text(localized(TextKey.UgcTermsDescription), style = MaterialTheme.typography.bodyMedium)
-        state.terms?.let { Text(localized(TextKey.UgcTermsVersion, "version" to it.requiredVersion),
-            style = MaterialTheme.typography.labelMedium) }
-        TextButton({ uri.openUri(contentTermsLegalUrl(language)) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Text(localized(TextKey.UgcTermsRead))
+    ArcadeDialog(
+        localized(TextKey.UgcTermsTitle), dismiss, scrollableContent = true,
+        subtitle = localized(TextKey.UgcTermsDescription),
+        heroIcon = Icons.Rounded.Gavel,
+        heroTone = A1HeroTone.BLUE,
+        modifier = Modifier.testTag("ugc_terms_dialog")
+    ) {
+        state.terms?.let { A1Tag(localized(TextKey.UgcTermsVersion, "version" to it.requiredVersion), A1TagTone.BLUE) }
+        ArcadeActionButton(
+            label = localized(TextKey.UgcTermsRead),
+            onClick = { uri.openUri(contentTermsLegalUrl(language)) },
+            style = ArcadeActionStyle.OUTLINE,
+            icon = Icons.AutoMirrored.Rounded.OpenInNew,
+            compact = true,
+            modifier = Modifier.fillMaxWidth().testTag("ugc_terms_read")
+        )
+        val checkShape = RoundedCornerShape(16.dp)
+        val checkEnabled = !state.termsPending && state.terms != null
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .background(if (state.termsChecked) Color(0xFFEEF5FF) else Color.White, checkShape)
+                .border(2.dp, if (state.termsChecked) A1Palette.Blue2 else A1Palette.SurfaceAlt2, checkShape)
+                .clip(checkShape)
+                .toggleable(state.termsChecked, enabled = checkEnabled, role = Role.Checkbox, onValueChange = onChecked)
+                .padding(horizontal = 14.dp, vertical = 10.dp)
+                .testTag("ugc_terms_checkbox"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Ô tích A1: vuông bo góc viền navy, tích trắng trên nền xanh khi đã chọn.
+            Box(
+                Modifier
+                    .size(26.dp)
+                    .background(if (state.termsChecked) A1Palette.Blue2 else Color.White, RoundedCornerShape(8.dp))
+                    .border(3.dp, A1Palette.Line, RoundedCornerShape(8.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                if (state.termsChecked) Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+            }
+            Text(localized(TextKey.UgcTermsAgreement), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold, color = if (checkEnabled) A1Palette.Ink else A1Palette.Muted)
         }
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(state.termsChecked,
-            enabled = !state.termsPending && state.terms != null, role = Role.Checkbox, onValueChange = onChecked)
-            .testTag("ugc_terms_checkbox"), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Checkbox(state.termsChecked, null)
-            Text(localized(TextKey.UgcTermsAgreement), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        }
-        if (state.termsPending) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (state.termsPending) LinearProgressIndicator(Modifier.fillMaxWidth(), color = A1Palette.Blue2)
         state.termsError?.let {
             Text(localized(if (it == "CONNECTION_FAILED") TextKey.UgcConnectionInterrupted else TextKey.UgcTermsFailed),
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error)
-            TextButton(onRetry, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !state.termsPending) { Text(localized(TextKey.Retry)) }
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = A1Palette.RedText,
+                style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            ArcadeActionButton(localized(TextKey.Retry), onRetry, style = ArcadeActionStyle.OUTLINE, compact = true,
+                enabled = !state.termsPending, modifier = Modifier.fillMaxWidth())
         }
         ArcadeActionButton(localized(TextKey.UgcTermsAccept), onAccept,
             enabled = state.termsChecked && state.terms != null && !state.termsPending && state.termsError == null,
+            large = true,
             modifier = Modifier.fillMaxWidth().testTag("ugc_terms_accept"), style = ArcadeActionStyle.GOLD)
-        TextButton(dismiss, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = dismissEnabled) { Text(localized(TextKey.Cancel)) }
+        ArcadeActionButton(localized(TextKey.Cancel), dismiss, style = ArcadeActionStyle.OUTLINE, enabled = dismissEnabled,
+            modifier = Modifier.fillMaxWidth().testTag("ugc_terms_cancel"))
     }
 }
 

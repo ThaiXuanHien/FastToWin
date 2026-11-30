@@ -7,7 +7,7 @@ Có thể kéo vào canvas cạnh các bảng cũ. Ảnh PNG là bản render đ
 |---|---|
 | `QaAdditions1.dc.html` | Sự kiện thưởng (danh sách) · Thông báo nhanh & popup quan trọng · Chi tiết thành tích · Chi tiết trận |
 | `QaAdditions2.dc.html` | Hồ sơ người chơi · Thanh trạng thái kết nối · Menu bang (nút ⋮) · Kết quả luyện tập |
-| `QaAdditions4.dc.html` | Bạn bè (nút xuống hàng dưới) · Lời mời đấu giải · Ô "Yêu cầu tham gia" + huy hiệu tab Bang · Hồ sơ thành viên (avatar nhô) |
+| `QaAdditions4.dc.html` | Bạn bè (nút xuống hàng dưới) · Lời mời đấu giải · Ô "Yêu cầu tham gia" + huy hiệu tab Bang · Hồ sơ thành viên (avatar nhô) · Đồng ý quy tắc nội dung |
 | `QaAdditions3.dc.html` | Giải đang diễn ra: chờ vòng sau (ô "Thắng A – B") và đã bị loại · Kết quả trận giải (VÔ ĐỊCH!, "Đấu giải") · Nhận giải · Nhắc SẴN SÀNG |
 
 Ghi chú lệch so với bảng gốc (đã chọn theo dữ liệu thật):
