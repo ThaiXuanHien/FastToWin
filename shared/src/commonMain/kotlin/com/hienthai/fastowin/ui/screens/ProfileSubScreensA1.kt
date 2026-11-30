@@ -933,10 +933,17 @@ private fun WalletRow(transaction: WalletTransactionSnapshot, showDivider: Boole
     }
 }
 
-/** "10:42 hôm nay", "hôm qua", "22/11" theo giờ máy. */
+/** Đồng hồ cố định cho ảnh chụp thiết kế (null = giờ thật của máy). */
+data class FixedUiClock(val nowMillis: Long, val zoneId: String)
+
+val LocalFixedUiClock = androidx.compose.runtime.staticCompositionLocalOf<FixedUiClock?> { null }
+
+/** "10:42 hôm nay", "hôm qua", "22/11" theo giờ máy (hoặc đồng hồ cố định khi chụp ảnh thiết kế). */
 @Composable
-internal fun walletClockTime(timestampMillis: Long, nowMillis: Long = epochMillis()): String {
-    val zone = TimeZone.currentSystemDefault()
+internal fun walletClockTime(timestampMillis: Long, nowMillis: Long? = null): String {
+    val fixed = LocalFixedUiClock.current
+    val zone = fixed?.let { TimeZone.of(it.zoneId) } ?: TimeZone.currentSystemDefault()
+    @Suppress("NAME_SHADOWING") val nowMillis = nowMillis ?: fixed?.nowMillis ?: epochMillis()
     val local = Instant.fromEpochMilliseconds(timestampMillis).toLocalDateTime(zone)
     val today = Instant.fromEpochMilliseconds(nowMillis).toLocalDateTime(zone).date
     fun Int.two() = toString().padStart(2, '0')

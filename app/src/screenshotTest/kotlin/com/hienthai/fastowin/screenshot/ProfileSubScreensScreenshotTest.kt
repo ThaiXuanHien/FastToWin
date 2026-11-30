@@ -120,12 +120,15 @@ fun profileCollectionA1() = SubScreenFrame(ProfileSection.COLLECTION)
 
 private val designNow = System.currentTimeMillis()
 
+// Mốc cố định cho ví: giờ:phút hiển thị phải giống nhau mọi lần chạy (2026-11-30 10:30 giờ VN).
+private const val walletNow = 1_796_009_400_000L
+
 private fun designWallet() = listOf(
-    WalletTransactionSnapshot("w1", "MATCH", "m", goldDelta = 250, createdAtEpochMillis = designNow - 60_000L),
-    WalletTransactionSnapshot("w2", "DAILY_CHECK_IN", "c", goldDelta = 200, createdAtEpochMillis = designNow - 120_000L),
-    WalletTransactionSnapshot("w3", "CLAN_DONATION", "d", goldDelta = -20_000, createdAtEpochMillis = designNow - 86_400_000L),
-    WalletTransactionSnapshot("w4", "STORE_PURCHASE", "s", gemsDelta = 330, createdAtEpochMillis = designNow - 6 * 86_400_000L),
-    WalletTransactionSnapshot("w5", "PLAY_CREDIT_EXCHANGE", "p", gemsDelta = -10, playCreditDelta = 5, createdAtEpochMillis = designNow - 7 * 86_400_000L)
+    WalletTransactionSnapshot("w1", "MATCH", "m", goldDelta = 250, createdAtEpochMillis = walletNow - 60_000L),
+    WalletTransactionSnapshot("w2", "DAILY_CHECK_IN", "c", goldDelta = 200, createdAtEpochMillis = walletNow - 120_000L),
+    WalletTransactionSnapshot("w3", "CLAN_DONATION", "d", goldDelta = -20_000, createdAtEpochMillis = walletNow - 86_400_000L),
+    WalletTransactionSnapshot("w4", "STORE_PURCHASE", "s", gemsDelta = 330, createdAtEpochMillis = walletNow - 6 * 86_400_000L),
+    WalletTransactionSnapshot("w5", "PLAY_CREDIT_EXCHANGE", "p", gemsDelta = -10, playCreditDelta = 5, createdAtEpochMillis = walletNow - 7 * 86_400_000L)
 )
 
 private fun seasonProfile() = designProfile().let { base ->
@@ -164,6 +167,11 @@ private fun DesignFrame(content: @Composable () -> Unit) {
 @Composable
 fun profileWalletA1() = DesignFrame {
     val profile = designProfile()
+    // Giờ và múi giờ cố định: ảnh không đổi theo ngày chạy hay múi giờ máy (CI ở UTC, máy dev ở UTC+7).
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.hienthai.fastowin.ui.screens.LocalFixedUiClock provides
+            com.hienthai.fastowin.ui.screens.FixedUiClock(walletNow, "Asia/Ho_Chi_Minh")
+    ) {
     ProfileSectionScreen(
         state = ArcadeScreenshotFixtures.homeState().copy(profile = profile, walletTransactions = designWallet()),
         profile = profile, section = ProfileSection.WALLET, isExternalProfile = false,
@@ -171,6 +179,7 @@ fun profileWalletA1() = DesignFrame {
         onCloseMatchDetail = {}, onEquipCosmetics = { _, _ -> }, onClaimMissionReward = {},
         onSave = { _, _ -> }, onOpenNotifications = {},
     )
+    }
 }
 
 @PreviewTest

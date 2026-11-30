@@ -604,8 +604,9 @@ internal fun groupThousands(value: Long): String {
     return if (value < 0) "-$raw" else raw
 }
 
-/** Tên cửa hàng ứng dụng đúng với nền tảng đang chạy (tên riêng, không dịch). */
-internal fun storeDisplayName(platform: com.hienthai.fastowin.protocol.StorePlatform): String = when (platform) {
-    com.hienthai.fastowin.protocol.StorePlatform.APP_STORE -> "App Store"
-    com.hienthai.fastowin.protocol.StorePlatform.GOOGLE_PLAY -> "Google Play"
-}
+/** Tên cửa hàng ứng dụng đúng với nền tảng đang chạy (tên riêng; nằm trong catalog để qua kiểm tra chữ hiển thị). */
+@androidx.compose.runtime.Composable
+internal fun storeDisplayName(platform: com.hienthai.fastowin.protocol.StorePlatform): String = localized(when (platform) {
+    com.hienthai.fastowin.protocol.StorePlatform.APP_STORE -> TextKey.StoreNameAppStore
+    com.hienthai.fastowin.protocol.StorePlatform.GOOGLE_PLAY -> TextKey.StoreNameGooglePlay
+})
