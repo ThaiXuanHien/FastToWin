@@ -75,7 +75,10 @@ fun AppOutlinedTextField(
         }
         return
     }
-    val placeholderContent: (@Composable () -> Unit)? = placeholder?.let { { Text(it) } }
+    // Gợi ý một dòng (cắt bằng "…") để ô hẹp không đẩy gợi ý xuống dòng.
+    val placeholderContent: (@Composable () -> Unit)? = placeholder?.let {
+        { Text(it, maxLines = if (singleLine) 1 else Int.MAX_VALUE, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+    }
     val fieldInteraction = remember { MutableInteractionSource() }
     val fieldFocused by fieldInteraction.collectIsFocusedAsState()
     val edge = when {

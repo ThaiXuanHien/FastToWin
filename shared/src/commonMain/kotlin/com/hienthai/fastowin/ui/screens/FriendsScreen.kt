@@ -325,26 +325,31 @@ fun FriendsScreen(
                                             title = request.displayName,
                                             subtitle = localized(TextKey.PlayerCodeShort, "code" to request.playerCode),
                                             showDivider = index < visible.lastIndex,
-                                            modifier = Modifier.testTag("incoming_request:${request.requestId}")
-                                        ) {
-                                            SquareActionButton(
-                                                icon = Icons.Default.Check,
-                                                description = localized(TextKey.Accept),
-                                                style = ArcadeActionStyle.SUCCESS,
-                                                onClick = { onRespondRequest(request.requestId, true) }
-                                            )
-                                            SquareActionButton(
-                                                icon = Icons.Default.Close,
-                                                description = localized(TextKey.Decline),
-                                                style = ArcadeActionStyle.OUTLINE,
-                                                onClick = { onRespondRequest(request.requestId, false) }
-                                            )
-                                            IconButton(onClick = { blockTarget = PlayerActionTarget(request.userId, request.displayName) }) {
-                                                Icon(Icons.Default.Block,
-                                                    contentDescription = localized(TextKey.BlockPlayerNamed, "player" to request.displayName),
-                                                    tint = A1Palette.RedText)
+                                            modifier = Modifier.testTag("incoming_request:${request.requestId}"),
+                                            actionsBelow = {
+                                                // Ba nút xuống hàng dưới để không che tên và mã người gửi.
+                                                ArcadeActionButton(
+                                                    label = localized(TextKey.Accept),
+                                                    onClick = { onRespondRequest(request.requestId, true) },
+                                                    style = ArcadeActionStyle.SUCCESS,
+                                                    compact = true,
+                                                    modifier = Modifier.weight(1f).testTag("incoming_request_accept:${request.requestId}")
+                                                )
+                                                ArcadeActionButton(
+                                                    label = localized(TextKey.Decline),
+                                                    onClick = { onRespondRequest(request.requestId, false) },
+                                                    style = ArcadeActionStyle.OUTLINE,
+                                                    compact = true,
+                                                    modifier = Modifier.weight(1f).testTag("incoming_request_decline:${request.requestId}")
+                                                )
+                                                SquareActionButton(
+                                                    icon = Icons.Default.Block,
+                                                    description = localized(TextKey.BlockPlayerNamed, "player" to request.displayName),
+                                                    style = ArcadeActionStyle.DANGER,
+                                                    onClick = { blockTarget = PlayerActionTarget(request.userId, request.displayName) }
+                                                )
                                             }
-                                        }
+                                        )
                                     }
                                     if (state.social.incomingRequests.size > visible.size) {
                                         ArcadeLoadMoreButton(
@@ -415,17 +420,18 @@ fun FriendsScreen(
                                             avatar = { PlayerAvatar(request.displayName, request.avatarId, request.userId, request.frameId, size = 52.dp) },
                                             title = request.displayName,
                                             subtitle = localized(TextKey.SentFriendInvitation, "code" to request.playerCode),
-                                            showDivider = index < visible.lastIndex
-                                        ) {
-                                            // Nút vừa chữ: không chiếm hết hàng, chừa chỗ hiện tên người được mời.
-                                            ArcadeActionButton(
-                                                label = localized(TextKey.Cancel),
-                                                onClick = { onCancelRequest(request.requestId) },
-                                                style = ArcadeActionStyle.OUTLINE,
-                                                compact = true,
-                                                modifier = Modifier.width(IntrinsicSize.Max).testTag("outgoing_request_cancel:${request.requestId}")
-                                            )
-                                        }
+                                            showDivider = index < visible.lastIndex,
+                                            actionsBelow = {
+                                                // Nút Huỷ nằm dưới, rộng hết thẻ: tên và mã người được mời luôn hiện đủ.
+                                                ArcadeActionButton(
+                                                    label = localized(TextKey.Cancel),
+                                                    onClick = { onCancelRequest(request.requestId) },
+                                                    style = ArcadeActionStyle.OUTLINE,
+                                                    compact = true,
+                                                    modifier = Modifier.fillMaxWidth().testTag("outgoing_request_cancel:${request.requestId}")
+                                                )
+                                            }
+                                        )
                                     }
                                     if (state.social.outgoingRequests.size > visible.size) {
                                         ArcadeLoadMoreButton(
@@ -527,7 +533,7 @@ private fun FriendCodeCard(
             OutlinedTextField(
                 value = playerCode,
                 onValueChange = onPlayerCodeChange,
-                placeholder = localized(TextKey.PlayerCodeExample),
+                placeholder = localized(TextKey.FriendCodeShortHint),
                 leadingIcon = { Icon(Icons.Default.PersonSearch, contentDescription = null, tint = A1Palette.Muted) },
                 singleLine = true,
                 modifier = Modifier.weight(1f).testTag("friend_code_field")
@@ -568,9 +574,11 @@ private fun SocialRow(
     modifier: Modifier = Modifier,
     subtitleColor: Color = A1Palette.Muted,
     onClick: (() -> Unit)? = null,
-    actions: @Composable RowScope.() -> Unit
+    /** Nút thao tác nằm thành hàng riêng bên dưới, rộng hết thẻ (lời mời kết bạn, lời mời đang chờ). */
+    actionsBelow: (@Composable RowScope.() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {}
 ) {
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .then(if (onClick == null) Modifier else Modifier.clickable(onClick = onClick))
@@ -583,17 +591,23 @@ private fun SocialRow(
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))
                 )
             } else Modifier)
-            .padding(start = 16.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(start = 16.dp, end = if (actionsBelow != null) 16.dp else 6.dp, top = 10.dp, bottom = if (actionsBelow != null) 14.dp else 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        avatar()
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = A1Palette.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = subtitleColor,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            avatar()
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, color = A1Palette.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = subtitleColor,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            actions()
         }
-        actions()
+        actionsBelow?.let { below ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                below()
+            }
+        }
     }
 }
 

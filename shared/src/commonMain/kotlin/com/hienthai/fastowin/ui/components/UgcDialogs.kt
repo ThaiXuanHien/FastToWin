@@ -263,10 +263,15 @@ fun UgcReportDialog(draft: UgcReportDraft,
                     )
                 }
             }
-            AppOutlinedTextField(draft.note, { onEdit(draft.reason, it, draft.targetType) },
-                label = localized(TextKey.UgcReportNote), enabled = !frozen, minLines = 2, maxLines = 5,
-                modifier = Modifier.fillMaxWidth().testTag("ugc_report_note"),
-                supportingText = { Text("${draft.note.length}/500") })
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                AppOutlinedTextField(draft.note, { onEdit(draft.reason, it, draft.targetType) },
+                    label = localized(TextKey.UgcReportNote), enabled = !frozen, minLines = 2, maxLines = 5,
+                    modifier = Modifier.fillMaxWidth().testTag("ugc_report_note"))
+                // Số ký tự nằm ngoài ô nhập, góc phải bên dưới.
+                Text("${draft.note.length}/500", modifier = Modifier.fillMaxWidth().testTag("ugc_report_note_count"),
+                    style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
+                    color = A1Palette.Muted, textAlign = androidx.compose.ui.text.style.TextAlign.End)
+            }
             if (draft.pending) LinearProgressIndicator(Modifier.fillMaxWidth(), color = A1Palette.Blue2)
             draft.error?.let { code ->
                 Text(localized(when (code) {

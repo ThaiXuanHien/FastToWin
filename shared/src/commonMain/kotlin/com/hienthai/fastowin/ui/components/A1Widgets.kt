@@ -135,6 +135,7 @@ fun A1BottomSheet(
 ) {
     Dialog(onDismissRequest = onDismissRequest, properties = arcadeDialogProperties()) {
         NativeDialogInputScope {
+ androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().dismissKeyboardOnTapOutside()) {
             val density = androidx.compose.ui.platform.LocalDensity.current
             val dismissThreshold = with(density) { 120.dp.toPx() }
             // Độ kéo xuống hiện tại của bảng; thả tay quá ngưỡng thì đóng, chưa đủ thì bật về.
@@ -251,6 +252,7 @@ fun A1BottomSheet(
                 }
             }
         }
+}
     }
 }
 

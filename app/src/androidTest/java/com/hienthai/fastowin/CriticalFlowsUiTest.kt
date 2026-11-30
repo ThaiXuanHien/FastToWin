@@ -136,9 +136,13 @@ class CriticalFlowsUiTest {
         }
 
         composeRule.onNodeWithTag("home_screen").assertIsDisplayed()
+        // "Chơi ngay" mở màn Chọn chế độ (thiết kế A1) ở tab Đấu thường; chọn Xếp hạng, Cổ điển rồi CHƠI.
         composeRule.onNodeWithTag("home_quick_match").performClick()
-        composeRule.onNodeWithText("Đấu xếp hạng").performClick()
-        composeRule.onNodeWithText("Cổ điển").performClick()
+        composeRule.onNodeWithTag("mode_select_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("play_kind:CASUAL").assertIsSelected()
+        composeRule.onNodeWithTag("play_kind:RANKED").performClick()
+        composeRule.onNodeWithTag("game_mode:ORDER").performClick()
+        composeRule.onNodeWithTag("mode_select_play").performClick()
 
         composeRule.runOnIdle {
             assertEquals(GameMode.ORDER, selectedMode)

@@ -100,7 +100,7 @@ fun ClanRaceScreen(
                         RaceCard {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    localized(TextKey.ClanRaceTrackTitle, "week" to current.weekStart),
+                                    localized(TextKey.ClanRaceTrackTitle, "week" to raceWeekNumber(current.weekStart)),
                                     style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
                                     color = A1Palette.Ink,
                                     modifier = Modifier.weight(1f).semantics { heading() }
@@ -402,3 +402,15 @@ private fun raceStatus(state: ClanRaceState): TextKey = when (state) {
 
 internal fun raceTime(millis: Long): String =
     Instant.fromEpochMilliseconds(millis).toLocalDateTime(TimeZone.of("Asia/Bangkok")).toString().replace('T', ' ').take(16)
+
+
+/** Số tuần ISO của tuần đua (thiết kế: "Đường đua danh vọng · tuần 47"); tuần đua luôn bắt đầu thứ Hai. */
+internal fun raceWeekNumber(weekStart: String): String = runCatching {
+    // "yyyy-MM-dd" của thứ Hai đầu tuần; tuần ISO là tuần chứa thứ Năm (thứ Hai + 3 ngày).
+    val (y, m, d) = weekStart.split("-").map { it.toInt() }
+    val leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0
+    val monthDays = intArrayOf(31, if (leap) 29 else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
+    val thursdayDayOfYear = monthDays.take(m - 1).sum() + d + 3
+    val yearLength = if (leap) 366 else 365
+    if (thursdayDayOfYear > yearLength) "1" else ((thursdayDayOfYear - 1) / 7 + 1).toString()
+}.getOrDefault(weekStart)

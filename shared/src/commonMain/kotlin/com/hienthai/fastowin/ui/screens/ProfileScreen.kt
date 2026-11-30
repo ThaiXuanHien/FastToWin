@@ -1,5 +1,7 @@
 package com.hienthai.fastowin.ui.screens
 
+import androidx.compose.material.icons.rounded.Check
+import com.hienthai.fastowin.ui.components.dismissKeyboardOnTapOutside
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.BorderStroke
@@ -515,11 +517,14 @@ fun ProfileScreen(
         )
 
         if (isExternalProfile && onInviteToClan != null && state.profile?.clanId != null && profile.clanId == null) {
+            val invited = profile.playerCode in state.invitedClanPlayerCodes
             ArcadeActionButton(
-                label = localized(TextKey.InviteToClan),
+                label = localized(if (invited) TextKey.Invited else TextKey.InviteToClan),
                 onClick = { onInviteToClan.invoke(profile.playerCode) },
-                style = ArcadeActionStyle.GOLD,
-                modifier = Modifier.fillMaxWidth()
+                enabled = !invited,
+                icon = if (invited) Icons.Rounded.Check else null,
+                style = if (invited) ArcadeActionStyle.OUTLINE else ArcadeActionStyle.GOLD,
+                modifier = Modifier.fillMaxWidth().testTag("invite_to_clan")
             )
         }
 
@@ -536,12 +541,16 @@ fun ProfileScreen(
                 ExternalStatTile(formatReactionSeconds(stats.averageReactionMillis), localized(TextKey.AverageReactionShort), Modifier.weight(1f).fillMaxHeight())
             }
             val featured = profile.achievements.filter { it.unlocked }.sortedByDescending { it.unlockedAtEpochMillis }.take(3)
+            var openFeatured by remember { mutableStateOf<com.hienthai.fastowin.protocol.AchievementSnapshot?>(null) }
+            openFeatured?.let { AchievementDialog(it, onDismiss = { openFeatured = null }) }
             if (featured.isNotEmpty()) {
                 ProfileSkyTitle(localized(TextKey.FeaturedAchievements))
                 Row(Modifier.fillMaxWidth().testTag("external_profile_achievements"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     featured.forEach { achievement ->
                         Column(
-                            Modifier.weight(1f).a1Card(radius = 16.dp, depth = 3.dp).padding(horizontal = 4.dp, vertical = 10.dp),
+                            Modifier.weight(1f).a1Card(radius = 16.dp, depth = 3.dp)
+                                .clickable(role = Role.Button) { openFeatured = achievement }
+                                .padding(horizontal = 4.dp, vertical = 10.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
@@ -697,13 +706,14 @@ private fun ProfileIdentityPanel(
                         modifier = Modifier.clearAndSetSemantics { contentDescription = titleDescription }
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
+                        // Mã luôn hiện đủ: chữ tự thu nhỏ (16 → 11sp) cho vừa một dòng thay vì cắt "…".
+                        androidx.compose.foundation.text.BasicText(
                             localized(TextKey.PlayerCodeValue, "code" to profile.playerCode),
-                            modifier = Modifier.weight(1f, fill = false),
-                            style = MaterialTheme.typography.titleSmall.copy(fontSize = 16.sp),
-                            color = A1Palette.Muted,
+                            modifier = Modifier.weight(1f, fill = false).testTag("profile_player_code"),
+                            style = MaterialTheme.typography.titleSmall.copy(fontSize = 16.sp, color = A1Palette.Muted),
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            softWrap = false,
+                            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 16.sp)
                         )
                         IconButton(onClick = onCopyCode, modifier = Modifier.size(40.dp)) {
                             Icon(
@@ -1385,7 +1395,7 @@ private fun DeleteAccountDialog(
 
 /** Màn toàn trang trên nền trời (Thiết bị đăng nhập, Bảo mật tài khoản): nút quay lại + tiêu đề. */
 @Composable
-private fun AccountFullScreen(
+internal fun AccountFullScreen(
     title: String,
     onBack: () -> Unit,
     tag: String,
@@ -1395,6 +1405,7 @@ private fun AccountFullScreen(
         // Nền trời phủ cả thanh trạng thái/điều hướng; lớp nhập liệu bên trong mới trừ lề hệ thống và bàn phím.
         A1SkyBackdrop(Modifier.fillMaxSize().testTag(tag), showHills = false) {
             NativeDialogInputScope {
+ androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().dismissKeyboardOnTapOutside()) {
                 Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                     FastToWinHeader(
                         title = title,
@@ -1420,6 +1431,7 @@ private fun AccountFullScreen(
                     }
                 }
             }
+}
         }
     }
 }
@@ -1851,6 +1863,15 @@ private fun MatchDetailDialog(
     onDismiss: () -> Unit,
     onOpenRewardEvent: ((String) -> Unit)? = null
 ) = MatchDetailSheet(detail, isLoading, onDismiss, onOpenRewardEvent)
+
+/** Tên phần thưởng mùa (khung/danh hiệu) theo ngôn ngữ đang dùng, tra theo id trong danh mục tiến trình. */
+@Composable
+internal fun com.hienthai.fastowin.protocol.SeasonCosmeticRewardSnapshot.localizedName(): String {
+    val definition = (com.hienthai.fastowin.protocol.FRAME_CATALOG + com.hienthai.fastowin.protocol.TITLE_CATALOG)
+        .firstOrNull { it.id == id }
+    return (if (type == CosmeticType.FRAME) catalogAvatarFrameName(id) else null)
+        ?: definition?.let { localizedNetworkText(it.nameKey, emptyMap(), name) } ?: name
+}
 
 @Composable
 internal fun CosmeticSnapshot.localizedName(): String =

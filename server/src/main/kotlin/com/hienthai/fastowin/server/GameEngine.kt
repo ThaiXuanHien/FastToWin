@@ -1268,11 +1268,16 @@ class GameEngine(
                             TextKey.TournamentInvitationDeclinedNotice.name,
                             code = "TOURNAMENT_INVITATION_DECLINED"
                         ), setOf(playerId)),
-                        Delivery(ServerMessage.TournamentNotice(
-                            legacyFallback("Một người bạn đã từ chối lời mời giải đấu."),
-                            TextKey.TournamentInvitationDeclinedByFriendNotice.name,
-                            code = "TOURNAMENT_INVITATION_DECLINED_BY_FRIEND"
-                        ), setOf(invitation.hostId))
+                        // Chủ giải cần biết ai đã từ chối (client cũ vẫn hiểu mã cũ và hiện câu chung).
+                        run {
+                            val inviteeName = sessionsByPlayerId[playerId]?.displayName ?: legacyFallback("Một người bạn")
+                            Delivery(ServerMessage.TournamentNotice(
+                                legacyFallback("$inviteeName đã từ chối lời mời giải đấu."),
+                                TextKey.TournamentInvitationDeclinedByPlayerNotice.name,
+                                messageArgs = mapOf("player" to inviteeName),
+                                code = "TOURNAMENT_INVITATION_DECLINED_BY_FRIEND"
+                            ), setOf(invitation.hostId))
+                        }
                     )
                 }
                 val tournament = tournaments[invitation.tournamentId]

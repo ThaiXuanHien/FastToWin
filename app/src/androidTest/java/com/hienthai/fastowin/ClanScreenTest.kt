@@ -119,12 +119,13 @@ class ClanScreenTest {
             }
         }
 
+        // Yêu cầu vào bang mở từ ô "Yêu cầu tham gia" (có huy hiệu số), duyệt trên màn riêng.
         composeRule.onNodeWithTag("clan_detail_list")
-            .performScrollToNode(hasText("Người xin vào"))
+            .performScrollToNode(hasTestTag("clan_join_requests_entry"))
+        composeRule.onNodeWithTag("clan_join_requests_entry").performClick()
+        composeRule.onNodeWithTag("clan_join_requests_screen").assertIsDisplayed()
         composeRule.onNodeWithText("Người xin vào").assertIsDisplayed()
-        composeRule.onNodeWithTag("clan_detail_list")
-            .performScrollToNode(hasText("Duyệt"))
-        composeRule.onNodeWithText("Duyệt").performClick()
+        composeRule.onNodeWithTag("clan_join_approve:applicant").performClick()
         composeRule.runOnIdle {
             assertEquals(Triple("clan-a", "applicant", true), approval)
         }

@@ -1581,7 +1581,11 @@ class GameController private constructor(
                         clanLoadError = state.clanLoadError.takeIf { previousClanId == message.profile.clanId },
                         clanChat = state.clanChat.takeIf { it.clanId == null || it.clanId == message.profile.clanId }
                             ?: ClanChatState(isVisible = state.clanChat.isVisible),
-                        avatarRevision = state.avatarRevision + 1,
+                        // Phản hồi của thao tác đổi khung/danh hiệu (avatar không đổi) giữ nguyên ảnh, để danh sách
+                        // khung/danh hiệu không tải lại toàn bộ ảnh; mọi lần làm mới hồ sơ khác vẫn làm mới ảnh avatar.
+                        avatarRevision = if (state.equippingCosmeticId != null && !avatarCompleted &&
+                            state.profile?.avatarId == message.profile.avatarId && state.profile?.userId == message.profile.userId
+                        ) state.avatarRevision else state.avatarRevision + 1,
                         player = state.player.copy(
                             name = message.profile.displayName,
                             id = message.profile.userId,
@@ -2245,6 +2249,13 @@ class GameController private constructor(
             return
         }
         if (error.code in CLAN_LOGO_ERROR_CODES) _uiState.update { it.copy(isClanLogoUploading = false) }
+        if (error.code == "INVITE_SENT" && pendingClanInviteCode != null) {
+            // Thành công, không phải lỗi: nút đổi sang "Đã mời", không hiện chữ đỏ.
+            val code = checkNotNull(pendingClanInviteCode)
+            pendingClanInviteCode = null
+            _uiState.update { it.copy(invitedClanPlayerCodes = it.invitedClanPlayerCodes + code, error = null) }
+            return
+        }
         when (error.code) {
             "FRIENDS_PRESENCE_UNAVAILABLE" -> {
                 _uiState.update { state ->
@@ -2677,7 +2688,12 @@ class GameController private constructor(
         scope.launch { sendMessage(ClientMessage.GetClanList(query)) }
     }
 
+    /** Lời mời vào bang đang chờ server xác nhận (server báo thành công bằng mã INVITE_SENT). */
+    private var pendingClanInviteCode: String? = null
+
     fun inviteToClan(playerCode: String) {
+        pendingClanInviteCode = playerCode
+        _uiState.update { it.copy(error = null) }
         scope.launch { sendMessage(ClientMessage.InviteToClan(playerCode)) }
     }
 

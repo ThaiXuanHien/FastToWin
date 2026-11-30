@@ -198,6 +198,7 @@ fun LobbyScreen(
     // Tab "Chơi" (A1) mở màn Chọn chế độ ngay trên sảnh.
     var showModeSelect by rememberSaveable { mutableStateOf(false) }
     var practiceTabRequest by rememberSaveable { mutableStateOf(0) }
+    var requestedPlayKind by rememberSaveable { mutableStateOf(PlayKind.PRACTICE.name) }
     // Tạo/Vào phòng ở Trang chủ: mở danh sách phòng rồi bật luôn bảng tạo phòng hoặc ô nhập mã.
     var pendingRoomAction by rememberSaveable { mutableStateOf<RoomBrowserAction?>(null) }
     val modeSelectVisible = showModeSelect && state.lobbyStage == LobbyStage.SELECT_MODE
@@ -302,7 +303,7 @@ fun LobbyScreen(
                     },
                     onPractice = onStartPractice,
                     onQuotaExhausted = onPlayQuotaExhausted,
-                    requestedKind = if (practiceTabRequest > 0) PlayKind.PRACTICE else null,
+                    requestedKind = if (practiceTabRequest > 0) PlayKind.valueOf(requestedPlayKind) else null,
                     requestToken = practiceTabRequest,
                     onEnterChallengeCode = onOpenPractice
                 ) else HomeDashboard(
@@ -329,7 +330,8 @@ fun LobbyScreen(
                     onOpenRewardEvents = onOpenRewardEvents,
                     onRefreshRewardEvents = onRefreshRewardEvents,
                     onOpenClan = onOpenClan,
-                    onOpenPractice = { practiceTabRequest++; showModeSelect = true },
+                    onOpenPractice = { requestedPlayKind = PlayKind.PRACTICE.name; practiceTabRequest++; showModeSelect = true },
+                    onOpenPlay = { requestedPlayKind = PlayKind.CASUAL.name; practiceTabRequest++; showModeSelect = true },
                     onOpenTournament = onOpenTournament,
                     onOpenShop = onOpenShop,
                     onClaimDailyCheckIn = onClaimDailyCheckIn,

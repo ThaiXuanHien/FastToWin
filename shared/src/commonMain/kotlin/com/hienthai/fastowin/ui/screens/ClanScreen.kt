@@ -1,5 +1,6 @@
 package com.hienthai.fastowin.ui.screens
 
+import androidx.compose.material.icons.rounded.GroupAdd
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.MoreVert
@@ -527,6 +528,7 @@ private fun ClanJoinButton(isPending: Boolean, onJoin: () -> Unit, modifier: Mod
     }
 }
 
+/** Giữ tên cũ cho các chỗ gọi/test; nội dung là trang "Tạo bang hội" theo thiết kế A1. */
 @Composable
 fun CreateClanDialog(
     gold: Int,
@@ -534,89 +536,7 @@ fun CreateClanDialog(
     onDismiss: () -> Unit,
     onCreate: (String, String) -> Unit,
     playerLevel: Int = 1
-) {
-    var name by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
-
-    ArcadeDialog(
-        title = localized(TextKey.CreateClanTitle),
-        subtitle = localized(TextKey.CreateClanDescription),
-        onDismissRequest = onDismiss,
-        modifier = Modifier.testTag("create_clan_dialog"),
-        scrollableContent = true
-    ) {
-        OutlinedTextField(
-            value = name,
-            onValueChange = { name = it.take(32) },
-            label = localized(TextKey.ClanName),
-            leadingIcon = { Icon(Icons.Rounded.Shield, contentDescription = null, tint = A1Palette.Muted) },
-            singleLine = true,
-            supportingText = { Text(localized(TextKey.ClanNameLimit, "max" to 32)) },
-            modifier = Modifier.fillMaxWidth().testTag("create_clan_name")
-        )
-        OutlinedTextField(
-            value = description,
-            onValueChange = { description = it.take(160) },
-            label = localized(TextKey.ClanDescription),
-            leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Notes, contentDescription = null, tint = A1Palette.Muted) },
-            minLines = 3,
-            maxLines = 4,
-            modifier = Modifier.fillMaxWidth().testTag("create_clan_description")
-        )
-        Text(
-            localized(TextKey.ClanCreationLevelRequirement,
-                "level" to CLAN_CREATION_MIN_LEVEL, "current" to playerLevel),
-            modifier = Modifier.testTag("create_clan_level_requirement"),
-            color = if (playerLevel >= CLAN_CREATION_MIN_LEVEL) A1Palette.GreenText else A1Palette.RedText,
-            fontWeight = FontWeight.SemiBold,
-            style = MaterialTheme.typography.bodyMedium
-        )
-        // Chi phí tạo bang: icon vàng + gem như các ô tiền tệ A1; đỏ khi không đủ.
-        val affordable = gold >= CLAN_CREATION_GOLD_COST && gems >= CLAN_CREATION_GEM_COST
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(if (affordable) A1Palette.Highlight else Color(0xFFFFE0E0), RoundedCornerShape(14.dp))
-                .border(2.dp, if (affordable) Color(0xFFE0A100) else Color(0xFFF08A8A), RoundedCornerShape(14.dp))
-                .padding(horizontal = 14.dp, vertical = 10.dp)
-                .semantics(mergeDescendants = true) {}
-                .testTag("create_clan_cost"),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            A1CoinIcon(size = 22.dp)
-            Text(
-                "${formatNumber(CLAN_CREATION_GOLD_COST)} ${localized(TextKey.Gold)} • " +
-                    "${formatNumber(CLAN_CREATION_GEM_COST)} ${localized(TextKey.Gems)}",
-                color = if (affordable) Color(0xFF7A4D00) else A1Palette.RedDeep,
-                style = MaterialTheme.typography.titleSmall
-            )
-            A1GemIcon(size = 22.dp)
-        }
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            ArcadeActionButton(
-                label = localized(TextKey.CreateClanCta),
-                onClick = { onCreate(name.trim(), description.trim()) },
-                large = true,
-                enabled = name.isNotBlank() &&
-                    playerLevel >= CLAN_CREATION_MIN_LEVEL &&
-                    gold >= CLAN_CREATION_GOLD_COST &&
-                    gems >= CLAN_CREATION_GEM_COST,
-                style = ArcadeActionStyle.GOLD,
-                modifier = Modifier.fillMaxWidth().testTag("create_clan_submit")
-            )
-            ArcadeActionButton(
-                label = localized(TextKey.Cancel),
-                onClick = onDismiss,
-                style = ArcadeActionStyle.OUTLINE,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-    }
-}
+) = CreateClanScreen(gold, gems, onDismiss, onCreate, playerLevel)
 
 @Composable
 @Suppress("UNUSED_PARAMETER")
@@ -669,6 +589,7 @@ fun ClanDetailView(
     var handledSettingsRequest by remember { mutableStateOf(settingsRequest) }
     var showLeaveConfirmation by remember { mutableStateOf(false) }
     var showDonationDialog by remember { mutableStateOf(false) }
+    var showJoinRequests by remember { mutableStateOf(false) }
     var kickTarget by remember { mutableStateOf<ClanMemberSnapshot?>(null) }
     var selectedMemberId by remember(clan.id) { mutableStateOf<String?>(null) }
     val selectedMember = clan.members.firstOrNull { it.userId == selectedMemberId }
@@ -771,12 +692,8 @@ fun ClanDetailView(
         }
 
         if (isOwner && clan.joinRequests.isNotEmpty()) {
-            items(clan.joinRequests, key = { "request:${it.userId}" }) { request ->
-                ClanJoinRequestCard(
-                    request = request,
-                    onReject = { onRespondJoinRequest(clan.id, request.userId, false) },
-                    onApprove = { onRespondJoinRequest(clan.id, request.userId, true) }
-                )
+            item(key = "join_requests_entry") {
+                ClanJoinRequestsEntry(clan.joinRequests.size) { showJoinRequests = true }
             }
         }
 
@@ -787,15 +704,12 @@ fun ClanDetailView(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     ClanSectionTitle(localized(TextKey.ClanMembers), Modifier.weight(1f))
-                    if (isOwner && clan.joinRequests.isNotEmpty()) {
-                        A1Tag(localized(TextKey.ClanRequestsShort, "count" to clan.joinRequests.size), A1TagTone.BLUE)
-                    } else {
-                        Text(
-                            "${clan.members.size}/${clan.maxMembers}",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = A1Palette.Muted
-                        )
-                    }
+                    // Yêu cầu vào bang đã có ô riêng phía trên (kèm huy hiệu), ở đây chỉ hiện số thành viên.
+                    Text(
+                        "${clan.members.size}/${clan.maxMembers}",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = A1Palette.Muted
+                    )
                 }
                 visibleMembers.forEachIndexed { index, member ->
                     ClanMemberCard(
@@ -839,6 +753,10 @@ fun ClanDetailView(
                 modifier = Modifier.testTag("clan_menu")) {
                 if (canManageLogo) com.hienthai.fastowin.ui.components.A1PopoverMenuItem(Icons.Rounded.Image, localized(TextKey.ChangeClanLogo),
                     onClick = { showClanMenu = false; showLogoDialog = true }, modifier = Modifier.testTag("clan_menu_logo"))
+                if (isOwner && clan.joinRequests.isNotEmpty()) com.hienthai.fastowin.ui.components.A1PopoverMenuItem(
+                    Icons.Rounded.GroupAdd, localized(TextKey.ClanJoinRequestsTitle, "count" to clan.joinRequests.size),
+                    iconTint = A1Palette.Purple2, onClick = { showClanMenu = false; showJoinRequests = true },
+                    modifier = Modifier.testTag("clan_menu_join_requests"))
                 reportClan?.let { open ->
                     com.hienthai.fastowin.ui.components.A1PopoverMenuItem(Icons.Rounded.Flag, localized(TextKey.UgcReportClan),
                         iconTint = A1Palette.Yellow3, onClick = { showClanMenu = false; open() }, modifier = Modifier.testTag("report:CLAN:${clan.id}"))
@@ -961,6 +879,13 @@ fun ClanDetailView(
         }
     }
 
+    if (showJoinRequests && isOwner) {
+        ClanJoinRequestsScreen(
+            requests = clan.joinRequests,
+            onBack = { showJoinRequests = false },
+            onRespond = { userId, approve -> onRespondJoinRequest(clan.id, userId, approve) }
+        )
+    }
     if (showDonationDialog) {
         ClanDonationDialog(
             gold = gold,
@@ -1087,71 +1012,7 @@ private fun ClanDonationDialog(
     isPending: Boolean,
     onConfirm: (ClanDonationCurrency, Int) -> Unit,
     onDismiss: () -> Unit
-) {
-    var currency by remember { mutableStateOf(ClanDonationCurrency.GOLD) }
-    var selectedIndex by remember(currency) { mutableStateOf(0) }
-    val amounts = if (currency == ClanDonationCurrency.GOLD) {
-        listOf(100, 500, 1_000, 5_000)
-    } else {
-        listOf(1, 5, 10, 50)
-    }
-    val amount = amounts[selectedIndex]
-    val balance = if (currency == ClanDonationCurrency.GOLD) gold else gems
-    val currencyLabel = localized(if (currency == ClanDonationCurrency.GOLD) TextKey.Gold else TextKey.Gems)
-    val experience = if (currency == ClanDonationCurrency.GOLD) amount / 10 else amount * 10
-    val canConfirm = !isPending && amount <= balance
-
-    ArcadeDialog(
-        title = localized(TextKey.DonateToClan),
-        subtitle = localized(TextKey.DonateToClanDescription),
-        onDismissRequest = onDismiss,
-        modifier = Modifier.testTag("clan_donation_dialog")
-    ) {
-        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            ArcadeSegmentedControl(
-                labels = listOf(localized(TextKey.Gold), localized(TextKey.Gems)),
-                selectedIndex = currency.ordinal,
-                onSelected = { currency = ClanDonationCurrency.entries[it] },
-                itemTestTag = { "donation_currency_${ClanDonationCurrency.entries[it].name.lowercase()}" }
-            )
-            Text(
-                localized(TextKey.DonationBalance, "amount" to formatNumber(balance), "currency" to currencyLabel),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            ArcadeSegmentedControl(
-                labels = amounts.map { formatNumber(it) },
-                selectedIndex = selectedIndex,
-                onSelected = { selectedIndex = it },
-                itemTestTag = { index -> "donate_${currency.name.lowercase().removeSuffix("s")}_${amounts[index]}" }
-            )
-            Text(
-                localized(TextKey.DonationXpPreview, "xp" to experience),
-                style = MaterialTheme.typography.titleMedium,
-                color = ArcadePalette.Gold500,
-                fontWeight = FontWeight.Black
-            )
-            Text(
-                localized(TextKey.DonationCannotUndo),
-                style = MaterialTheme.typography.bodySmall,
-                color = ArcadePalette.Coral400
-            )
-            ArcadeActionButton(
-                label = localized(TextKey.Confirm),
-                onClick = { onConfirm(currency, amount) },
-                enabled = canConfirm,
-                style = ArcadeActionStyle.GOLD,
-                modifier = Modifier.fillMaxWidth().testTag("confirm_clan_donation")
-            )
-            ArcadeActionButton(
-                label = localized(TextKey.Cancel),
-                onClick = onDismiss,
-                style = ArcadeActionStyle.OUTLINE,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-    }
-}
+) = ClanDonationSheet(gold, gems, isPending, onConfirm, onDismiss)
 
 @Composable
 private fun ClanStats(clan: ClanSnapshot, clanRank: Int?) {
@@ -1198,50 +1059,6 @@ private fun ClanDetailHero(clan: ClanSnapshot, logoUrl: String, onEditLogo: (() 
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = A1Palette.Muted
-            )
-        }
-    }
-}
-
-@Composable
-private fun ClanJoinRequestCard(
-    request: ClanJoinRequestSnapshot,
-    onReject: () -> Unit,
-    onApprove: () -> Unit
-) {
-    // Thẻ vàng: người xin vào (tên đủ một dòng) và hai nút Từ chối / Duyệt bên dưới.
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .a1Card(background = A1Palette.Highlight, border = A1Palette.YellowBorder)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PlayerAvatar(request.displayName, avatarId = null, userId = request.userId, size = 48.dp)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(request.displayName, style = MaterialTheme.typography.titleMedium, color = A1Palette.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(
-                    localized(TextKey.PlayerCodeShort, "code" to request.playerCode),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = A1Palette.Muted
-                )
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ArcadeActionButton(
-                label = localized(TextKey.Decline),
-                onClick = onReject,
-                style = ArcadeActionStyle.OUTLINE,
-                compact = true,
-                modifier = Modifier.weight(1f)
-            )
-            ArcadeActionButton(
-                label = localized(TextKey.Approve),
-                onClick = onApprove,
-                style = ArcadeActionStyle.SUCCESS,
-                compact = true,
-                modifier = Modifier.weight(1f)
             )
         }
     }

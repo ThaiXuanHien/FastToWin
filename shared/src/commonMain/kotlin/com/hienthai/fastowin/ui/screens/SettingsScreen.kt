@@ -1,5 +1,6 @@
 package com.hienthai.fastowin.ui.screens
 
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -229,7 +230,9 @@ fun SettingsScreen(
                                 fontWeight = FontWeight.Bold,
                                 color = A1Palette.Muted,
                                 textAlign = TextAlign.End,
-                                modifier = Modifier.weight(1f, fill = false)
+                                maxLines = 2,
+                                // Giá trị bám sát mũi tên bên phải (không chia đôi chiều ngang với tiêu đề).
+                                modifier = Modifier.widthIn(max = 150.dp)
                             )
                             Chevron()
                         }

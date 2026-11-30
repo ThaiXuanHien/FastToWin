@@ -353,7 +353,7 @@ private fun TierRewardRow(reward: SeasonTierRewardSnapshot, reached: Boolean, cu
             }
             reward.cosmetic?.let { cosmetic ->
                 Text(
-                    cosmetic.name,
+                    cosmetic.localizedName(),
                     modifier = Modifier.testTag("season_reward_cosmetic:${reward.tier.name}"),
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
                     fontWeight = FontWeight.Bold,

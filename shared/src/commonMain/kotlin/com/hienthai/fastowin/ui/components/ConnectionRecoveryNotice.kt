@@ -1,5 +1,9 @@
 package com.hienthai.fastowin.ui.components
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.drawBehind
@@ -83,7 +87,7 @@ fun ConnectionRecoveryNotice(
     val (container, accent, icon) = when (shown) {
         RecoveryNoticeKind.CONNECTING -> Triple(Color(0xFFFFF8DD), A1Palette.Yellow3, null)
         RecoveryNoticeKind.OFFLINE -> Triple(Color(0xFFFFF0F0), A1Palette.Red2, Icons.Rounded.WifiOff)
-        RecoveryNoticeKind.RESTORED -> Triple(Color(0xFFEAFFDF), A1Palette.Green2, Icons.Rounded.CheckCircle)
+        RecoveryNoticeKind.RESTORED -> Triple(Color(0xFFEAFFDF), A1Palette.Green2, Icons.Rounded.Wifi)
         RecoveryNoticeKind.UNAVAILABLE -> Triple(Color(0xFFEEF5FF), A1Palette.Blue2, Icons.Rounded.Info)
     }
     BoxWithConstraints(modifier.widthIn(max = 560.dp).fillMaxWidth()) {
@@ -105,7 +109,12 @@ fun ConnectionRecoveryNotice(
             Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (icon == null) {
-                        CircularProgressIndicator(Modifier.size(22.dp), color = accent, strokeWidth = 3.dp)
+                        // Mũi tên đồng bộ xoay (thiết kế "Đang kết nối lại…") thay cho vòng tròn tải.
+                        val spin = androidx.compose.animation.core.rememberInfiniteTransition(label = "reconnect")
+                            .animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(
+                                androidx.compose.animation.core.tween(1_200, easing = androidx.compose.animation.core.LinearEasing)), label = "spin")
+                        Icon(Icons.Rounded.Sync, contentDescription = null, tint = accent,
+                            modifier = Modifier.size(26.dp).graphicsLayer { rotationZ = -spin.value })
                     } else {
                         Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(26.dp))
                     }

@@ -190,6 +190,8 @@ data class GameState(
     val clanList: List<com.hienthai.fastowin.protocol.ClanSummarySnapshot> = emptyList(),
     val pendingClanJoinIds: Set<String> = emptySet(),
     val currentClan: com.hienthai.fastowin.protocol.ClanSnapshot? = null,
+    /** Mã người chơi đã được mời vào bang trong phiên này (nút "Mời vào bang" chuyển thành "Đã mời"). */
+    val invitedClanPlayerCodes: Set<String> = emptySet(),
     val viewedLeaderboardClanId: String? = null,
     val clanNotice: String? = null,
     val clanLoadError: String? = null,

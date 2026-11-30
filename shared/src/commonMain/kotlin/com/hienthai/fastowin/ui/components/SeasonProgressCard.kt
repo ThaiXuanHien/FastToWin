@@ -1,5 +1,6 @@
 package com.hienthai.fastowin.ui.components
 
+import com.hienthai.fastowin.ui.screens.localizedName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -184,7 +185,7 @@ fun SeasonProgressCard(
                                 Text(localized(TextKey.HeldReward), style = MaterialTheme.typography.labelMedium)
                                 reward.cosmetic?.let { cosmetic ->
                                     Text(
-                                        cosmetic.name,
+                                        cosmetic.localizedName(),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = com.hienthai.fastowin.ui.theme.A1Palette.Ink
                                     )
@@ -255,7 +256,7 @@ private fun SeasonRewardRow(
                 )
                 reward.cosmetic?.let { cosmetic ->
                     Text(
-                        "${cosmetic.type.rewardTypeLabel()}: ${cosmetic.name}",
+                        "${cosmetic.type.rewardTypeLabel()}: ${cosmetic.localizedName()}",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.testTag("season_reward_cosmetic:${reward.tier.name}")
@@ -383,7 +384,7 @@ fun SeasonRewardSummaryDialog(
                     }
                     receipt.cosmetic?.let {
                         Text(
-                            text = "· ${it.name}",
+                            text = "· ${it.localizedName()}",
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.ExtraBold,
                             color = com.hienthai.fastowin.ui.theme.A1Palette.Ink,
@@ -445,7 +446,7 @@ internal fun SeasonCosmeticRewardCard(cosmetic: SeasonCosmeticRewardSnapshot) {
                     color = com.hienthai.fastowin.ui.theme.A1Palette.Ink
                 )
                 Text(
-                    cosmetic.name,
+                    cosmetic.localizedName(),
                     fontWeight = FontWeight.Bold,
                     color = com.hienthai.fastowin.ui.theme.A1Palette.Ink
                 )

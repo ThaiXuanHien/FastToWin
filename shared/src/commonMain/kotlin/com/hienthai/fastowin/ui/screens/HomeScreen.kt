@@ -168,6 +168,8 @@ internal fun HomeDashboard(
     onRefreshRewardEvents: () -> Unit = {},
     onOpenClan: () -> Unit,
     onOpenPractice: () -> Unit,
+    /** "Chơi ngay": mở màn Chọn chế độ ở tab Đấu thường (thiết kế "Chọn chế độ"). */
+    onOpenPlay: () -> Unit = {},
     onOpenTournament: () -> Unit,
     onOpenShop: () -> Unit,
     onClaimDailyCheckIn: () -> Unit,
@@ -203,38 +205,6 @@ internal fun HomeDashboard(
     val rank = state.leaderboard?.homeRank()
     val onlineFriends = state.social.friends.count { it.presence != FriendPresence.OFFLINE }
     val openSocial = if (isGuest) onUpgradeGuest else onOpenFriends
-    var showMatchTypePicker by remember { mutableStateOf(false) }
-    var pendingMatchType by remember { mutableStateOf<MatchType?>(null) }
-    if (showMatchTypePicker) {
-        MatchTypePickerDialog(
-            title = localized(TextKey.ChooseMatchType),
-            quota = state.playQuota,
-            onQuotaExhausted = {
-                showMatchTypePicker = false
-                onPlayQuotaExhausted()
-            },
-            onDismiss = { showMatchTypePicker = false },
-            onSelect = { matchType ->
-                showMatchTypePicker = false
-                pendingMatchType = matchType
-            }
-        )
-    }
-    pendingMatchType?.let { matchType ->
-        GameModePickerDialog(
-            title = if (matchType == MatchType.RANKED) {
-                localized(TextKey.ChooseRankedMode)
-            } else {
-                localized(TextKey.ChooseCasualMode)
-            },
-            playerLevel = profile?.progression?.level ?: 1,
-            onDismiss = { pendingMatchType = null },
-            onSelect = { mode ->
-                pendingMatchType = null
-                onQuickMatch(mode, matchType)
-            }
-        )
-    }
 
     var showCheckIn by remember { mutableStateOf(false) }
     if (showCheckIn && profile != null) {
@@ -387,7 +357,7 @@ internal fun HomeDashboard(
                 label = localized(if (isGuest) TextKey.LoginToPlay else TextKey.PlayNow),
                 style = ArcadeActionStyle.GOLD,
                 hero = true,
-                onClick = if (isGuest) onUpgradeGuest else ({ showMatchTypePicker = true }),
+                onClick = if (isGuest) onUpgradeGuest else onOpenPlay,
                 enabled = newOnlineIntentAllowed,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp).testTag("home_quick_match")
             )
@@ -650,6 +620,8 @@ internal fun FastToWinBottomBar(
     selected: MainTab,
     friendNotificationCount: Int,
     unclaimedGiftCount: Long = 0,
+    /** Số yêu cầu vào bang đang chờ (chỉ bang chủ): huy hiệu đỏ trên tab Bang. */
+    clanJoinRequestCount: Int = 0,
     onHome: () -> Unit,
     onRooms: () -> Unit,
     onLeaderboard: () -> Unit,
@@ -712,7 +684,9 @@ internal fun FastToWinBottomBar(
                 Icons.Rounded.Shield,
                 selected == MainTab.CLAN,
                 onClan,
-                Modifier.weight(1f)
+                Modifier.weight(1f),
+                giftBadgeCount = clanJoinRequestCount.toLong(),
+                badgeDescription = if (clanJoinRequestCount > 0) localized(TextKey.ClanJoinRequestsBadge, "count" to clanJoinRequestCount) else null
             )
             BottomBarItem(
                 MainTab.ACCOUNT,
@@ -735,9 +709,10 @@ private fun BottomBarItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     giftBadgeCount: Long = 0,
-    raised: Boolean = false
+    raised: Boolean = false,
+    badgeDescription: String? = null
 ) {
-    val giftDescription = if (giftBadgeCount > 0) localized(TextKey.GiftUnclaimedCount, "count" to giftBadgeCount) else null
+    val giftDescription = badgeDescription ?: if (giftBadgeCount > 0) localized(TextKey.GiftUnclaimedCount, "count" to giftBadgeCount) else null
     Column(
         modifier = modifier
             .fillMaxHeight()

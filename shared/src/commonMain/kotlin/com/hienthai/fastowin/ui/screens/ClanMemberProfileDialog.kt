@@ -101,6 +101,9 @@ fun ClanMemberProfileDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag("clan_member_profile_dialog"),
         scrollableContent = true,
+        // Avatar nhô lên: nửa trên ngoài thẻ, nửa dưới trên nền trắng.
+        heroContent = { PlayerAvatar(member.displayName, member.avatarId, member.userId, member.frameId, size = 112.dp) },
+        heroOverlap = 56.dp,
         fixedActions = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 roleAction?.let { role ->
@@ -143,7 +146,6 @@ fun ClanMemberProfileDialog(
     ) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PlayerAvatar(member.displayName, member.avatarId, member.userId, member.frameId, size = 96.dp)
             Text(member.displayName, style = MaterialTheme.typography.titleLarge, color = A1Palette.Ink,
                 textAlign = TextAlign.Center, maxLines = 2)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

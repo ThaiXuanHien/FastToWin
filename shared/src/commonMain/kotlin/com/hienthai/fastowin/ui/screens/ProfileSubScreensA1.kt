@@ -391,12 +391,12 @@ private fun AchievementsCard(achievements: List<AchievementSnapshot>, onOpen: (A
  * độ, các ô phần thưởng (Vàng / Gem / XP) và dòng mở khoá danh hiệu hoặc khung nếu có.
  */
 @Composable
-private fun AchievementDialog(achievement: AchievementSnapshot, onDismiss: () -> Unit) {
+internal fun AchievementDialog(achievement: AchievementSnapshot, onDismiss: () -> Unit) {
     val progress = achievement.progress.coerceIn(0, achievement.target.coerceAtLeast(1))
     val target = achievement.target.coerceAtLeast(1)
+    // Thứ tự như thiết kế: nhãn độ khó → tên → mô tả → tiến độ → phần thưởng → dòng mở khoá → Đóng.
     ArcadeDialog(
-        title = localizedAchievementTitle(achievement),
-        subtitle = localizedAchievementDescription(achievement),
+        title = "",
         onDismissRequest = onDismiss,
         heroIcon = Icons.Rounded.MilitaryTech,
         heroTone = if (achievement.unlocked) A1HeroTone.YELLOW else A1HeroTone.BLUE,
@@ -412,6 +412,10 @@ private fun AchievementDialog(achievement: AchievementSnapshot, onDismiss: () ->
                 }),
                 A1TagTone.PURPLE
             )
+            Text(localizedAchievementTitle(achievement), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black,
+                color = A1Palette.Ink, textAlign = TextAlign.Center, modifier = Modifier.testTag("achievement_title"))
+            Text(localizedAchievementDescription(achievement), style = MaterialTheme.typography.bodyMedium, color = A1Palette.Ink,
+                textAlign = TextAlign.Center)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.weight(1f).height(12.dp).clip(CircleShape).background(A1Palette.SurfaceAlt2)) {
                     Box(Modifier.fillMaxWidth(progress.toFloat() / target).height(12.dp)

@@ -334,20 +334,25 @@ fun ArcadeDialog(
     /** Ô icon lớn nhô lên mép trên (thiết kế A1 cho nhập mã, phòng riêng…); khi có, tiêu đề căn giữa. */
     heroIcon: ImageVector? = null,
     heroTone: A1HeroTone = A1HeroTone.PURPLE,
+    /** Nội dung nhô lên mép trên thay cho ô icon (vd. avatar thành viên chiếm nửa trên nền trắng). */
+    heroContent: (@Composable () -> Unit)? = null,
+    heroOverlap: androidx.compose.ui.unit.Dp = 44.dp,
     content: @Composable () -> Unit
 ) {
-    val centered = heroIcon != null
+    val centered = heroIcon != null || heroContent != null
+    val overlap = if (heroContent != null) heroOverlap else 44.dp
     Dialog(
         onDismissRequest = onDismissRequest,
         properties = arcadeDialogProperties()
     ) {
         NativeDialogInputScope {
+ androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().dismissKeyboardOnTapOutside()) {
             BoxWithConstraints(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 12.dp),
                 contentAlignment = Alignment.Center
             ) {
-                val dialogMaxHeight = (maxHeight - 24.dp - if (centered) 44.dp else 0.dp).coerceAtLeast(240.dp)
-                Box(Modifier.padding(top = if (centered) 44.dp else 0.dp)) {
+                val dialogMaxHeight = (maxHeight - 24.dp - if (centered) overlap else 0.dp).coerceAtLeast(240.dp)
+                Box(Modifier.padding(top = if (centered) overlap else 0.dp)) {
                 Surface(
                     modifier = modifier
                         .widthIn(max = 420.dp)
@@ -365,7 +370,7 @@ fun ArcadeDialog(
                             .testTag("arcade_dialog")
                             .a1Card(radius = 24.dp)
                             .then(if (scrollableContent && fixedActions == null) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                            .padding(start = 18.dp, end = 18.dp, bottom = 18.dp, top = if (centered) 54.dp else 18.dp),
+                            .padding(start = 18.dp, end = 18.dp, bottom = 18.dp, top = if (centered) overlap + 10.dp else 18.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start
                     ) {
@@ -388,7 +393,7 @@ fun ArcadeDialog(
                                     Icon(Icons.Rounded.Close, contentDescription = localized(TextKey.Close), tint = A1Palette.Line)
                                 }
                             }
-                        } else {
+                        } else if (title.isNotEmpty()) {
                             Text(
                                 title,
                                 style = if (centered) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
@@ -415,9 +420,11 @@ fun ArcadeDialog(
                     }
                 }
                 heroIcon?.let { A1HeroIcon(it, heroTone, Modifier.align(Alignment.TopCenter).offset(y = (-44).dp)) }
+                heroContent?.let { hero -> Box(Modifier.align(Alignment.TopCenter).offset(y = -overlap)) { hero() } }
                 }
             }
         }
+}
     }
 }
 

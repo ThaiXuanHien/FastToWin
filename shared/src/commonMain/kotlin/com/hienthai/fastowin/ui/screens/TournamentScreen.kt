@@ -1,5 +1,6 @@
 package com.hienthai.fastowin.ui.screens
 
+import com.hienthai.fastowin.ui.components.dismissKeyboardOnTapOutside
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -199,6 +200,8 @@ fun TournamentScreen(
     val tournament = state.tournamentHub.activeTournament
     val now = rememberClockMillis(state.tournamentServerClock, nowEpochMillis)
     var showCreate by rememberSaveable { mutableStateOf(false) }
+    // Đã tạo/vào giải thì đóng trang Tạo giải; huỷ giải xong không tự mở lại trang đó.
+    LaunchedEffect(tournament?.tournamentId) { if (tournament != null) showCreate = false }
     val canCreate = LocalNewOnlineIntentAllowed.current && !state.isTournamentLoading
     if (showCreate && tournament == null) {
         CreateTournamentPage(
@@ -308,6 +311,11 @@ private fun TournamentPhaseTag(tournament: TournamentSnapshot) {
     A1Tag(text, tone, modifier = Modifier.testTag("tournament_phase_tag"))
 }
 
+/**
+ * Lời mời giải đấu (người được mời), cùng kiểu popup "Tham gia giải?" của thiết kế: cúp vàng nhô lên,
+ * "{chủ giải} mời bạn tham gia “tên giải”", hàng nhãn (chế độ · số người · phí), giải thưởng khi đủ người,
+ * nút vàng THAM GIA (· phí), rồi Để sau / Từ chối nằm cạnh nhau.
+ */
 @Composable
 fun TournamentInvitationDialog(
     invitation: TournamentInvitationSnapshot,
@@ -317,9 +325,11 @@ fun TournamentInvitationDialog(
     nowEpochMillis: Long? = null
 ) {
     val now = rememberClockMillis(serverClock, nowEpochMillis)
+    val canJoin = LocalNewOnlineIntentAllowed.current &&
+        (invitation.schedule?.registrationClosesAtEpochMillis?.let { now < it } ?: true)
     ArcadeDialog(
         title = localized(TextKey.TournamentInvitationTitle),
-        subtitle = localized(TextKey.TournamentInvitationDescription, "host" to invitation.hostDisplayName, "tournament" to invitation.tournamentName, "mode" to invitation.gameMode.title(), "players" to invitation.maxPlayers),
+        subtitle = localized(TextKey.TournamentInviteBody, "host" to invitation.hostDisplayName, "tournament" to invitation.tournamentName),
         onDismissRequest = onDefer,
         heroIcon = Icons.Rounded.EmojiEvents,
         heroTone = A1HeroTone.YELLOW,
@@ -327,30 +337,57 @@ fun TournamentInvitationDialog(
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            InvitationDetails(invitation, now)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), modifier = Modifier.fillMaxWidth()) {
+                A1Tag(invitation.gameMode.title(), A1TagTone.BLUE)
+                A1Tag(localized(TextKey.TournamentPlayersCountTag, "count" to invitation.maxPlayers), A1TagTone.PURPLE)
+                if (invitation.entryFee == 0) A1Tag(localized(TextKey.Free), A1TagTone.GREEN)
+                else A1Tag(localized(TextKey.TournamentFeeTag, "fee" to fullNumber(invitation.entryFee.toLong())), A1TagTone.YELLOW)
+            }
+            if (invitation.entryFee > 0) {
+                Text(
+                    localized(TextKey.TournamentPrizeAtCapacity, "count" to fullNumber(tournamentPrizeAtCapacity(invitation.entryFee, invitation.maxPlayers))),
+                    style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = A1Palette.Muted, textAlign = TextAlign.Center
+                )
+            }
+            invitation.schedule?.let {
+                TournamentSchedulePanel(it, now, invitation.maxPlayers, showCountdown = false)
+                if (now >= it.registrationClosesAtEpochMillis) SmallMutedText(localized(TextKey.TournamentRegistrationClosed))
+            }
             ArcadeActionButton(
                 label = localized(TextKey.JoinTournament),
                 onClick = { onRespond(true) },
-                enabled = LocalNewOnlineIntentAllowed.current &&
-                    (invitation.schedule?.registrationClosesAtEpochMillis?.let { now < it } ?: true),
+                enabled = canJoin,
                 style = ArcadeActionStyle.GOLD,
                 large = true,
                 modifier = Modifier.fillMaxWidth().testTag("accept_tournament_invitation")
-            )
-            ArcadeActionButton(
-                label = localized(TextKey.DecideLater),
-                onClick = onDefer,
-                style = ArcadeActionStyle.OUTLINE,
-                modifier = Modifier.fillMaxWidth()
-            )
-            ArcadeActionButton(
-                label = localized(TextKey.Decline),
-                onClick = { onRespond(false) },
-                style = ArcadeActionStyle.DANGER,
-                modifier = Modifier.fillMaxWidth()
-            )
+            ) {
+                val color = if (canJoin) Color.White else A1Palette.Muted
+                if (invitation.entryFee > 0) {
+                    Text(localized(TextKey.TournamentJoinWithFee, "fee" to fullNumber(invitation.entryFee.toLong())),
+                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = color)
+                    Spacer(Modifier.width(6.dp))
+                    A1CoinIcon(22.dp)
+                } else {
+                    Text(localized(TextKey.JoinTournament), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = color)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ArcadeActionButton(
+                    label = localized(TextKey.DecideLater),
+                    onClick = onDefer,
+                    style = ArcadeActionStyle.OUTLINE,
+                    modifier = Modifier.weight(1f).testTag("defer_tournament_invitation")
+                )
+                ArcadeActionButton(
+                    label = localized(TextKey.Decline),
+                    onClick = { onRespond(false) },
+                    style = ArcadeActionStyle.DANGER,
+                    modifier = Modifier.weight(1f).testTag("decline_tournament_invitation")
+                )
+            }
         }
     }
 }
@@ -769,6 +806,7 @@ private fun CreateTournamentPage(
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = arcadeDialogProperties()) {
         A1SkyBackdrop(Modifier.fillMaxSize(), showHills = false) {
             NativeDialogInputScope {
+ androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().dismissKeyboardOnTapOutside()) {
                 Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -799,6 +837,7 @@ private fun CreateTournamentPage(
                     }
                 }
             }
+}
         }
     }
 }

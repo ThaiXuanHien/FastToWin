@@ -1592,7 +1592,12 @@ data class ClanJoinRequestSnapshot(
     val userId: String,
     val displayName: String,
     val playerCode: String,
-    val requestedAtEpochMillis: Long
+    val requestedAtEpochMillis: Long,
+    /** Shown on the "Yêu cầu tham gia" screen: avatar, Elo (season rating once placed) and level. */
+    val avatarId: String? = null,
+    val frameId: String = "frame_default",
+    val rating: Int? = null,
+    val level: Int? = null
 )
 
 @Serializable

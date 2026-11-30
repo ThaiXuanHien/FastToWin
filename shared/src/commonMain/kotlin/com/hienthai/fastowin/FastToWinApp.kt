@@ -1,5 +1,6 @@
 package com.hienthai.fastowin
 
+import com.hienthai.fastowin.ui.components.dismissKeyboardOnTapOutside
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -297,7 +298,8 @@ fun FastToWinApp(
     ProvideLocalization(resolvedLanguage) {
         FastToWinTheme(preferences = appPreferences) {
             Surface(
-                modifier = Modifier.fillMaxSize(),
+                // Chạm ra chỗ trống ở mọi màn: đóng bàn phím.
+                modifier = Modifier.fillMaxSize().then(Modifier.dismissKeyboardOnTapOutside()),
                 color = MaterialTheme.colorScheme.background,
                 contentColor = MaterialTheme.colorScheme.onBackground
             ) {
@@ -566,6 +568,9 @@ private fun GameContent(
     var accountPage by rememberSaveable { mutableStateOf<String?>(null) }
     /** Bạn bè mở từ tab Tôi: Back quay về Tôi chứ không về Trang chủ. */
     var friendsOpenedFromProfile by rememberSaveable { mutableStateOf(false) }
+    // Hộp quà / Cửa hàng mở từ tab Tôi: quay lại thì về Tôi chứ không về Trang chủ.
+    var giftOpenedFromProfile by rememberSaveable { mutableStateOf(false) }
+    var shopOpenedFromProfile by rememberSaveable { mutableStateOf(false) }
     var showGiftMailbox by rememberSaveable(accountUserId) { mutableStateOf(false) }
     LaunchedEffect(showGiftMailbox, mailboxController) {
         if (showGiftMailbox) mailboxController?.open()
@@ -730,9 +735,11 @@ private fun GameContent(
         controller.closeClan()
     }
     val openShopTab: (ShopTab) -> Unit = { tab ->
+        val fromProfile = state.isProfileOpen
         navigateToAppRoute("/shop") {
             shopInitialTab = tab
             closeLocalScreens()
+            shopOpenedFromProfile = fromProfile
             controller.openHome()
             controller.openShop()
         }
@@ -1315,7 +1322,8 @@ private fun GameContent(
         val fromProfile = state.isProfileOpen
         navigateToAppRoute("/gifts") {
             closeLocalScreens()
-            if (!fromProfile) controller.openHome()
+            controller.openHome()
+            giftOpenedFromProfile = fromProfile
             showGiftMailbox = true
         }
     }
@@ -1934,7 +1942,14 @@ private fun GameContent(
                 showGiftMailbox -> GiftMailboxScreen(
                     state = mailboxState,
                     isGuest = isGuest,
-                    onBack = { navigateBack { showGiftMailbox = false; mailboxController?.reset() } },
+                    onBack = {
+                        navigateBack {
+                            showGiftMailbox = false
+                            mailboxController?.reset()
+                            if (giftOpenedFromProfile) controller.openProfile()
+                            giftOpenedFromProfile = false
+                        }
+                    },
                     onRefresh = { mailboxController?.let { mailboxScope.launch { it.refresh() } } },
                     onLoadMore = { mailboxController?.let { mailboxScope.launch { it.loadNextPage() } } },
                     onClaim = { id -> mailboxController?.let { mailboxScope.launch { it.claim(id) } } },
@@ -2180,7 +2195,13 @@ private fun GameContent(
                     onDismissGoldExchangeResult = controller::clearGoldExchangeResult,
                     storePurchaseResult = state.storePurchaseResult,
                     onDismissStorePurchaseResult = { requestId -> controller.clearStorePurchaseResult(requestId) },
-                    onClose = { navigateBack(controller::closeShop) },
+                    onClose = {
+                        navigateBack {
+                            controller.closeShop()
+                            if (shopOpenedFromProfile) controller.openProfile()
+                            shopOpenedFromProfile = false
+                        }
+                    },
                     unreadNotifications = state.unreadNotificationCount,
                     onNotifications = openNotifications,
                     initialTab = shopInitialTab,
@@ -2508,11 +2529,12 @@ private fun GameContent(
                                 controller.openHome()
                                 navigateToAppRoute("/practice") { showPracticeLauncher = true }
                             },
-                            modifier = Modifier.align(Alignment.BottomCenter)
-                                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-                                // Sit just above the 56 dp bottom bar (taller with large fonts), 8 dp clear of it.
-                                .padding(start = 16.dp, end = 16.dp, bottom = 64.dp +
-                                    40.dp * (androidx.compose.ui.platform.LocalDensity.current.fontScale - 1f).coerceAtLeast(0f))
+                            // Thiết kế "Thanh trạng thái kết nối": thanh nổi ở đầu màn, ngay dưới thanh tiêu đề,
+                            // không đè thanh điều hướng hay nút chính ở đáy màn.
+                            modifier = Modifier.align(Alignment.TopCenter)
+                                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                                .padding(start = 14.dp, end = 14.dp, top = 76.dp +
+                                    16.dp * (androidx.compose.ui.platform.LocalDensity.current.fontScale - 1f).coerceAtLeast(0f))
                         )
                     }
                     if (state.connectionStatus == com.hienthai.fastowin.state.ConnectionStatus.RECONNECTING &&
@@ -2815,6 +2837,9 @@ internal fun TopLevelTabIfNeeded(
                 selected = selected,
                 friendNotificationCount = friendNotificationCount,
                 unclaimedGiftCount = unclaimedGiftCount,
+                clanJoinRequestCount = state.currentClan
+                    ?.takeIf { it.id == state.profile?.clanId && it.ownerId == state.player.id }
+                    ?.joinRequests?.size ?: 0,
                 onHome = onHome,
                 onRooms = onRooms,
                 onLeaderboard = onLeaderboard,
