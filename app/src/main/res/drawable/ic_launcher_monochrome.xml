@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Biểu tượng đơn sắc (Android 13 themed icons): bóng Tia với tia chớp, nằm trong vùng an toàn 66dp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M55,25 L48,39 L53,39 L50,46 L60,33 L55,33 L58,25 Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M44,44 L64,44 A10,10 0 0 1 74,54 L74,70 A10,10 0 0 1 64,80 L44,80 A10,10 0 0 1 34,70 L34,54 A10,10 0 0 1 44,44 Z M47,56 A3,3.5 0 1 0 47.01,56 Z M61,56 A3,3.5 0 1 0 61.01,56 Z" android:fillType="evenOdd" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M42,80 h8 v6 a3,3 0 0 1 -3,3 h-2 a3,3 0 0 1 -3,-3 Z M58,80 h8 v6 a3,3 0 0 1 -3,3 h-2 a3,3 0 0 1 -3,-3 Z" />
+</vector>
