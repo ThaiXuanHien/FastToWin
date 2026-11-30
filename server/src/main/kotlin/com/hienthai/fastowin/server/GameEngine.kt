@@ -1,5 +1,6 @@
 package com.hienthai.fastowin.server
 
+import com.hienthai.fastowin.protocol.isClanLogoUnlocked
 import com.hienthai.fastowin.server.presence.PresenceStore
 
 import com.hienthai.fastowin.server.maintenance.*
@@ -792,7 +793,7 @@ class GameEngine(
         if (message is ClientMessage.UnblockPlayer) return unblockPlayer(playerId, message.playerUserId)
         if (message is ClientMessage.InviteFriend) return inviteFriend(playerId, message)
         if (message is ClientMessage.RespondRoomInvitation) return respondRoomInvitation(playerId, message)
-        if (message is ClientMessage.CreateClan) return createClan(playerId, message.name, message.description)
+        if (message is ClientMessage.CreateClan) return createClan(playerId, message.name, message.description, message.logoId)
         if (message is ClientMessage.JoinClan) return joinClan(playerId, message.clanId)
         if (message is ClientMessage.RespondClanJoinRequest) return respondClanJoinRequest(playerId, message)
         if (message is ClientMessage.LeaveClan) return leaveClan(playerId)
@@ -1807,7 +1808,10 @@ class GameEngine(
             }
             FriendRequestResult.PlayerNotFound -> listOf(error(playerId, "PLAYER_NOT_FOUND", legacyFallback("Không tìm thấy mã người chơi.")))
             FriendRequestResult.SelfRequest -> listOf(error(playerId, "SELF_FRIEND_REQUEST", legacyFallback("Bạn không thể tự kết bạn với mình.")))
-            FriendRequestResult.AlreadyExists -> listOf(error(playerId, "FRIENDSHIP_EXISTS", legacyFallback("Hai người đã là bạn hoặc đang có lời mời.")))
+            FriendRequestResult.AlreadyExists -> listOf(error(playerId, "FRIEND_REQUEST_ALREADY_SENT", legacyFallback("Bạn đã gửi lời mời kết bạn cho người này rồi.")))
+            FriendRequestResult.AlreadyFriends -> listOf(error(playerId, "ALREADY_FRIENDS", legacyFallback("Hai người đã là bạn bè.")))
+            // Người kia đã mời mình trước: nhập mã của họ coi như chấp nhận lời mời đó.
+            is FriendRequestResult.IncomingPending -> respondFriendRequest(playerId, ClientMessage.RespondFriendRequest(result.requestId, accept = true))
             FriendRequestResult.Blocked -> listOf(error(
                 playerId,
                 "INTERACTION_BLOCKED",
@@ -5071,15 +5075,23 @@ class GameEngine(
         }
     }
 
-    private suspend fun createClan(playerId: String, name: String, description: String): List<Delivery> {
+    private suspend fun createClan(playerId: String, name: String, description: String, logoId: String? = null): List<Delivery> {
         if (name.isBlank() || name.length > 32) return listOf(error(playerId, "INVALID_CLAN_NAME", legacyFallback("Tên clan không hợp lệ.")))
         return when (clanRepository.createClan(playerId, name, description).status) {
-            ClanCreationStatus.CREATED -> listOf(Delivery(ServerMessage.ClanActionResult(
+            ClanCreationStatus.CREATED -> {
+                // Logo chọn ở trang "Tạo bang hội" (chỉ logo đã mở ở cấp 1). Lỗi logo không làm hỏng việc tạo bang.
+                if (logoId != null && isClanLogoUnlocked(logoId, 1)) {
+                    clanRepository.getClanByUserId(playerId)?.id?.let { clanId ->
+                        runCatching { clanRepository.updateLogoId(clanId, playerId, logoId) }
+                    }
+                }
+                listOf(Delivery(ServerMessage.ClanActionResult(
                 true,
                 legacyFallback("Tạo clan thành công"),
                 "create_clan",
                 TextKey.ClanCreatedNotice.name
             ), setOf(playerId)))
+            }
             ClanCreationStatus.LEVEL_TOO_LOW -> listOf(
                 error(
                     playerId,

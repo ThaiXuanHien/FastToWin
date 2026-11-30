@@ -2350,6 +2350,7 @@ private fun GameContent(
                     isSocialReady = state.isClanSocialReady,
                     onRefreshSocial = controller::refreshClanSocial,
                     onCreateClan = controller::createClan,
+                    onCreateClanWithLogo = { name, desc, logoId -> controller.createClan(name, desc, logoId) },
                     onJoinClan = controller::joinClan,
                     onLeaveClan = controller::leaveClan,
                     onSearch = controller::searchClan,
@@ -2529,12 +2530,11 @@ private fun GameContent(
                                 controller.openHome()
                                 navigateToAppRoute("/practice") { showPracticeLauncher = true }
                             },
-                            // Thiết kế "Thanh trạng thái kết nối": thanh nổi ở đầu màn, ngay dưới thanh tiêu đề,
-                            // không đè thanh điều hướng hay nút chính ở đáy màn.
-                            modifier = Modifier.align(Alignment.TopCenter)
-                                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
-                                .padding(start = 14.dp, end = 14.dp, top = 76.dp +
-                                    16.dp * (androidx.compose.ui.platform.LocalDensity.current.fontScale - 1f).coerceAtLeast(0f))
+                            // Thanh trạng thái kết nối nổi ở đáy màn, ngay trên thanh điều hướng (cao hơn khi chữ lớn).
+                            modifier = Modifier.align(Alignment.BottomCenter)
+                                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                                .padding(start = 14.dp, end = 14.dp, bottom = 96.dp +
+                                    40.dp * (androidx.compose.ui.platform.LocalDensity.current.fontScale - 1f).coerceAtLeast(0f))
                         )
                     }
                     if (state.connectionStatus == com.hienthai.fastowin.state.ConnectionStatus.RECONNECTING &&

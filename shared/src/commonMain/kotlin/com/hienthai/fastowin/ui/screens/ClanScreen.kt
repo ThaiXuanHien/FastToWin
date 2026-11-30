@@ -161,6 +161,8 @@ fun ClanScreen(
     onCreateClan: (name: String, desc: String) -> Unit,
     onJoinClan: (String) -> Unit,
     onLeaveClan: () -> Unit,
+    /** Tạo bang kèm logo có sẵn (null = để mặc định); null thì trang tạo bang không có phần chọn logo. */
+    onCreateClanWithLogo: ((name: String, desc: String, logoId: String?) -> Unit)? = null,
     onSearch: (String?) -> Unit,
     onKickMember: (String, String) -> Unit,
     onRespondJoinRequest: (String, String, Boolean) -> Unit,
@@ -203,6 +205,7 @@ fun ClanScreen(
     /** Tăng mỗi lần bấm nút bánh răng trên tiêu đề: mở cài đặt bang (biểu tượng bang). */
     settingsRequest: Int = 0
 ) {
+    var openLogoAfterCreate by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     SystemBackHandler(enabled = showBackButton, onBack = onBack)
     val ownClanChat = clanChat?.takeIf { viewedClanId == null && myClanId != null && currentClan?.id == myClanId }
 
@@ -238,6 +241,12 @@ fun ClanScreen(
                             pendingJoinClanIds = pendingJoinClanIds,
                             notice = notice,
                             onCreateClan = onCreateClan,
+                            onCreateClanWithLogo = onCreateClanWithLogo?.let { create ->
+                                { name: String, desc: String, logoId: String?, uploadAfter: Boolean ->
+                                    openLogoAfterCreate = uploadAfter
+                                    create(name, desc, logoId)
+                                }
+                            },
                             onJoinClan = onJoinClan,
                             onSearch = onSearch,
                             gold = gold,
@@ -278,6 +287,8 @@ fun ClanScreen(
                             clanChat = ownClanChat,
                             chatActions = chatActions,
                             onUploadLogo = { bytes -> onUploadLogo(currentClan.id, bytes) },
+                            openLogoDialogOnLoad = openLogoAfterCreate && currentClan.id == myClanId,
+                            onLogoDialogOpened = { openLogoAfterCreate = false },
                             onRemoveLogo = { onRemoveLogo(currentClan.id) },
                             onSetMemberRole = { memberId, role -> onSetMemberRole(currentClan.id, memberId, role) },
                             isLogoUploading = isLogoUploading,
@@ -335,7 +346,8 @@ private fun ClanDiscoveryView(
     gold: Int,
     gems: Int,
     playerLevel: Int,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onCreateClanWithLogo: ((String, String, String?, Boolean) -> Unit)? = null
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
@@ -428,6 +440,12 @@ private fun ClanDiscoveryView(
             onCreate = { name, description ->
                 onCreateClan(name, description)
                 showCreateDialog = false
+            },
+            onCreateWithLogo = onCreateClanWithLogo?.let { create ->
+                { name: String, description: String, logoId: String?, uploadAfter: Boolean ->
+                    create(name, description, logoId, uploadAfter)
+                    showCreateDialog = false
+                }
             }
         )
     }
@@ -535,8 +553,9 @@ fun CreateClanDialog(
     gems: Int,
     onDismiss: () -> Unit,
     onCreate: (String, String) -> Unit,
-    playerLevel: Int = 1
-) = CreateClanScreen(gold, gems, onDismiss, onCreate, playerLevel)
+    playerLevel: Int = 1,
+    onCreateWithLogo: ((String, String, String?, Boolean) -> Unit)? = null
+) = CreateClanScreen(gold, gems, onDismiss, onCreate, playerLevel, onCreateWithLogo)
 
 @Composable
 @Suppress("UNUSED_PARAMETER")
@@ -579,6 +598,9 @@ fun ClanDetailView(
     onOpenRace: (() -> Unit)? = null,
     clanRank: Int? = null,
     settingsRequest: Int = 0,
+    /** Vừa tạo bang và chọn "Tải logo": mở hộp chọn/tải logo một lần khi trang bang hiện lên. */
+    openLogoDialogOnLoad: Boolean = false,
+    onLogoDialogOpened: () -> Unit = {},
     chatNowMillis: Long? = null,
     /** Fixed zone for previews; null follows the device. */
     chatTimeZoneId: String? = null,
@@ -605,6 +627,12 @@ fun ClanDetailView(
     val currentMember = clan.members.firstOrNull { it.userId == currentUserId }
     // The leader and co-leaders manage the logo; the server re-checks every change.
     val canManageLogo = isOwner || currentMember?.role?.canModerateClan() == true
+    LaunchedEffect(openLogoDialogOnLoad, canManageLogo) {
+        if (openLogoDialogOnLoad && canManageLogo) {
+            showLogoDialog = true
+            onLogoDialogOpened()
+        }
+    }
     LaunchedEffect(settingsRequest) {
         if (settingsRequest != handledSettingsRequest) {
             handledSettingsRequest = settingsRequest

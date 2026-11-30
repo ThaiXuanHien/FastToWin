@@ -1,5 +1,8 @@
 package com.hienthai.fastowin.ui.screens
 
+import androidx.compose.ui.draw.alpha
+import androidx.compose.material.icons.rounded.Upload
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -72,10 +76,14 @@ fun CreateClanScreen(
     gems: Int,
     onDismiss: () -> Unit,
     onCreate: (String, String) -> Unit,
-    playerLevel: Int = 1
+    playerLevel: Int = 1,
+    /** Tạo kèm logo đã chọn và cờ "mở bước tải ảnh ngay sau khi tạo". */
+    onCreateWithLogo: ((name: String, description: String, logoId: String?, uploadAfter: Boolean) -> Unit)? = null
 ) {
     var name by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
+    var logoId by remember { mutableStateOf("shield") }
+    var uploadAfter by remember { mutableStateOf(false) }
     val levelOk = playerLevel >= CLAN_CREATION_MIN_LEVEL
     val affordable = gold >= CLAN_CREATION_GOLD_COST && gems >= CLAN_CREATION_GEM_COST
     val enabled = name.isNotBlank() && levelOk && affordable
@@ -103,6 +111,39 @@ fun CreateClanScreen(
                 maxLines = 4,
                 modifier = Modifier.fillMaxWidth().testTag("create_clan_description")
             )
+            if (onCreateWithLogo != null) {
+                Spacer(Modifier.size(2.dp))
+                FieldTitle(localized(TextKey.CreateClanChooseLogo))
+                // Thiết kế: 4 khiên (logo khoá mờ kèm ổ khoá), rồi nút "Tải logo".
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    com.hienthai.fastowin.protocol.CLAN_LOGOS.take(4).forEach { logo ->
+                        val unlocked = logo.requiredLevel <= 1
+                        val selected = !uploadAfter && logoId == logo.id
+                        Box(
+                            Modifier
+                                .size(width = 52.dp, height = 58.dp)
+                                .then(if (selected) Modifier.border(3.dp, A1Palette.Blue2, RoundedCornerShape(12.dp)) else Modifier)
+                                .clickable(enabled = unlocked, role = Role.RadioButton) { logoId = logo.id; uploadAfter = false }
+                                .padding(4.dp)
+                                .testTag("create_clan_logo:${logo.id}"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            ClanLogoMark(logo.id, Modifier.fillMaxSize().then(if (unlocked) Modifier else Modifier.alpha(0.4f)))
+                            if (!unlocked) Icon(Icons.Rounded.Lock, contentDescription = null, tint = A1Palette.Ink, modifier = Modifier.size(20.dp))
+                        }
+                    }
+                }
+                ArcadeActionButton(
+                    label = localized(TextKey.CreateClanUploadLogo),
+                    onClick = { uploadAfter = !uploadAfter },
+                    style = if (uploadAfter) ArcadeActionStyle.PRIMARY else ArcadeActionStyle.OUTLINE,
+                    icon = if (uploadAfter) Icons.Rounded.Check else Icons.Rounded.Upload,
+                    compact = true,
+                    modifier = Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max).testTag("create_clan_upload_logo")
+                )
+                if (uploadAfter) Text(localized(TextKey.CreateClanUploadAfterHint), style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold, color = A1Palette.Muted)
+            }
             Text(
                 localized(TextKey.ClanCreationLevelRequirement, "level" to CLAN_CREATION_MIN_LEVEL, "current" to playerLevel),
                 modifier = Modifier.padding(top = 4.dp).testTag("create_clan_level_requirement"),
@@ -123,7 +164,10 @@ fun CreateClanScreen(
         }
         ArcadeActionButton(
             label = localized(TextKey.CreateClanCta),
-            onClick = { onCreate(name.trim(), description.trim()) },
+            onClick = {
+                if (onCreateWithLogo != null) onCreateWithLogo(name.trim(), description.trim(), logoId.takeUnless { uploadAfter }, uploadAfter)
+                else onCreate(name.trim(), description.trim())
+            },
             enabled = enabled,
             style = ArcadeActionStyle.GOLD,
             large = true,

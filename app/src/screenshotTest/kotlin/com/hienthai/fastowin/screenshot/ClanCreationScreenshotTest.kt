@@ -19,7 +19,7 @@ fun clanCreationBelowLevel() = ArcadeScreenshotFrame {
 @Preview(name = "eligible_level10_vi_phone", widthDp = 375, heightDp = 812)
 @Composable
 fun clanCreationEligible() = ArcadeScreenshotFrame {
-    CreateClanDialog(10_000, 100, {}, { _, _ -> }, playerLevel = 10)
+    CreateClanDialog(10_000, 100, {}, { _, _ -> }, playerLevel = 10, onCreateWithLogo = { _, _, _, _ -> })
 }
 
 @PreviewTest

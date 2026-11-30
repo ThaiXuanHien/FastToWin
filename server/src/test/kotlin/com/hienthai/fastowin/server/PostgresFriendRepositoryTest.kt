@@ -63,6 +63,10 @@ class PostgresFriendRepositoryTest {
                 assertIs<FriendRequestResult.AlreadyExists>(
                     friends.sendRequest(first.userId, secondCode, NOW + 1)
                 )
+                // The other side entering the requester's code points at the incoming request instead of failing.
+                assertEquals(incoming.requestId, assertIs<FriendRequestResult.IncomingPending>(
+                    friends.sendRequest(second.userId, firstCode, NOW + 1)
+                ).requestId)
                 assertIs<FriendCancellationResult.NotFound>(
                     friends.cancelRequest(second.userId, incoming.requestId)
                 )
@@ -80,6 +84,7 @@ class PostgresFriendRepositoryTest {
                 )
                 assertTrue(friends.areFriends(first.userId, second.userId))
                 assertEquals("Friend B", friends.load(first.userId).friends.single().displayName)
+                assertIs<FriendRequestResult.AlreadyFriends>(friends.sendRequest(first.userId, secondCode, NOW + 3))
 
                 assertIs<SocialMutationResult.Success>(friends.removeFriend(first.userId, second.userId))
                 assertFalse(friends.areFriends(first.userId, second.userId))

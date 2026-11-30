@@ -1,5 +1,8 @@
 package com.hienthai.fastowin.ui.components
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Wifi
@@ -33,7 +36,7 @@ import com.hienthai.fastowin.state.ConnectionStatus
 import com.hienthai.fastowin.ui.theme.ArcadePalette
 import kotlinx.coroutines.delay
 
-internal enum class RecoveryNoticeKind { CONNECTING, OFFLINE, RESTORED, UNAVAILABLE }
+enum class RecoveryNoticeKind { CONNECTING, OFFLINE, RESTORED, UNAVAILABLE }
 
 /** Pure timing rules, kept separate from Compose so they can be unit tested. */
 internal object RecoveryNoticeTiming {
@@ -81,45 +84,68 @@ fun ConnectionRecoveryNotice(
     val shown = kind ?: RecoveryNoticeKind.UNAVAILABLE.takeIf {
         connectionStatus == ConnectionStatus.CONNECTED && serviceRecoveryAvailable
     } ?: return
+    // Trượt lên + hiện dần mỗi khi thẻ xuất hiện.
+    val entered = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) { entered.animateTo(1f, androidx.compose.animation.core.tween(220)) }
+    ConnectionRecoveryCard(shown, onReconnect, onReload, onDismiss, onPractice,
+        modifier.graphicsLayer { alpha = entered.value; translationY = (1f - entered.value) * 24.dp.toPx() })
+}
 
-    // Thiết kế "Thanh trạng thái kết nối" (A1): thẻ sáng viền navy có đế; vàng = đang kết nối lại,
-    // đỏ nhạt = ngoại tuyến, xanh lá = đã kết nối lại, xanh dương = bản mới / dịch vụ có vấn đề.
-    val (container, accent, icon) = when (shown) {
-        RecoveryNoticeKind.CONNECTING -> Triple(Color(0xFFFFF8DD), A1Palette.Yellow3, null)
-        RecoveryNoticeKind.OFFLINE -> Triple(Color(0xFFFFF0F0), A1Palette.Red2, Icons.Rounded.WifiOff)
-        RecoveryNoticeKind.RESTORED -> Triple(Color(0xFFEAFFDF), A1Palette.Green2, Icons.Rounded.Wifi)
-        RecoveryNoticeKind.UNAVAILABLE -> Triple(Color(0xFFEEF5FF), A1Palette.Blue2, Icons.Rounded.Info)
+/** Thẻ trạng thái kết nối cho một trạng thái cụ thể (dùng cả cho ảnh chụp thiết kế). */
+@Composable
+fun ConnectionRecoveryCard(
+    shown: RecoveryNoticeKind,
+    onReconnect: () -> Unit,
+    onReload: () -> Unit,
+    onDismiss: () -> Unit,
+    onPractice: (() -> Unit)?,
+    modifier: Modifier = Modifier
+) {
+    // Thiết kế "Thanh trạng thái kết nối" (A1, bản 2): thẻ trắng nổi ở đáy màn, ngay trên thanh điều hướng;
+    // ô icon màu bên trái (vàng = đang kết nối lại, đỏ = ngoại tuyến, xanh lá = đã kết nối lại,
+    // xanh dương = dịch vụ có vấn đề), tiêu đề + gợi ý, nút hành động bên phải. Trượt lên khi hiện.
+    val (accent, icon) = when (shown) {
+        RecoveryNoticeKind.CONNECTING -> A1Palette.Yellow3 to null
+        RecoveryNoticeKind.OFFLINE -> A1Palette.Red2 to Icons.Rounded.WifiOff
+        RecoveryNoticeKind.RESTORED -> A1Palette.Green2 to Icons.Rounded.Wifi
+        RecoveryNoticeKind.UNAVAILABLE -> A1Palette.Blue2 to Icons.Rounded.Info
     }
     BoxWithConstraints(modifier.widthIn(max = 560.dp).fillMaxWidth()) {
         val narrow = maxWidth < 480.dp // Offline copy plus two actions needs about 480 dp on one line.
         Surface(
             modifier = Modifier.fillMaxWidth()
                 .drawBehind {
-                    val r = 16.dp.toPx()
-                    drawRoundRect(A1Palette.Line, topLeft = androidx.compose.ui.geometry.Offset(0f, 4.dp.toPx()), size = size,
+                    val r = 20.dp.toPx()
+                    drawRoundRect(A1Palette.Line, topLeft = androidx.compose.ui.geometry.Offset(0f, 5.dp.toPx()), size = size,
                         cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r))
                 }
                 .testTag("connection_recovery_notice")
                 .semantics { liveRegion = LiveRegionMode.Polite },
-            shape = RoundedCornerShape(16.dp),
-            color = container,
+            shape = RoundedCornerShape(20.dp),
+            color = Color.White,
             contentColor = A1Palette.Ink,
             border = BorderStroke(3.dp, A1Palette.Line)
         ) {
-            Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp)) {
+            Column(Modifier.padding(start = 12.dp, end = 10.dp, top = 10.dp, bottom = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (icon == null) {
-                        // Mũi tên đồng bộ xoay (thiết kế "Đang kết nối lại…") thay cho vòng tròn tải.
-                        val spin = androidx.compose.animation.core.rememberInfiniteTransition(label = "reconnect")
-                            .animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(
-                                androidx.compose.animation.core.tween(1_200, easing = androidx.compose.animation.core.LinearEasing)), label = "spin")
-                        Icon(Icons.Rounded.Sync, contentDescription = null, tint = accent,
-                            modifier = Modifier.size(26.dp).graphicsLayer { rotationZ = -spin.value })
-                    } else {
-                        Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(26.dp))
+                    Box(
+                        Modifier.size(42.dp).background(accent, RoundedCornerShape(13.dp))
+                            .border(2.dp, A1Palette.Line, RoundedCornerShape(13.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (icon == null) {
+                            // Mũi tên đồng bộ xoay khi đang kết nối lại.
+                            val spin = androidx.compose.animation.core.rememberInfiniteTransition(label = "reconnect")
+                                .animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(
+                                    androidx.compose.animation.core.tween(1_200, easing = androidx.compose.animation.core.LinearEasing)), label = "spin")
+                            Icon(Icons.Rounded.Sync, contentDescription = null, tint = Color.White,
+                                modifier = Modifier.size(24.dp).graphicsLayer { rotationZ = -spin.value })
+                        } else {
+                            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+                        }
                     }
                     Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(localized(when (shown) {
                             RecoveryNoticeKind.CONNECTING -> TextKey.RecoveryConnecting
                             RecoveryNoticeKind.OFFLINE -> TextKey.RecoveryOffline
@@ -131,7 +157,8 @@ fun ConnectionRecoveryNotice(
                             RecoveryNoticeKind.CONNECTING -> TextKey.RecoveryConnectingHint
                             else -> null
                         }?.let { hint ->
-                            Text(localized(hint), style = MaterialTheme.typography.bodySmall, color = A1Palette.Muted)
+                            Text(localized(hint), style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
+                                fontWeight = FontWeight.SemiBold, color = A1Palette.Muted)
                         }
                     }
                     // Wide screens keep every action on one line; a narrow phone moves offline actions
@@ -141,7 +168,7 @@ fun ConnectionRecoveryNotice(
                     }
                 }
                 if (narrow && shown == RecoveryNoticeKind.OFFLINE) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                         NoticeActions(shown, accent, onReconnect, onReload, onDismiss, onPractice)
                     }
                 }

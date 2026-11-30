@@ -9,6 +9,11 @@ import com.hienthai.fastowin.protocol.TournamentInvitationSnapshot
 import com.hienthai.fastowin.ui.screens.ClanDonationSheet
 import com.hienthai.fastowin.ui.screens.ClanJoinRequestsScreen
 import com.hienthai.fastowin.ui.screens.TournamentInvitationDialog
+import com.hienthai.fastowin.ui.components.ConnectionRecoveryCard
+import com.hienthai.fastowin.ui.components.RecoveryNoticeKind
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 
 /** QA đợt 6: bảng Quyên góp, màn Yêu cầu tham gia và popup lời mời giải theo thiết kế A1. */
 @PreviewTest
@@ -45,4 +50,22 @@ fun tournamentInvitationA1() = ArcadeScreenshotFrame {
         ),
         onRespond = {}, onDefer = {}, nowEpochMillis = 1_800_000_000_000L
     )
+}
+
+/** Ba trạng thái kết nối (thiết kế A1 bản 2): đang kết nối lại, ngoại tuyến, đã kết nối lại — nằm ở đáy màn. */
+@PreviewTest
+@Preview(name = "vi_phone", widthDp = 375, heightDp = 812)
+@Preview(name = "vi_small_large_text", widthDp = 360, heightDp = 900, fontScale = 1.6f)
+@Composable
+fun connectionStatusA1() = ArcadeScreenshotFrame {
+    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+        androidx.compose.foundation.layout.Column(
+            androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(14.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)
+        ) {
+            listOf(RecoveryNoticeKind.CONNECTING, RecoveryNoticeKind.OFFLINE, RecoveryNoticeKind.RESTORED).forEach { kind ->
+                ConnectionRecoveryCard(kind, onReconnect = {}, onReload = {}, onDismiss = {}, onPractice = {})
+            }
+        }
+    }
 }

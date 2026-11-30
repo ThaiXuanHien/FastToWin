@@ -2656,8 +2656,10 @@ class GameController private constructor(
         _uiState.update { it.copy(isClanOpen = false, clanLoadError = null, viewedLeaderboardClanId = null) }
     }
 
-    fun createClan(name: String, description: String) {
-        scope.launch { sendMessage(ClientMessage.CreateClan(name, description)) }
+    fun createClan(name: String, description: String) = createClan(name, description, null)
+
+    fun createClan(name: String, description: String, logoId: String?) {
+        scope.launch { sendMessage(ClientMessage.CreateClan(name, description, logoId)) }
     }
 
     fun joinClan(clanId: String) {

@@ -631,6 +631,9 @@ internal fun A1CollectionContent(
         val equippingId = state.equippingCosmeticId
         fun canEquip(cosmetic: CosmeticSnapshot) =
             canEdit && cosmetic.unlocked && !cosmetic.equipped && !isLoading && equippingId == null
+        // Chữ phụ "Chạm để dùng" không đổi khi đang trang bị món khác: chỉ khoá bấm tạm thời,
+        // để cả danh sách không nhấp nháy như bị tải lại.
+        fun tapHint(cosmetic: CosmeticSnapshot) = canEdit && cosmetic.unlocked && !cosmetic.equipped
         if (tab == 0) {
             val frames = cosmetics.filter { it.type == CosmeticType.FRAME }
             BoxWithConstraints(Modifier.fillMaxWidth().testTag("collection_frames")) {
@@ -645,6 +648,7 @@ internal fun A1CollectionContent(
                                     profile = profile,
                                     isEquipping = equippingId == frame.id,
                                     canEquip = canEquip(frame),
+                                    tapHint = tapHint(frame),
                                     onClick = { onEquipCosmetics(frame.id, equippedTitle) },
                                     modifier = Modifier.weight(1f).fillMaxHeight()
                                 )
@@ -662,6 +666,7 @@ internal fun A1CollectionContent(
                         cosmetic = title,
                         isEquipping = equippingId == title.id,
                         canEquip = canEquip(title),
+                        tapHint = tapHint(title),
                         showDivider = index < titles.lastIndex,
                         onClick = { onEquipCosmetics(equippedFrame, title.id) }
                     )
@@ -687,9 +692,10 @@ private fun FrameCard(
     isEquipping: Boolean,
     canEquip: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    tapHint: Boolean = canEquip
 ) {
-    val status = cosmeticStatus(cosmetic, isEquipping, canEquip)
+    val status = cosmeticStatus(cosmetic, isEquipping, tapHint)
     val selectedOutline = A1Palette.Yellow2
     Box(
         modifier
@@ -763,9 +769,10 @@ private fun TitleRow(
     isEquipping: Boolean,
     canEquip: Boolean,
     showDivider: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    tapHint: Boolean = canEquip
 ) {
-    val status = cosmeticStatus(cosmetic, isEquipping, canEquip)
+    val status = cosmeticStatus(cosmetic, isEquipping, tapHint)
     Row(
         modifier = Modifier
             .fillMaxWidth()

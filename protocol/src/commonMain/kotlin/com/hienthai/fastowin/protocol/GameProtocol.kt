@@ -1045,7 +1045,12 @@ sealed class ClientMessage {
 
     @Serializable
     @SerialName("create_clan")
-    data class CreateClan(val name: String, val description: String) : ClientMessage()
+    data class CreateClan(
+        val name: String,
+        val description: String,
+        /** Optional starting logo (must be unlocked at clan level 1); older clients omit it. */
+        val logoId: String? = null
+    ) : ClientMessage()
 
     @Serializable
     @SerialName("join_clan")
