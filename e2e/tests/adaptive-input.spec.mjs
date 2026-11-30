@@ -1,4 +1,4 @@
-import { test, expect, tag, click, fill, login } from '../support/game.mjs';
+import { test, expect, tag, click, fill, login, openCreateRoomSheet, openRoomBrowser } from '../support/game.mjs';
 
 const largeTextPreferences = {
   soundEnabled: false,
@@ -46,8 +46,7 @@ test('large text, long content and a compact keyboard viewport remain usable', a
   await expect(page.getByText(displayName, { exact: true })).toBeAttached();
   await expectHorizontalFit(page, tag(page, 'profile_identity_card'), 'Long-name identity card');
 
-  await click(page, tag(page, 'bottom_tab:rooms'));
-  await click(page, tag(page, 'create_room_open'));
+  await openCreateRoomSheet(page);
   await click(page, tag(page, 'match_type:CASUAL'));
   await click(page, tag(page, 'game_mode:ORDER'));
 
@@ -81,7 +80,7 @@ test('refresh affordance follows the configured browser input mode', async ({ ac
   const player = await actors('Refresh input');
   const { page } = player;
   await login(player);
-  await click(page, tag(page, 'bottom_tab:rooms'));
+  await openRoomBrowser(page);
 
   const hasTouch = await page.evaluate(() => navigator.maxTouchPoints > 0);
   const isTouchProject = test.info().project.name.endsWith('-touch');

@@ -389,6 +389,7 @@ private fun ClanDiscoveryView(
                     onValueChange = { searchQuery = it },
                     placeholder = localized(TextKey.SearchClanPlaceholder),
                     modifier = Modifier.fillMaxWidth().testTag("clan_search_field"),
+                    accessibilityLabel = localized(TextKey.SearchClan),
                     singleLine = true,
                     leadingIcon = {
                         IconButton(

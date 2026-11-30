@@ -35,7 +35,7 @@ private const val CONTROLLED_RECONCILIATION_DELAY_MS = 50
 @Composable
 internal actual fun NativeWebTextInput(
     value: String, onValueChange: (String) -> Unit, modifier: Modifier,
-    enabled: Boolean, readOnly: Boolean, label: String, placeholder: String,
+    enabled: Boolean, readOnly: Boolean, label: String, placeholder: String, accessibilityLabel: String,
     textStyle: TextStyle,
     keyboardOptions: KeyboardOptions, visualTransformation: VisualTransformation,
     singleLine: Boolean, minLines: Int, maxLines: Int,
@@ -138,7 +138,7 @@ internal actual fun NativeWebTextInput(
                 element.readOnly = readOnly
                 element.rows = minLines.coerceAtMost(maxLines)
             }
-            element.setAttribute("aria-label", label)
+            element.setAttribute("aria-label", label.ifEmpty { accessibilityLabel })
             if (placeholder.isEmpty() || (label.isNotEmpty() && focus == null)) {
                 element.removeAttribute("placeholder")
             } else {

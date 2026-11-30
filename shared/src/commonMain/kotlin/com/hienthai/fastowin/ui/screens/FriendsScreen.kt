@@ -539,6 +539,7 @@ private fun FriendCodeCard(
                 placeholder = localized(TextKey.FriendCodeShortHint),
                 leadingIcon = { Icon(Icons.Default.PersonSearch, contentDescription = null, tint = A1Palette.Muted) },
                 singleLine = true,
+                accessibilityLabel = localized(TextKey.PlayerCodeLabel),
                 modifier = Modifier.weight(1f).testTag("friend_code_field")
             )
             ArcadeActionButton(

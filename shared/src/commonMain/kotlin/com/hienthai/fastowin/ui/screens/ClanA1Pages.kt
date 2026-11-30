@@ -96,6 +96,7 @@ fun CreateClanScreen(
                 placeholder = localized(TextKey.ClanName),
                 leadingIcon = { Icon(Icons.Rounded.Shield, contentDescription = null, tint = A1Palette.Muted) },
                 singleLine = true,
+                accessibilityLabel = localized(TextKey.ClanName),
                 modifier = Modifier.fillMaxWidth().testTag("create_clan_name")
             )
             Text(localized(TextKey.ClanNameLimit, "max" to 32), style = MaterialTheme.typography.labelMedium,
@@ -109,6 +110,7 @@ fun CreateClanScreen(
                 leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Notes, contentDescription = null, tint = A1Palette.Muted) },
                 minLines = 2,
                 maxLines = 4,
+                accessibilityLabel = localized(TextKey.ClanDescription),
                 modifier = Modifier.fillMaxWidth().testTag("create_clan_description")
             )
             if (onCreateWithLogo != null) {

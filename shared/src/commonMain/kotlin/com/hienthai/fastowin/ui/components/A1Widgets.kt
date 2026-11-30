@@ -237,7 +237,8 @@ fun A1BottomSheet(
                         modifier = Modifier
                             .weight(1f, fill = false)
                             .verticalScroll(rememberScrollState())
-                            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = if (footer == null) 24.dp else 12.dp),
+                            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = if (footer == null) 24.dp else 12.dp)
+                            .testTag("a1_sheet_body"),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         content()

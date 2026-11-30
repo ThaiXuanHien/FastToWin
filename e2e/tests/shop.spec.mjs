@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { test, expect, tag, click, login } from '../support/game.mjs';
+import { test, expect, tag, click, login, balanceOf } from '../support/game.mjs';
 
 test('Gold exchange preserves balances and one wallet entry after retry and reload', async ({ actors, request }, testInfo) => {
   test.skip(!process.env.E2E_POSTGRES_SETTINGS, 'Durable wallet requires the isolated PostgreSQL fixture');
@@ -26,13 +26,13 @@ test('Gold exchange preserves balances and one wallet entry after retry and relo
   const exchange = tag(page, 'gold_exchange:gold_bag');
   // Deliberately tap the disabled canvas action and verify it is inert.
   // Keep geometry checks while opting out of the helper's normal enabled wait.
-  await expect(exchange).toContainText('Không đủ Gem.');
+  await expect(exchange).toHaveAccessibleName(/Không đủ Gem/);
   await click(page, exchange, { allowDisabled: true });
   await expect(tag(page, 'gold_exchange_confirmation')).not.toBeAttached();
   expect(commands).toHaveLength(0);
-  const initialGold = await tag(page, 'header_gold').innerText();
-  expect(initialGold).toBe('0');
-  await expect(tag(page, 'header_gem')).toHaveText('0');
+  const initialGold = await balanceOf(page, 'gold');
+  expect(initialGold).toBe(0);
+  await expect.poll(() => balanceOf(page, 'gem')).toBe(0);
 
   // Seed only this disposable account through the local dev verifier. The
   // unavailable Web payment gateway remains real; this is not a provider test.
@@ -51,7 +51,7 @@ test('Gold exchange preserves balances and one wallet entry after retry and relo
   // A fresh API login used by setup replaces the old device session. Sign in
   // again through the visible form before testing persisted granted funds.
   await login(player, { onboarding: false });
-  await expect(tag(page, 'header_gem')).toHaveText('80');
+  await expect.poll(() => balanceOf(page, 'gem')).toBe(80);
   await click(page, tag(page, 'header_gem'));
   await click(page, tag(page, 'shop_tab:GOLD'));
   await click(page, exchange);
@@ -61,9 +61,9 @@ test('Gold exchange preserves balances and one wallet entry after retry and relo
   // Canvas already closes the modal; Compose can retain the closed dialog's
   // accessibility tree. F5 also exercises restoring authoritative balances.
   await player.navigate(() => page.reload());
-  await expect(tag(page, 'header_gem')).toHaveText('70');
-  const afterGold = await tag(page, 'header_gold').innerText();
-  expect(afterGold).toBe('1000');
+  await expect.poll(() => balanceOf(page, 'gem')).toBe(70);
+  const afterGold = await balanceOf(page, 'gold');
+  expect(afterGold).toBe(1000);
   expect(commands).toHaveLength(1);
 
   // Model replay of the exact client request after a lost acknowledgement;
@@ -72,12 +72,12 @@ test('Gold exchange preserves balances and one wallet entry after retry and relo
   expect(player.sockets.size).toBe(1);
   [...player.sockets][0].upstream.send(JSON.stringify(duplicate));
   await expect.poll(() => results.at(-1)?.status).toBe('ALREADY_GRANTED');
-  await expect(tag(page, 'header_gem')).toHaveText('70');
-  await expect(tag(page, 'header_gold')).toHaveText(afterGold);
+  await expect.poll(() => balanceOf(page, 'gem')).toBe(70);
+  await expect.poll(() => balanceOf(page, 'gold')).toBe(afterGold);
 
   await player.navigate(() => page.reload());
-  await expect(tag(page, 'header_gem')).toHaveText('70');
-  await expect(tag(page, 'header_gold')).toHaveText(afterGold);
+  await expect.poll(() => balanceOf(page, 'gem')).toBe(70);
+  await expect.poll(() => balanceOf(page, 'gold')).toBe(afterGold);
   await click(page, page.getByRole('button', { name: 'Quay lại', exact: true }));
   await click(page, tag(page, 'bottom_tab:account'));
   await click(page, tag(page, 'profile_section_wallet'));

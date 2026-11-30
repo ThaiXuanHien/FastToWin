@@ -1,4 +1,4 @@
-import { test, expect, tag, click, login, selectLanguage } from '../support/game.mjs';
+import { test, expect, tag, click, login, selectLanguage, openRoomBrowser } from '../support/game.mjs';
 
 test('login, reload and top-level browser navigation work', async ({ actors }) => {
   const player = await actors('Browser smoke');
@@ -7,7 +7,7 @@ test('login, reload and top-level browser navigation work', async ({ actors }) =
   await player.navigate(() => player.page.reload());
   await expect(tag(player.page, 'home_screen')).toBeAttached();
   await player.page.waitForLoadState('networkidle');
-  await click(player.page, tag(player.page, 'bottom_tab:rooms'));
+  await openRoomBrowser(player.page);
   await expect(player.page).toHaveURL(/\/rooms$/);
   await expect(tag(player.page, 'create_room_open')).toBeAttached();
   await player.page.waitForLoadState('networkidle');

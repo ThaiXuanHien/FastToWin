@@ -61,6 +61,8 @@ fun AppOutlinedTextField(
     minLines: Int = 1,
     shape: Shape = A1FieldShape,
     colors: TextFieldColors = a1FieldColors(),
+    /** Spoken name of the field when its visible [label] is drawn above the box (A1). */
+    accessibilityLabel: String? = null,
 ) {
     // A1 (".field" của thiết kế): nhãn nằm PHÍA TRÊN ô; ô trắng cao 56dp, bo 16dp, viền navy 3dp,
     // viền xanh + quầng nhạt khi đang nhập, viền đỏ khi lỗi.
@@ -70,7 +72,9 @@ fun AppOutlinedTextField(
             AppOutlinedTextField(
                 value, onValueChange, modifier, enabled, readOnly, textStyle, null, placeholder,
                 leadingIcon, trailingIcon, prefix, suffix, supportingText, isError, visualTransformation,
-                keyboardOptions, keyboardActions, singleLine, maxLines, minLines, shape, colors
+                keyboardOptions, keyboardActions, singleLine, maxLines, minLines, shape, colors,
+                // Nhãn hiển thị nằm trên ô nhưng ô nhập HTML trên web vẫn cần tên đọc được (aria-label).
+                accessibilityLabel = label
             )
         }
         return
@@ -132,7 +136,7 @@ fun AppOutlinedTextField(
                 NativeWebTextInput(
                     value = value, onValueChange = onValueChange,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 24.dp * minLines),
-                    enabled = enabled, readOnly = readOnly, label = label.orEmpty(),
+                    enabled = enabled, readOnly = readOnly, label = label.orEmpty(), accessibilityLabel = accessibilityLabel.orEmpty(),
                     placeholder = placeholder.orEmpty(),
                     textStyle = textStyle.copy(color = textColor),
                     keyboardOptions = keyboardOptions,
@@ -199,6 +203,8 @@ internal expect val usesNativeWebTextInput: Boolean
 internal expect fun NativeWebTextInput(
     value: String, onValueChange: (String) -> Unit, modifier: Modifier,
     enabled: Boolean, readOnly: Boolean, label: String, placeholder: String,
+    /** aria-label used when [label] is empty because the visible label sits outside the field. */
+    accessibilityLabel: String,
     textStyle: TextStyle,
     keyboardOptions: KeyboardOptions, visualTransformation: VisualTransformation,
     singleLine: Boolean, minLines: Int, maxLines: Int,

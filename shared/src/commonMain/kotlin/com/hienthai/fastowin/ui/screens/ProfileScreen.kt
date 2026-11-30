@@ -346,7 +346,9 @@ fun ProfileScreen(
     if (editProfile != null && isEditing) {
         AccountFullScreen(
             title = localized(TextKey.EditProfile),
-            onBack = { if (!state.isProfileSaving) { editor.discard(); setAccountPage(null) } },
+            // Chỉ bỏ bản nháp: LaunchedEffect ở trên thấy isEditing = false và tự đóng trang /account/edit.
+            // Gọi thêm setAccountPage(null) ở đây sẽ lùi trang hai lần (về tận Home).
+            onBack = { if (!state.isProfileSaving) editor.discard() },
             tag = "profile_edit_screen"
         ) {
             ProfileEditContent(
