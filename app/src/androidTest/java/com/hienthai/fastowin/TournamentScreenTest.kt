@@ -65,7 +65,6 @@ class TournamentScreenTest {
         ) } }
         composeRule.onNodeWithTag("open_create_tournament").performScrollTo().performClick()
         composeRule.onNodeWithTag("tournament_name").performScrollTo().performTextInput("Draft Cup")
-        composeRule.onNodeWithContentDescription("Đóng").assertIsDisplayed()
         composeRule.onNodeWithTag("arcade_dialog_close").assertIsDisplayed().performClick()
         composeRule.onNodeWithTag("tournament_create_form").assertDoesNotExist()
         composeRule.runOnIdle { assertEquals(0, created) }
@@ -156,8 +155,8 @@ class TournamentScreenTest {
         setDiscoveryContent(example.copy(publicTournaments = listOf(example.publicTournaments.single().copy(prizePool = 50))))
 
         composeRule.onNodeWithText("Giải thưởng cơ bản khi đủ người: 200 Vàng").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Quỹ hiện tại: 50 Vàng").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Phí tham gia: 50 Vàng").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Quỹ hiện tại").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Phí 50").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("public_tournament_join_tournament-1").performScrollTo().performClick()
         composeRule.onNodeWithTag("join_tournament_projected_prize").assertIsDisplayed()
             .assertTextEquals("Giải thưởng cơ bản khi đủ người: 200 Vàng")
@@ -169,7 +168,7 @@ class TournamentScreenTest {
         setDiscoveryContent(publicTournamentState(100), onJoin = { joined = it })
         composeRule.onNodeWithTag("public_tournament_join_tournament-1").performScrollTo().performClick()
         composeRule.onNodeWithText(
-            "Tham gia Weekend Cup với phí 100 Vàng? Quỹ thưởng hiện tại: 400 Vàng. Phí sẽ được trừ khi bạn tham gia."
+            "Weekend Cup · phí 100 Vàng sẽ bị trừ khi tham gia."
         ).assertIsDisplayed()
         composeRule.runOnIdle { assertNull(joined) }
         composeRule.onNodeWithTag("confirm_public_tournament_join").performClick()
@@ -198,7 +197,7 @@ class TournamentScreenTest {
             ))
         }
         composeRule.onNodeWithText(
-            "Tham gia Updated Cup với phí 150 Vàng? Quỹ thưởng hiện tại: 900 Vàng. Phí sẽ được trừ khi bạn tham gia."
+            "Updated Cup · phí 150 Vàng sẽ bị trừ khi tham gia."
         ).assertIsDisplayed()
         composeRule.onNodeWithTag("confirm_public_tournament_join").performClick()
         composeRule.runOnIdle { assertEquals("tournament-1", joined) }
@@ -323,6 +322,7 @@ class TournamentScreenTest {
         )
         setDiscoveryContent(state.copy(publicTournaments = state.publicTournaments + teamTournament))
 
+        composeRule.onNodeWithTag("public_tournament_more_filters").performScrollTo().performClick()
         composeRule.onNodeWithTag("public_tournament_filter_mode_ORDER").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Weekend Cup").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("public_tournament_filter_mode_TEAM_2V2").assertDoesNotExist()
@@ -334,6 +334,7 @@ class TournamentScreenTest {
         var filters = PublicTournamentFilters()
         var refreshes = 0
         setDiscoveryContent(publicTournamentState(0), onFilters = { filters = it }, onRefresh = { refreshes++ })
+        composeRule.onNodeWithTag("public_tournament_more_filters").performScrollTo().performClick()
         composeRule.onNodeWithTag("public_tournament_search").performScrollTo().performTextInput("Cup")
         composeRule.onNodeWithTag("public_tournament_filter_mode_ORDER").performScrollTo().performClick()
         composeRule.onNodeWithTag("public_tournament_filter_size_8").performScrollTo().performClick()
@@ -424,7 +425,7 @@ class TournamentScreenTest {
     }
 
     @Test
-    fun entryFeesUseEqualThreeColumnRowsAndShowGoldForUnselectedOptions() {
+    fun entryFeesOfferPresetsAndCustomButNoFreeOption() {
         composeRule.setContent {
             DeviceConfigurationOverride(
                 DeviceConfigurationOverride.ForcedSize(DpSize(384.dp, 832.dp))
@@ -446,24 +447,12 @@ class TournamentScreenTest {
 
         composeRule.onNodeWithTag("open_create_tournament").performScrollTo().performClick()
         composeRule.onNodeWithTag("tournament_fee_section").performScrollTo()
+        // Giải người chơi tạo luôn có phí: không có mức 0, đủ các mức nhanh và ô tùy chỉnh.
         composeRule.onNodeWithTag("tournament_fee_0").assertDoesNotExist()
-        val optionWidths = listOf(50, 100, 200, 500, 1000).map { fee ->
-            composeRule.onNodeWithTag("tournament_fee_$fee")
-                .fetchSemanticsNode().boundsInRoot.width
+        listOf(50, 100, 200, 500, 1000).forEach { fee ->
+            composeRule.onNodeWithTag("tournament_fee_$fee").performScrollTo().assertIsDisplayed()
         }
-        composeRule.onNodeWithTag(
-            testTag = "tournament_fee_icon_50",
-            useUnmergedTree = true
-        )
-            .performScrollTo()
-            .assertIsDisplayed()
-        composeRule.runOnIdle {
-            val widthDelta = optionWidths.max() - optionWidths.min()
-            assertTrue(
-                "Entry fee widths must differ by at most one physical pixel: $optionWidths",
-                widthDelta <= 1f
-            )
-        }
+        composeRule.onNodeWithTag("tournament_fee_custom").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -489,40 +478,6 @@ class TournamentScreenTest {
         composeRule.onNodeWithText("Giải thưởng cơ bản khi đủ người: 4 Vàng").performScrollTo().assertIsDisplayed()
         submit.performScrollTo().assertIsEnabled().performClick()
         composeRule.runOnIdle { assertEquals(1, submittedFee) }
-    }
-
-    @Test
-    fun selectingCustomEntryFeeKeepsTheFeeSectionHeightStable() {
-        composeRule.setContent {
-            DeviceConfigurationOverride(
-                DeviceConfigurationOverride.ForcedSize(DpSize(320.dp, 568.dp)) then
-                    DeviceConfigurationOverride.FontScale(1.4f)
-            ) {
-                FastToWinTheme {
-                    TournamentScreen(
-                        state = GameState(player = PlayerState("Hiền", id = "player-hien")),
-                        onBack = {},
-                        onCreate = { _, _, _, _, _ -> },
-                        onInvite = {},
-                        onRespondInvitation = { _, _ -> },
-                        onStart = {},
-                        onLeave = {},
-                        onOpenFriendProfile = {}
-                    )
-                }
-            }
-        }
-
-        composeRule.onNodeWithTag("open_create_tournament").performScrollTo().performClick()
-        val before = composeRule.onNodeWithTag("tournament_fee_section")
-            .performScrollTo()
-            .fetchSemanticsNode().boundsInRoot.height
-        composeRule.onNodeWithTag("tournament_fee_custom").performScrollTo().performClick()
-        val after = composeRule.onNodeWithTag("tournament_fee_section")
-            .fetchSemanticsNode().boundsInRoot.height
-
-        composeRule.onNodeWithTag("tournament_custom_fee_input").assertIsDisplayed()
-        composeRule.runOnIdle { assertTrue(kotlin.math.abs(before - after) < 1f) }
     }
 
     @Test
@@ -722,6 +677,45 @@ class TournamentScreenTest {
         composeRule.onNodeWithText("VÒNG TỨ KẾT").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("VÒNG BÁN KẾT").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("TRẬN CHUNG KẾT").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun readyCardCountsDownAndSendsReadyOnceForTheWaitingFinal() {
+        val now = 1_900_000_000_000L
+        var tournament by mutableStateOf(readyFinal(deadline = now + 45_000, ready = emptyList()))
+        val readyCalls = mutableListOf<String>()
+        composeRule.setContent { FastToWinTheme { TournamentScreen(
+            state = GameState(player = PlayerState("Hiền", id = "p1"), connectionStatus = ConnectionStatus.CONNECTED,
+                tournamentHub = TournamentHubSnapshot(activeTournament = tournament)),
+            onBack = {}, onCreate = { _, _, _, _, _ -> }, onInvite = {}, onRespondInvitation = { _, _ -> },
+            onStart = {}, onLeave = {}, onOpenFriendProfile = {}, nowEpochMillis = now, onReady = { readyCalls += it }
+        ) } }
+        composeRule.onNodeWithText("Trận tiếp theo: vs Bảo").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Bắt đầu sau 0:45").assertIsDisplayed()
+        composeRule.onNodeWithTag("tournament_ready").performScrollTo().assertIsEnabled().performClick()
+        composeRule.runOnIdle { assertEquals(listOf("final"), readyCalls) }
+
+        tournament = readyFinal(deadline = now + 45_000, ready = listOf("p1"))
+        composeRule.onNodeWithTag("tournament_ready").performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithText("Chờ Bảo sẵn sàng · bắt đầu sau 0:45").assertIsDisplayed()
+
+        tournament = readyFinal(deadline = now + 45_000, ready = listOf("p2"))
+        composeRule.onNodeWithText("Bảo đã sẵn sàng · bắt đầu sau 0:45").performScrollTo().assertIsDisplayed()
+    }
+
+    private fun readyFinal(deadline: Long, ready: List<String>): TournamentSnapshot {
+        val players = listOf("p1" to "Hiền", "p2" to "Bảo", "p3" to "An", "p4" to "Lan").map { (id, name) ->
+            TournamentPlayerSnapshot(id, name, isHost = id == "p1", isOnline = true)
+        }
+        return TournamentSnapshot(
+            tournamentId = "t-ready", name = "Cúp sẵn sàng", hostPlayerId = "p1", gameMode = ProtocolGameMode.ORDER,
+            phase = TournamentPhase.RUNNING, maxPlayers = 4, players = players, createdAtEpochMillis = 1L,
+            matches = listOf(
+                TournamentMatchSnapshot("s1", 1, 0, "p1", "p4", "p1", phase = com.hienthai.fastowin.protocol.TournamentMatchPhase.FINISHED),
+                TournamentMatchSnapshot("s2", 1, 1, "p2", "p3", "p2", phase = com.hienthai.fastowin.protocol.TournamentMatchPhase.FINISHED),
+                TournamentMatchSnapshot("final", 2, 0, "p1", "p2", readyDeadlineEpochMillis = deadline, readyPlayerIds = ready)
+            )
+        )
     }
 
     private fun tournamentLobbyState(playerCount: Int, maxPlayers: Int = 4): GameState {

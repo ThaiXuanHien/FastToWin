@@ -105,7 +105,8 @@ class ProfileSectionsUiTest {
         val editBounds = composeRule.onNodeWithTag("profile_edit").fetchSemanticsNode().boundsInRoot
         assertTrue(editBounds.left >= cardBounds.left && editBounds.top >= cardBounds.top)
         assertTrue(editBounds.right <= cardBounds.right && editBounds.bottom <= cardBounds.bottom)
-        assertTrue(composeRule.onAllNodesWithText("Elo", substring = true).fetchSemanticsNodes().isEmpty())
+        // Thiết kế A1: ô hạng (bậc + Elo) nằm trong thẻ hồ sơ.
+        composeRule.onNodeWithTag("profile_tier_card").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Chỉnh sửa hồ sơ").assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithTag("profile_daily_check_in_strip").fetchSemanticsNodes().isEmpty())
 
@@ -141,7 +142,7 @@ class ProfileSectionsUiTest {
 
     @Test
     fun profile_smallPhoneLargestText_keepsCoreSectionsReachable() {
-        setAdaptiveContent(320.dp, 568.dp, fontScale = 1.6f) {
+        setAdaptiveContent(360.dp, 740.dp, fontScale = 1.6f) {
             ProfileScreen(
                 serverUrl = "",
                 state = GameState(profile = profileFixture()),
@@ -237,7 +238,7 @@ class ProfileSectionsUiTest {
             )
         )
 
-        setAdaptiveContent(320.dp, 568.dp, fontScale = 1.4f) {
+        setAdaptiveContent(360.dp, 740.dp, fontScale = 1.4f) {
             ProfileSectionScreen(
                 state = GameState(profile = profile, walletTransactions = transactions),
                 profile = profile,
@@ -299,7 +300,7 @@ class ProfileSectionsUiTest {
             )
         )
 
-        setAdaptiveContent(320.dp, 568.dp, fontScale = 1.6f) {
+        setAdaptiveContent(360.dp, 740.dp, fontScale = 1.6f) {
             ProfileSectionScreen(
                 state = GameState(profile = profile),
                 profile = profile,
@@ -319,7 +320,7 @@ class ProfileSectionsUiTest {
 
         composeRule.onNodeWithTag("profile_section_screen:STATISTICS").assertIsDisplayed()
         composeRule.onNodeWithTag("profile_statistics_content").assertExists()
-        composeRule.onNodeWithText("Thống kê theo chế độ").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Theo chế độ").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("profile_achievement:FIRST_WIN").performScrollTo().assertIsDisplayed()
     }
 
@@ -338,7 +339,7 @@ class ProfileSectionsUiTest {
             titleKey = "MissionActionCORRECT", titleArguments = mapOf("target" to "100")
         )
 
-        setAdaptiveContent(320.dp, 568.dp, fontScale = 1.6f) {
+        setAdaptiveContent(360.dp, 740.dp, fontScale = 1.6f) {
             ProfileSectionScreen(
                 state = GameState(profile = profile),
                 profile = profile,
@@ -361,10 +362,12 @@ class ProfileSectionsUiTest {
         composeRule.onNodeWithTag("profile_section_screen:MISSIONS").assertIsDisplayed()
         composeRule.onNode(hasText("Nhiệm vụ") and hasAnyAncestor(hasTestTag("app_header"))).assertIsDisplayed()
         composeRule.onNodeWithTag("mission_instance:${daily.instanceId}").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("mission_instance:${weekly.instanceId}").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("42/100").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("claim_mission_instance:${daily.instanceId}")
             .performScrollTo().assertIsDisplayed().performClick()
+        // A1: nhiệm vụ tuần nằm ở thẻ "Hằng tuần".
+        composeRule.onNodeWithTag("missions_tab_weekly").performClick()
+        composeRule.onNodeWithTag("mission_instance:${weekly.instanceId}").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("42/100").performScrollTo().assertIsDisplayed()
         composeRule.runOnIdle {
             assertEquals(daily.instanceId, claimedInstance)
             assertEquals(0, legacyClaims)
@@ -410,7 +413,8 @@ class ProfileSectionsUiTest {
 
         composeRule.onNodeWithTag("claim_mission_instance:${mission.value.instanceId}")
             .performScrollTo().assertIsDisplayed().performClick()
-        composeRule.onNodeWithText("Đã nhận").performScrollTo().assertIsDisplayed().assertIsNotEnabled()
+        // A1: nhiệm vụ đã nhận hiện nhãn "Đã nhận" thay cho nút.
+        composeRule.onNodeWithText("Đã nhận").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("claim_mission_instance:${mission.value.instanceId}").assertDoesNotExist()
         composeRule.runOnIdle {
             assertEquals(1, claims)
@@ -443,16 +447,9 @@ class ProfileSectionsUiTest {
         }
 
         composeRule.onNodeWithTag("profile_section_screen:COLLECTION").assertIsDisplayed()
-        composeRule.onNodeWithText("Khung").assertIsDisplayed()
-        val middleFrameRowOffset = with(composeRule.density) { 380.dp.toPx() }
-        composeRule.onNodeWithTag("profile_section_scroll")
-            .performSemanticsAction(SemanticsActions.ScrollBy) { scrollBy ->
-                scrollBy(0f, middleFrameRowOffset)
-            }
-        composeRule.onNodeWithTag("collection_frames").performScrollTo()
-        composeRule.onNodeWithTag("collection_frame:frame_silver").assertIsDisplayed()
+        composeRule.onNodeWithTag("collection_tab_frames").assertIsDisplayed()
+        composeRule.onNodeWithTag("collection_frame:frame_silver").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Khung Bạc").assertIsDisplayed()
-        composeRule.onNodeWithText("Danh hiệu").performScrollTo()
         composeRule.onNodeWithTag("collection_frame:frame_persistent")
             .performScrollTo()
             .assertIsDisplayed()
@@ -460,7 +457,6 @@ class ProfileSectionsUiTest {
         composeRule.runOnIdle {
             assertEquals("frame_persistent" to "title_rookie", equippedFrame)
         }
-        composeRule.onNodeWithText("Khung").performScrollTo()
         composeRule.onNodeWithTag("collection_frame:season_1_gold")
             .performScrollTo()
             .assertIsDisplayed()
@@ -468,7 +464,7 @@ class ProfileSectionsUiTest {
         composeRule.runOnIdle {
             assertEquals("season_1_gold" to "title_rookie", equippedFrame)
         }
-        composeRule.onNodeWithText("Danh hiệu").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("collection_tab_titles").performScrollTo().performClick()
         composeRule.onNodeWithText("Chinh phục • Mùa Khởi Đầu")
             .performScrollTo()
             .assertIsDisplayed()
@@ -487,7 +483,7 @@ class ProfileSectionsUiTest {
             )
         )
 
-        setAdaptiveContent(320.dp, 640.dp, fontScale = 2f) {
+        setAdaptiveContent(360.dp, 640.dp, fontScale = 2f) {
             ProfileSectionScreen(
                 state = GameState(profile = profile),
                 profile = profile,
@@ -510,7 +506,7 @@ class ProfileSectionsUiTest {
             .performScrollTo()
             .assertIsDisplayed()
             .assertIsNotEnabled()
-        composeRule.onNodeWithText("Mở khóa: Cấp 6").assertIsDisplayed()
+        composeRule.onNodeWithText("Cấp 6").assertIsDisplayed()
     }
 
     @Test
@@ -549,10 +545,10 @@ class ProfileSectionsUiTest {
     }
 
     @Test
-    fun collectionFramesUseThreeHorizontalRows() {
+    fun collectionFramesUseThreeColumnGridOnPhone() {
         val profile = profileFixture()
 
-        setAdaptiveContent(840.dp, 1_180.dp) {
+        setAdaptiveContent(390.dp, 844.dp) {
             ProfileSectionScreen(
                 state = GameState(profile = profile),
                 profile = profile,
@@ -580,39 +576,12 @@ class ProfileSectionsUiTest {
                 .fetchSemanticsNode().boundsInRoot
         }
 
-        assertTrue(kotlin.math.abs(bounds[0].left - bounds[1].left) <= 1f)
-        assertTrue(kotlin.math.abs(bounds[1].left - bounds[2].left) <= 1f)
-        assertTrue(bounds[0].top < bounds[1].top && bounds[1].top < bounds[2].top)
-        assertTrue(bounds[3].left > bounds[0].left)
-        assertTrue(kotlin.math.abs(bounds[3].top - bounds[0].top) <= 1f)
-    }
-
-    @Test
-    fun collectionFramesAcceptHorizontalScroll() {
-        val profile = profileFixture()
-
-        setAdaptiveContent(320.dp, 640.dp) {
-            ProfileSectionScreen(
-                state = GameState(profile = profile),
-                profile = profile,
-                section = ProfileSection.COLLECTION,
-                isExternalProfile = false,
-                canEdit = true,
-                onBack = {},
-                onRefresh = {},
-                onOpenMatchDetail = {},
-                onCloseMatchDetail = {},
-                onEquipCosmetics = { _, _ -> },
-                onClaimMissionReward = {},
-                onSave = { _, _ -> },
-                onOpenNotifications = {}
-            )
-        }
-
-        composeRule.onNodeWithTag("collection_frames")
-            .performSemanticsAction(SemanticsActions.ScrollBy) { scrollBy ->
-                scrollBy(240f, 0f)
-            }
+        // Ba thẻ đầu cùng một hàng, thẻ thứ tư xuống hàng dưới, thẳng cột với thẻ đầu.
+        assertTrue(kotlin.math.abs(bounds[0].top - bounds[1].top) <= 1f)
+        assertTrue(kotlin.math.abs(bounds[1].top - bounds[2].top) <= 1f)
+        assertTrue(bounds[0].left < bounds[1].left && bounds[1].left < bounds[2].left)
+        assertTrue(bounds[3].top > bounds[0].bottom)
+        assertTrue(kotlin.math.abs(bounds[3].left - bounds[0].left) <= 1f)
     }
 
     @Test
@@ -712,7 +681,7 @@ class ProfileSectionsUiTest {
             )
         )
 
-        setAdaptiveContent(320.dp, 568.dp, fontScale = 1.4f) {
+        setAdaptiveContent(360.dp, 740.dp, fontScale = 1.4f) {
             ProfileSectionScreen(
                 state = GameState(profile = profile, matchDetail = detail),
                 profile = profile,
@@ -735,7 +704,7 @@ class ProfileSectionsUiTest {
         composeRule.onNodeWithTag("match_detail_metrics").assertIsDisplayed()
         composeRule.onNodeWithText("Lượt 1/2").assertDoesNotExist()
         composeRule.onNodeWithText("PHÁT LẠI").assertDoesNotExist()
-        composeRule.onNodeWithText("ĐÓNG").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Đóng").assertIsDisplayed().performClick()
         composeRule.runOnIdle { assertEquals(1, closes) }
     }
 

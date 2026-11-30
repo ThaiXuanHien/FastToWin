@@ -17,8 +17,7 @@ import com.hienthai.fastowin.localization.localized
 import com.hienthai.fastowin.localization.timeZoneDisplayLabel
 import com.hienthai.fastowin.protocol.TournamentScheduleSnapshot
 import com.hienthai.fastowin.state.*
-import com.hienthai.fastowin.ui.components.ArcadePanel
-import com.hienthai.fastowin.ui.theme.ArcadePalette
+import com.hienthai.fastowin.ui.theme.A1Palette
 
 @Composable
 internal fun TournamentSchedulePanel(
@@ -31,17 +30,18 @@ internal fun TournamentSchedulePanel(
 ) {
     val stage = schedule.stageAt(now)
     val zone = remember(schedule.timeZoneId) { tournamentDisplayZone(schedule.timeZoneId) }
-    ArcadePanel(Modifier.fillMaxWidth().testTag("tournament_schedule_panel"), accent = ArcadePalette.Blue300) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Thẻ nhẹ A1: giờ bắt đầu, hạn đăng ký/điểm danh và đếm ngược (chữ navy, đếm ngược vàng đậm).
+    Box(Modifier.fillMaxWidth().testTag("tournament_schedule_panel").a1SoftCard()) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Rounded.Schedule, contentDescription = null, tint = ArcadePalette.Blue300, modifier = Modifier.size(24.dp))
-                Text(LocalLocalization.current.timeZoneDisplayLabel(zone.id), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Icon(Icons.Rounded.Schedule, contentDescription = null, tint = A1Palette.Blue2, modifier = Modifier.size(22.dp))
+                Text(LocalLocalization.current.timeZoneDisplayLabel(zone.id), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = A1Palette.Ink)
             }
             Text(localized(TextKey.TournamentStartDeadline, "time" to tournamentLocalDateTime(schedule.startsAtEpochMillis, zone)),
-                fontWeight = FontWeight.Bold)
+                fontWeight = FontWeight.ExtraBold, color = A1Palette.Ink)
             if (!compact) {
-                Text(localized(TextKey.TournamentRegistrationDeadline, "time" to tournamentLocalDateTime(schedule.registrationClosesAtEpochMillis, zone)))
-                Text(localized(TextKey.TournamentCheckInDeadline, "time" to tournamentLocalDateTime(schedule.checkInOpensAtEpochMillis, zone)))
+                Text(localized(TextKey.TournamentRegistrationDeadline, "time" to tournamentLocalDateTime(schedule.registrationClosesAtEpochMillis, zone)), color = A1Palette.Ink)
+                Text(localized(TextKey.TournamentCheckInDeadline, "time" to tournamentLocalDateTime(schedule.checkInOpensAtEpochMillis, zone)), color = A1Palette.Ink)
             }
             if (showCountdown) Text(
                 when (stage) {
@@ -50,17 +50,17 @@ internal fun TournamentSchedulePanel(
                     TournamentScheduleStage.CHECK_IN -> localized(TextKey.TournamentStartCountdown,
                         "time" to tournamentCountdown(schedule.startsAtEpochMillis - now))
                     TournamentScheduleStage.STARTING -> localized(TextKey.TournamentStarting)
-                }, modifier = Modifier.testTag("tournament_countdown"), color = ArcadePalette.Gold500,
+                }, modifier = Modifier.testTag("tournament_countdown"), color = A1Palette.YellowDeep,
                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             if (now >= schedule.registrationClosesAtEpochMillis && showCountdown) {
-                Text(localized(TextKey.TournamentRegistrationClosed), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(localized(TextKey.TournamentRegistrationClosed), color = A1Palette.Muted)
             }
             checkedInCount?.let {
                 Text(localized(TextKey.TournamentCheckInCount, "current" to it, "max" to maxPlayers),
-                    modifier = Modifier.testTag("tournament_check_in_count"), fontWeight = FontWeight.Bold)
+                    modifier = Modifier.testTag("tournament_check_in_count"), fontWeight = FontWeight.ExtraBold, color = A1Palette.Ink)
             }
             Text(localized(if (compact) TextKey.TournamentRefundRuleCompact else TextKey.TournamentRefundRule, "max" to maxPlayers),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                style = MaterialTheme.typography.bodySmall, color = A1Palette.Muted)
         }
     }
 }

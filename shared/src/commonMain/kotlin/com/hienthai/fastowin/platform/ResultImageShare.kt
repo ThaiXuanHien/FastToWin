@@ -28,7 +28,11 @@ fun interface ResultImageSharer {
 expect fun rememberResultImageSharer(): ResultImageSharer
 
 fun interface TextSharer {
-    fun share(text: String, title: String): Result<Unit>
+    /**
+     * Mở bảng chia sẻ của hệ thống. Nơi không có bảng chia sẻ (web trên máy tính) thì sao chép
+     * [text] vào clipboard và hiện [copiedNotice] để người chơi biết đã có thể dán gửi bạn bè.
+     */
+    fun share(text: String, title: String, copiedNotice: String): Result<Unit>
 }
 
 @Composable

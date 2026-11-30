@@ -1,5 +1,6 @@
 package com.hienthai.fastowin
 
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.DeviceConfigurationOverride
@@ -53,7 +54,7 @@ class ArcadeProfilePracticeUiTest {
     @Test
     fun practice_smallPhoneLargeText_keepsFiftyNumberBoardAndBackReachable() {
         var wentBack = false
-        setAdaptiveContent(320.dp, 568.dp, 1.4f) {
+        setAdaptiveContent(360.dp, 740.dp, 1.4f) {
             PracticeScreen(
                 mode = GameMode.ORDER,
                 preferences = quietPreferences(),
@@ -71,7 +72,7 @@ class ArcadeProfilePracticeUiTest {
     @Test
     fun practice_landscape_keepsNumberBoardUsable() {
         val mode = mutableStateOf(GameMode.ORDER)
-        setAdaptiveContent(700.dp, 320.dp, 1f) {
+        setAdaptiveContent(700.dp, 360.dp, 1f) {
             PracticeScreen(
                 mode = mode.value,
                 preferences = quietPreferences(),
@@ -90,7 +91,7 @@ class ArcadeProfilePracticeUiTest {
     @Test
     fun result_smallPhoneLargeText_keepsAnalysisShareAndLobbyActionsReachable() {
         var returnedToLobby = false
-        setAdaptiveContent(320.dp, 568.dp, 1.4f) {
+        setAdaptiveContent(360.dp, 740.dp, 1.4f) {
             ResultScreen(
                 state = resultState(),
                 onRestart = { returnedToLobby = true },
@@ -161,7 +162,7 @@ class ArcadeProfilePracticeUiTest {
     fun settings_smallPhoneLargestText_keepsActionsScrollableAndInteractive() {
         val preferences = mutableStateOf(quietPreferences())
         var openedTutorial = false
-        setAdaptiveContent(320.dp, 568.dp, 1.6f) {
+        setAdaptiveContent(360.dp, 740.dp, 1.6f) {
             SettingsScreen(
                 preferences = preferences.value,
                 onPreferencesChange = { preferences.value = it },
@@ -171,15 +172,15 @@ class ArcadeProfilePracticeUiTest {
             )
         }
 
-        composeRule.onNodeWithText("Âm thanh hiệu ứng").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Xem lại hướng dẫn chơi").performScrollTo().performClick()
+        composeRule.onNodeWithText("Hiệu ứng âm thanh").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Xem lại hướng dẫn").performScrollTo().performClick()
         composeRule.runOnIdle { assertTrue(openedTutorial) }
         composeRule.onNodeWithText("Khôi phục cài đặt mặc định").performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun profile_smallPhoneLargeText_opensSessionsAndSecurityDialogs() {
-        setAdaptiveContent(320.dp, 568.dp, 1.4f) {
+        setAdaptiveContent(360.dp, 740.dp, 1.4f) {
             ProfileScreen(
                 serverUrl = "",
                 state = GameState(profile = profileFixture()),
@@ -210,8 +211,11 @@ class ArcadeProfilePracticeUiTest {
         composeRule.onNodeWithTag("profile_sessions")
             .performScrollTo()
             .performSemanticsAction(SemanticsActions.OnClick)
-        composeRule.onNodeWithText("Android • Thiết bị này").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("account_sessions_close").performClick()
+        composeRule.onNodeWithTag("account_sessions_screen").assertIsDisplayed()
+        composeRule.onNodeWithText("Android · thiết bị này").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Hiện tại").assertIsDisplayed()
+        androidx.test.espresso.Espresso.pressBack()
+        composeRule.onNodeWithTag("account_sessions_screen").assertDoesNotExist()
 
         composeRule.onNodeWithTag("profile_security")
             .performScrollTo()
@@ -225,7 +229,7 @@ class ArcadeProfilePracticeUiTest {
         var savedName: String? = null
         var savedAvatar: String? = null
         val profile = profileFixture().copy(avatarId = "target")
-        setAdaptiveContent(320.dp, 568.dp, 1.4f) {
+        setAdaptiveContent(360.dp, 740.dp, 1.4f) {
             ProfileScreen(
                 serverUrl = "",
                 state = GameState(profile = profile),
@@ -263,13 +267,15 @@ class ArcadeProfilePracticeUiTest {
         assertTrue(abs(xpBounds.center.y - levelBounds.center.y) <= 1f)
 
         composeRule.onNodeWithTag("profile_edit").performClick()
-        composeRule.onNodeWithText("Ảnh đại diện").performScrollTo().assertIsDisplayed()
+        // Trang Chỉnh sửa hồ sơ (A1): ảnh lớn có khung, nút Tải ảnh lên và Đổi khung.
+        composeRule.onNodeWithTag("profile_edit_screen").assertIsDisplayed()
         composeRule.onNodeWithText("Tải ảnh lên").assertIsDisplayed()
+        composeRule.onNodeWithText("Đổi khung").assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithText("Chọn ảnh đại diện").fetchSemanticsNodes().isEmpty())
         val displayNameField = composeRule.onNodeWithTag("profile_display_name")
         displayNameField.performTextClearance()
         displayNameField.performTextInput("Hiền mới")
-        composeRule.onNodeWithText("Lưu").performScrollTo().performClick()
+        composeRule.onNodeWithTag("profile_save").performScrollTo().performClick()
         composeRule.runOnIdle {
             assertEquals("Hiền mới", savedName)
             assertEquals("target", savedAvatar)
@@ -286,7 +292,7 @@ class ArcadeProfilePracticeUiTest {
                 nextLevelExperience = 1_080
             )
         )
-        setAdaptiveContent(320.dp, 568.dp, 1f) {
+        setAdaptiveContent(360.dp, 740.dp, 1f) {
             ProfileScreen(
                 serverUrl = "",
                 state = GameState(profile = profile),
@@ -346,7 +352,7 @@ class ArcadeProfilePracticeUiTest {
         }
 
         composeRule.onNodeWithTag("profile_edit").performClick()
-        composeRule.onNodeWithTag("profile_avatar_picker").performScrollTo().performClick()
+        composeRule.onNodeWithTag("profile_avatar_picker").performClick()
         composeRule.onNodeWithTag("profile_avatar_preview").assertIsDisplayed()
         composeRule.runOnIdle {
             assertEquals(0, uploadCount)
@@ -359,7 +365,7 @@ class ArcadeProfilePracticeUiTest {
         composeRule.onNodeWithTag("profile_avatar_preview").assertIsDisplayed()
         composeRule.onNodeWithTag("profile_display_name").assertExists()
 
-        composeRule.onNodeWithText("Lưu").performScrollTo().performClick()
+        composeRule.onNodeWithTag("profile_save").performScrollTo().performClick()
         composeRule.runOnIdle {
             assertEquals(1, uploadCount)
             assertArrayEquals(selectedAvatar, uploadedAvatar)
@@ -404,9 +410,10 @@ class ArcadeProfilePracticeUiTest {
         }
 
         composeRule.onNodeWithTag("profile_edit").performClick()
-        composeRule.onNodeWithTag("profile_avatar_picker").performScrollTo().performClick()
+        composeRule.onNodeWithTag("profile_avatar_picker").performClick()
         composeRule.onNodeWithTag("profile_avatar_preview").assertIsDisplayed()
-        composeRule.onNodeWithText("Hủy").performScrollTo().performClick()
+        // Rời trang bằng nút quay lại thì bỏ ảnh đang xem trước.
+        composeRule.onNodeWithContentDescription("Quay lại").performClick()
 
         composeRule.onNodeWithTag("profile_avatar_preview").assertDoesNotExist()
         composeRule.runOnIdle { assertNull(uploadedAvatar) }

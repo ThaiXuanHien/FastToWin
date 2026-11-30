@@ -1,4 +1,4 @@
-import { test, expect, tag, click, login, openLanguageDialog, selectLanguage } from '../support/game.mjs';
+import { test, expect, tag, click, login, openLanguageDialog, selectLanguage, openRoomBrowser } from '../support/game.mjs';
 
 async function expectHorizontalFit(page, locator, label) {
   await expect(locator, `${label} is rendered`).toBeAttached();
@@ -26,12 +26,13 @@ async function renderedPixelAt(page, x, y) {
   }, screenshot.toString('base64'));
 }
 
-function expectDarkNavyPixel(pixel, label) {
+// A1 "Ngày nắng": the backdrop is a bright sky, so gutters must read as light blue.
+function expectSkyPixel(pixel, label) {
   const [red, green, blue, alpha] = pixel;
   expect(alpha, `${label} is opaque`).toBe(255);
-  expect(blue, `${label} keeps a navy hue`).toBeGreaterThan(red);
-  expect(blue, `${label} keeps a navy hue`).toBeGreaterThan(green);
-  expect(Math.max(red, green, blue), `${label} stays dark`).toBeLessThanOrEqual(96);
+  expect(blue, `${label} keeps a sky hue`).toBeGreaterThan(red);
+  expect(blue, `${label} keeps a sky hue`).toBeGreaterThanOrEqual(green);
+  expect(blue, `${label} stays bright`).toBeGreaterThanOrEqual(200);
 }
 
 test('top-level navigation and room creation fit the configured viewport', async ({ actors }, testInfo) => {
@@ -65,8 +66,7 @@ test('top-level navigation and room creation fit the configured viewport', async
   await expect(page).toHaveURL(/\/account$/);
   await expectHorizontalFit(page, tag(page, 'profile_identity_card'), 'Profile identity card');
 
-  await click(page, tag(page, 'bottom_tab:rooms'));
-  await expect(page).toHaveURL(/\/rooms$/);
+  await openRoomBrowser(page);
   await expectHorizontalFit(page, tag(page, 'create_room_open'), 'Create room action');
   await click(page, tag(page, 'create_room_open'));
   await click(page, tag(page, 'match_type:CASUAL'));
@@ -75,12 +75,12 @@ test('top-level navigation and room creation fit the configured viewport', async
   await expectHorizontalFit(page, tag(page, 'create_room_submit'), 'Create room submit action');
 });
 
-test('web shell stays dark outside the centered mobile canvas', async ({ page }) => {
+test('web shell keeps the A1 sky outside the centered mobile canvas', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   await expect(page.locator('#fastToWinRoot')).toBeAttached();
 
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(7, 26, 59)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(79, 200, 255)');
   const root = await page.locator('#fastToWinRoot').boundingBox();
   expect(root).not.toBeNull();
   expect(root.width).toBe(1440);
@@ -89,13 +89,13 @@ test('web shell stays dark outside the centered mobile canvas', async ({ page })
   expect(root.y + root.height, 'safe-area root ends inside the visual viewport').toBeLessThanOrEqual(900);
 
   // The CSS fallback prevents a white flash while Compose starts. Once the
-  // canvas paints, ArcadeBackdrop adds a dark navy gradient and glows, so test
-  // the visual contract instead of coupling the regression to one exact pixel.
-  expectDarkNavyPixel(await renderedPixelAt(page, 10, 10), 'left rendered gutter');
-  expectDarkNavyPixel(await renderedPixelAt(page, 1430, 10), 'right rendered gutter');
+  // canvas paints, the A1 backdrop adds a sky gradient and rays, so test the
+  // visual contract instead of coupling the regression to one exact pixel.
+  expectSkyPixel(await renderedPixelAt(page, 10, 10), 'left rendered gutter');
+  expectSkyPixel(await renderedPixelAt(page, 1430, 10), 'right rendered gutter');
 });
 
-test('dialog stays within ten-pixel insets on a narrow viewport', async ({ actors }) => {
+test('language sheet fits a narrow viewport edge to edge', async ({ actors }) => {
   const player = await actors('Narrow dialog');
   const { page } = player;
   await page.setViewportSize({ width: 320, height: 568 });
@@ -104,10 +104,12 @@ test('dialog stays within ten-pixel insets on a narrow viewport', async ({ actor
   await click(page, tag(page, 'profile_settings'));
   await openLanguageDialog(page);
 
-  const dialog = await tag(page, 'arcade_dialog').boundingBox();
+  // A1 bottom sheets span the phone width without overflowing it.
+  const dialog = await tag(page, 'language_dialog').boundingBox();
   expect(dialog).not.toBeNull();
-  expect(dialog.x).toBeGreaterThanOrEqual(10);
-  expect(dialog.x + dialog.width).toBeLessThanOrEqual(310);
+  expect(dialog.x).toBeGreaterThanOrEqual(0);
+  expect(dialog.x + dialog.width).toBeLessThanOrEqual(320);
+  expect(dialog.width).toBeGreaterThanOrEqual(310);
 });
 
 test('language change keeps the active route and route history', async ({ actors }, testInfo) => {
@@ -116,8 +118,7 @@ test('language change keeps the active route and route history', async ({ actors
   const { page } = player;
   await login(player);
 
-  await click(page, tag(page, 'bottom_tab:rooms'));
-  await expect(page).toHaveURL(/\/rooms$/);
+  await openRoomBrowser(page);
   await click(page, tag(page, 'bottom_tab:account'));
   await expect(page).toHaveURL(/\/account$/);
   await click(page, tag(page, 'profile_settings'));
@@ -224,7 +225,8 @@ test('browser route aliases and invalid links settle at their canonical screen',
   for (const [requested, canonical, screen] of [
     ['/account/WALLET', '/account/wallet', 'profile_section_screen:WALLET'],
     ['/account/unknown', '/account', 'profile_settings'],
-    ['/challenge/invalid', '/', 'home_screen'],
+    // The Web game home lives at /play; the domain root is the landing page.
+    ['/challenge/invalid', '/play', 'home_screen'],
     ['/room/invalid!', '/rooms', 'room_list'],
   ]) {
     await page.evaluate(route => {

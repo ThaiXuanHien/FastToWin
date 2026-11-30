@@ -13,7 +13,7 @@ internal actual val usesNativeWebTextInput = false
 @Composable
 internal actual fun NativeWebTextInput(
     value: String, onValueChange: (String) -> Unit, modifier: Modifier,
-    enabled: Boolean, readOnly: Boolean, label: String, placeholder: String,
+    enabled: Boolean, readOnly: Boolean, label: String, placeholder: String, accessibilityLabel: String,
     textStyle: TextStyle,
     keyboardOptions: KeyboardOptions, visualTransformation: VisualTransformation,
     singleLine: Boolean, minLines: Int, maxLines: Int,

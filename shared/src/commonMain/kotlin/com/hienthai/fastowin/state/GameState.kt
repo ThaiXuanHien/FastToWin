@@ -190,6 +190,8 @@ data class GameState(
     val clanList: List<com.hienthai.fastowin.protocol.ClanSummarySnapshot> = emptyList(),
     val pendingClanJoinIds: Set<String> = emptySet(),
     val currentClan: com.hienthai.fastowin.protocol.ClanSnapshot? = null,
+    /** Mã người chơi đã được mời vào bang trong phiên này (nút "Mời vào bang" chuyển thành "Đã mời"). */
+    val invitedClanPlayerCodes: Set<String> = emptySet(),
     val viewedLeaderboardClanId: String? = null,
     val clanNotice: String? = null,
     val clanLoadError: String? = null,
@@ -244,6 +246,8 @@ data class GameState(
     val isPublicTournamentsLoading: Boolean = false,
     val tournamentInvitationPrompt: TournamentInvitationSnapshot? = null,
     val tournamentNotice: String? = null,
+    /** Việc quan trọng (được duyệt vào bang, giải bị huỷ…) hiện bằng popup thay cho thông báo nhanh. */
+    val importantNotice: ImportantNotice? = null,
     val notifications: List<AppNotification> = emptyList(),
     val dismissedNotificationIds: Set<String> = emptySet(),
     val progressionRewardQueue: List<AppNotification> = emptyList()
@@ -276,9 +280,19 @@ internal val GameState.canOpenPushInbox: Boolean
     get() = isSessionRestored && connectionStatus == ConnectionStatus.CONNECTED && currentRoomId == null &&
         !isMatchStarted && !isGameOver && !isMatchmaking
 
+/** Trận giải của người chơi đang chờ SẴN SÀNG: đã ghép cặp, chưa có phòng, có hạn tự bắt đầu. */
+internal val GameState.waitingTournamentMatch: com.hienthai.fastowin.protocol.TournamentMatchSnapshot?
+    get() = tournamentHub.activeTournament
+        ?.takeIf { it.phase == com.hienthai.fastowin.protocol.TournamentPhase.RUNNING }
+        ?.matches?.firstOrNull {
+            it.phase == com.hienthai.fastowin.protocol.TournamentMatchPhase.PENDING && it.readyDeadlineEpochMillis != null &&
+                (it.playerOneId == player.id || it.playerTwoId == player.id)
+        }
+
 internal val GameState.matchTypeLabelKey: TextKey
     get() = when {
         isBotMatch -> TextKey.BotMatch
+        isTournamentMatch -> TextKey.Tournament
         matchType == MatchType.RANKED -> TextKey.Ranked
         else -> TextKey.Casual
     }
@@ -569,3 +583,8 @@ internal fun GameState.prepareForRoomWaiting(): GameState = copy(
     roomInvitationPrompt = null,
     tournamentInvitationPrompt = null
 )
+
+enum class ImportantNoticeKind { CLAN_JOIN_APPROVED, CLAN_JOIN_REJECTED, TOURNAMENT_CANCELLED }
+
+/** Thông báo cần người chơi để ý (popup có nút), khác thông báo nhanh tự tắt. */
+data class ImportantNotice(val kind: ImportantNoticeKind, val message: String)

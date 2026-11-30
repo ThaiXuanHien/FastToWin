@@ -1257,7 +1257,7 @@ class PostgresPlayerProfileRepository(
 
     private fun currentCheckInDate(): LocalDate = dailyCheckInDate(clock.instant())
 
-    private companion object {
+    internal companion object {
         const val PLACEMENT_MATCHES_REQUIRED = 5
         const val SEASON_INITIAL_RATING = 1_000
     }

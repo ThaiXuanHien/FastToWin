@@ -1,5 +1,9 @@
 package com.hienthai.fastowin
 
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.*
@@ -60,12 +64,11 @@ class UgcSafetyUiTest {
         }
         composeRule.onNodeWithTag("ugc_report_note").performScrollTo().performTextInput("Samsung QA details")
         closeSoftKeyboard()
-        composeRule.onNodeWithText("Spam / fraud").assertDoesNotExist()
-        composeRule.onNodeWithTag("ugc_report_reason").performScrollTo().performClick()
-        capture("report-reason-dropdown")
-        composeRule.onNodeWithTag("ugc_report_reason:SPAM").performScrollTo().performClick()
-        composeRule.onNodeWithTag("ugc_report_reason").assertTextContains("Spam / fraud")
-        composeRule.onNodeWithTag("ugc_report_reason:HARASSMENT").assertDoesNotExist()
+        // Lý do là danh sách radio (thiết kế A1), không còn menu thả xuống.
+        composeRule.onNodeWithTag("ugc_report_reason:SPAM").performScrollTo().assertTextContains("Spam / fraud").performClick()
+        capture("report-reason-list")
+        composeRule.onNodeWithTag("ugc_report_reason:SPAM").assertIsSelected()
+        composeRule.onNodeWithTag("ugc_report_reason:HARASSMENT").assertIsNotSelected()
         composeRule.runOnIdle {
             assertEquals(0, sent.size)
             assertEquals("Samsung QA details", controller.state.value.report?.note)
@@ -76,7 +79,7 @@ class UgcSafetyUiTest {
         composeRule.onNodeWithTag("ugc_report_submit").assertIsDisplayed().assertIsEnabled().performClick()
         composeRule.waitUntil(5_000) { sent.size == 1 }
         composeRule.onNodeWithTag("ugc_report_submit").assertIsNotEnabled()
-        composeRule.onNodeWithTag("ugc_report_reason").performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithTag("ugc_report_reason:SPAM").performScrollTo().assertIsNotEnabled()
         composeRule.onNodeWithText("Receipt:", substring = true).assertDoesNotExist()
         composeRule.runOnIdle { controller.disconnected() }
         composeRule.onNodeWithTag("ugc_report_note").performScrollTo()
@@ -104,11 +107,10 @@ class UgcSafetyUiTest {
         render {
             UgcReportDialog(draft, { _, _, _ -> edits++ }, {}, {})
         }
-        composeRule.onNodeWithTag("ugc_report_reason").performScrollTo().performClick()
-        composeRule.onNodeWithTag("ugc_report_reason:SPAM").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("ugc_report_reason:SPAM").performScrollTo().assertIsDisplayed().assertIsEnabled()
         composeRule.runOnIdle { draft = draft.copy(pending = true) }
-        composeRule.onNodeWithTag("ugc_report_reason:SPAM").assertDoesNotExist()
-        composeRule.onNodeWithTag("ugc_report_reason").assertIsNotEnabled()
+        composeRule.onNodeWithTag("ugc_report_reason:SPAM").assertIsNotEnabled()
+        composeRule.onNodeWithTag("ugc_report_reason:HARASSMENT").assertIsNotEnabled().assertIsSelected()
             .assertTextContains("Harassment / bullying")
         composeRule.runOnIdle { assertEquals(0, edits) }
     }
@@ -161,7 +163,7 @@ class UgcSafetyUiTest {
         composeRule.onNodeWithTag("report:PLAYER_PROFILE:other-player").assertDoesNotExist()
         composeRule.onNodeWithTag("friend_more:other-player").performScrollTo().performClick()
         composeRule.onNodeWithText("REMOVE FRIEND").assertIsDisplayed()
-        composeRule.onNodeWithText("BLOCK").assertIsDisplayed()
+        composeRule.onNodeWithTag("friend_action_block").assertIsDisplayed()
         composeRule.onNodeWithTag("report:PLAYER_PROFILE:other-player").performClick()
         composeRule.runOnIdle {
             assertEquals(UgcTarget(UgcTargetType.PLAYER_PROFILE, friend.userId, friend.displayName), selected)

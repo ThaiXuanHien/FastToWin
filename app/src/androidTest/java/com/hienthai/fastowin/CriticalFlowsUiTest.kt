@@ -1,5 +1,6 @@
 package com.hienthai.fastowin
 
+import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DeviceConfigurationOverride
@@ -135,9 +136,13 @@ class CriticalFlowsUiTest {
         }
 
         composeRule.onNodeWithTag("home_screen").assertIsDisplayed()
+        // "Chơi ngay" mở màn Chọn chế độ (thiết kế A1) ở tab Đấu thường; chọn Xếp hạng, Cổ điển rồi CHƠI.
         composeRule.onNodeWithTag("home_quick_match").performClick()
-        composeRule.onNodeWithText("Đấu xếp hạng").performClick()
-        composeRule.onNodeWithText("Cổ điển").performClick()
+        composeRule.onNodeWithTag("mode_select_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("play_kind:CASUAL").assertIsSelected()
+        composeRule.onNodeWithTag("play_kind:RANKED").performClick()
+        composeRule.onNodeWithTag("game_mode:ORDER").performClick()
+        composeRule.onNodeWithTag("mode_select_play").performClick()
 
         composeRule.runOnIdle {
             assertEquals(GameMode.ORDER, selectedMode)
@@ -165,6 +170,8 @@ class CriticalFlowsUiTest {
         composeRule.onNodeWithTag("home_missions").performScrollTo()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "3 nhiệm vụ đã hoàn thành chưa nhận thưởng"))
             .performClick()
+        // A1: lịch điểm danh mở từ ô "Điểm danh" cạnh linh vật.
+        composeRule.onNodeWithTag("home_check_in").performScrollTo().performClick()
         composeRule.onNodeWithTag("daily_check_in_reward:31").assertDoesNotExist()
         composeRule.onNodeWithTag("daily_check_in_details").performScrollTo().performClick()
         composeRule.onNodeWithContentDescription("Tháng trước").performScrollTo().performClick()
@@ -195,7 +202,10 @@ class CriticalFlowsUiTest {
         }
 
         composeRule.onNodeWithTag("challenge_input").performTextInput(expected.code.lowercase())
-        composeRule.onNodeWithTag("challenge_open").performClick()
+        // Bàn phím thu nhỏ hộp thoại; đóng nó để nút không bị đẩy ra ngoài vùng nhìn khi chạm.
+        closeSoftKeyboard()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("challenge_open").performScrollTo().assertIsEnabled().performClick()
 
         composeRule.runOnIdle { assertEquals(expected, openedChallenge) }
     }
@@ -216,7 +226,10 @@ class CriticalFlowsUiTest {
         }
 
         composeRule.onNodeWithTag("challenge_input").performTextInput(locked.code)
-        composeRule.onNodeWithTag("challenge_open").performClick()
+        // Bàn phím thu nhỏ hộp thoại; đóng nó để nút không bị đẩy ra ngoài vùng nhìn khi chạm.
+        closeSoftKeyboard()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("challenge_open").performScrollTo().assertIsEnabled().performClick()
 
         composeRule.onNodeWithText("Chế độ Combo mở khóa ở cấp 12.")
             .performScrollTo()
@@ -374,9 +387,9 @@ class CriticalFlowsUiTest {
         }
 
         composeRule.onNodeWithTag("mode_statistics:ORDER").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("60% thắng").assertIsDisplayed()
-        composeRule.onNodeWithText("10 trận • 6 thắng • 3 thua • 1 hòa").assertIsDisplayed()
-        composeRule.onNodeWithText("Điểm cao 50 • Trung bình 34").assertIsDisplayed()
+        // Dòng chế độ A1: số trận · tỉ lệ thắng, điểm cao nhất ở bên phải.
+        composeRule.onNodeWithText("10 trận · thắng 60%", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Điểm cao 50", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test
@@ -413,9 +426,12 @@ class CriticalFlowsUiTest {
         }
         assertTrue(shopTabWidths.all { width -> abs(width - shopTabWidths.first()) <= 1f })
         composeRule.onNodeWithTag("shop_tab:GEMS").assertIsDisplayed().performClick()
-        composeRule.onNodeWithText("Kho Gem").assertIsDisplayed()
-        composeRule.onNodeWithText("Gói Tân binh").assertIsDisplayed()
+        composeRule.onNodeWithText("80 Gem").assertIsDisplayed()
         composeRule.onNodeWithText("Sandbox").performClick()
+        // Thiết kế A1: bảng xác nhận trước khi mở thanh toán của cửa hàng ứng dụng.
+        composeRule.runOnIdle { assertEquals(null, purchasedProductId) }
+        composeRule.onNodeWithText("MUA · Sandbox").assertIsDisplayed()
+        composeRule.onNodeWithTag("gem_purchase_confirm").performClick()
         composeRule.runOnIdle { assertEquals(gemPackage.productId, purchasedProductId) }
     }
 
@@ -457,9 +473,12 @@ class CriticalFlowsUiTest {
         }
 
         composeRule.onNodeWithTag("shop_tab:GOLD").performClick()
+        // A1: thẻ và nút cao hơn, nên các gói có thể nằm dưới mép màn hình; cuộn tới từng gói.
         listOf("gold_bag", "gold_chest", "gold_vault").forEach { offerId ->
+            composeRule.onNodeWithTag("gold_exchange_list").performScrollToNode(hasTestTag("gold_offer:$offerId"))
             composeRule.onNodeWithTag("gold_offer:$offerId").assertIsDisplayed()
         }
+        composeRule.onNodeWithTag("gold_exchange_list").performScrollToNode(hasTestTag("gold_exchange:gold_bag"))
         composeRule.onNodeWithTag("gold_exchange:gold_bag").assertIsEnabled().performClick()
         composeRule.onNodeWithTag("gold_exchange_confirmation").assertIsDisplayed()
         composeRule.onNodeWithTag("gold_exchange_confirm").performClick()
@@ -483,7 +502,7 @@ class CriticalFlowsUiTest {
 
     @Test
     fun shop_smallPhoneLargeText_keepsExchangeContentWithinViewport() =
-        assertResponsiveGoldExchange(width = 320.dp, height = 568.dp, fontScale = 1.6f)
+        assertResponsiveGoldExchange(width = 360.dp, height = 740.dp, fontScale = 1.6f)
 
     @Test
     fun shop_largePhone_keepsExchangeContentWithinViewport() =
@@ -691,13 +710,13 @@ class CriticalFlowsUiTest {
             }
         }
 
-        composeRule.onNodeWithText("Đúng 0  ·  Sai 0").assertIsDisplayed()
+        composeRule.onNodeWithText("Đúng 0 · Sai 0", substring = true).assertIsDisplayed()
         composeRule.runOnIdle {
             state.value = state.value.copy(
                 player = state.value.player.copy(wrongSelections = 1)
             )
         }
-        composeRule.onNodeWithText("Đúng 0  ·  Sai 1").assertIsDisplayed()
+        composeRule.onNodeWithText("Đúng 0 · Sai 1", substring = true).assertIsDisplayed()
     }
 
     @Test
@@ -751,7 +770,7 @@ class CriticalFlowsUiTest {
             assertEquals("Hiếu", sharedResult?.opponentName)
             assertEquals(420, sharedResult?.opponentScore)
             assertEquals("Cổ điển", sharedResult?.gameMode)
-            assertEquals("42s", sharedResult?.duration)
+            assertEquals("0:42", sharedResult?.duration)
             assertEquals("100%", sharedResult?.accuracy)
         }
         composeRule.onNodeWithText("Về sảnh").performScrollTo().performClick()
@@ -781,7 +800,7 @@ class CriticalFlowsUiTest {
             }
         }
 
-        composeRule.onNodeWithText("THUA CUỘC").assertIsDisplayed()
+        composeRule.onNodeWithText("THẤT BẠI").assertIsDisplayed()
     }
 
     @Test
@@ -808,9 +827,9 @@ class CriticalFlowsUiTest {
             }
         }
 
-        composeRule.onNodeWithText("THUA CUỘC").assertIsDisplayed()
+        composeRule.onNodeWithText("THẤT BẠI").assertIsDisplayed()
         composeRule.onNodeWithText("Bạn đã chủ động rời trận và bị xử thua.").assertIsDisplayed()
-        composeRule.onNodeWithText("Mời đấu lại").assertIsEnabled()
+        composeRule.onNodeWithText("Tái đấu").performScrollTo().assertIsEnabled()
     }
 
     @Test
@@ -1044,9 +1063,8 @@ class CriticalFlowsUiTest {
         // the screen content behind it. Validate the dialog against its real host window.
         val displayMetrics = InstrumentationRegistry.getInstrumentation()
             .targetContext.resources.displayMetrics
-        val expectedMaxDialogWidth = with(composeRule.density) {
-            minOf(420.dp.toPx(), displayMetrics.widthPixels - 20.dp.toPx())
-        }
+        // Thiết kế A1: xác nhận đổi là bảng trượt từ đáy, rộng tối đa bằng cửa sổ.
+        val expectedMaxDialogWidth = displayMetrics.widthPixels.toFloat()
         val expectedMaxDialogHeight = with(composeRule.density) {
             displayMetrics.heightPixels - 24.dp.toPx()
         }

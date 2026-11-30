@@ -1,5 +1,16 @@
 package com.hienthai.fastowin.ui.components
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.drawBehind
+import com.hienthai.fastowin.ui.theme.A1Palette
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,7 +36,7 @@ import com.hienthai.fastowin.state.ConnectionStatus
 import com.hienthai.fastowin.ui.theme.ArcadePalette
 import kotlinx.coroutines.delay
 
-internal enum class RecoveryNoticeKind { CONNECTING, OFFLINE, RESTORED, UNAVAILABLE }
+enum class RecoveryNoticeKind { CONNECTING, OFFLINE, RESTORED, UNAVAILABLE }
 
 /** Pure timing rules, kept separate from Compose so they can be unit tested. */
 internal object RecoveryNoticeTiming {
@@ -73,41 +84,81 @@ fun ConnectionRecoveryNotice(
     val shown = kind ?: RecoveryNoticeKind.UNAVAILABLE.takeIf {
         connectionStatus == ConnectionStatus.CONNECTED && serviceRecoveryAvailable
     } ?: return
+    // Trượt lên + hiện dần mỗi khi thẻ xuất hiện.
+    val entered = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) { entered.animateTo(1f, androidx.compose.animation.core.tween(220)) }
+    ConnectionRecoveryCard(shown, onReconnect, onReload, onDismiss, onPractice,
+        modifier.graphicsLayer { alpha = entered.value; translationY = (1f - entered.value) * 24.dp.toPx() })
+}
 
-    val (container, accent, icon) = when (shown) {
-        RecoveryNoticeKind.CONNECTING -> Triple(ArcadePalette.Navy800, ArcadePalette.Blue300, null)
-        RecoveryNoticeKind.OFFLINE -> Triple(Color(0xFF3A2A08), ArcadePalette.Gold400, Icons.Rounded.WifiOff)
-        RecoveryNoticeKind.RESTORED -> Triple(ArcadePalette.Mint900, ArcadePalette.Mint400, Icons.Rounded.CheckCircle)
-        RecoveryNoticeKind.UNAVAILABLE -> Triple(ArcadePalette.Navy800, ArcadePalette.Blue300, Icons.Rounded.Info)
+/** Thẻ trạng thái kết nối cho một trạng thái cụ thể (dùng cả cho ảnh chụp thiết kế). */
+@Composable
+fun ConnectionRecoveryCard(
+    shown: RecoveryNoticeKind,
+    onReconnect: () -> Unit,
+    onReload: () -> Unit,
+    onDismiss: () -> Unit,
+    onPractice: (() -> Unit)?,
+    modifier: Modifier = Modifier
+) {
+    // Thiết kế "Thanh trạng thái kết nối" (A1, bản 2): thẻ trắng nổi ở đáy màn, ngay trên thanh điều hướng;
+    // ô icon màu bên trái (vàng = đang kết nối lại, đỏ = ngoại tuyến, xanh lá = đã kết nối lại,
+    // xanh dương = dịch vụ có vấn đề), tiêu đề + gợi ý, nút hành động bên phải. Trượt lên khi hiện.
+    val (accent, icon) = when (shown) {
+        RecoveryNoticeKind.CONNECTING -> A1Palette.Yellow3 to null
+        RecoveryNoticeKind.OFFLINE -> A1Palette.Red2 to Icons.Rounded.WifiOff
+        RecoveryNoticeKind.RESTORED -> A1Palette.Green2 to Icons.Rounded.Wifi
+        RecoveryNoticeKind.UNAVAILABLE -> A1Palette.Blue2 to Icons.Rounded.Info
     }
     BoxWithConstraints(modifier.widthIn(max = 560.dp).fillMaxWidth()) {
         val narrow = maxWidth < 480.dp // Offline copy plus two actions needs about 480 dp on one line.
         Surface(
-            modifier = Modifier.fillMaxWidth().testTag("connection_recovery_notice")
+            modifier = Modifier.fillMaxWidth()
+                .drawBehind {
+                    val r = 20.dp.toPx()
+                    drawRoundRect(A1Palette.Line, topLeft = androidx.compose.ui.geometry.Offset(0f, 5.dp.toPx()), size = size,
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r))
+                }
+                .testTag("connection_recovery_notice")
                 .semantics { liveRegion = LiveRegionMode.Polite },
-            shape = RoundedCornerShape(16.dp),
-            color = container,
-            contentColor = Color.White,
-            border = BorderStroke(1.dp, accent.copy(alpha = 0.55f))
+            shape = RoundedCornerShape(20.dp),
+            color = Color.White,
+            contentColor = A1Palette.Ink,
+            border = BorderStroke(3.dp, A1Palette.Line)
         ) {
-            Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp)) {
+            Column(Modifier.padding(start = 12.dp, end = 10.dp, top = 10.dp, bottom = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (icon == null) {
-                        CircularProgressIndicator(Modifier.size(18.dp), color = accent, strokeWidth = 2.dp)
-                    } else {
-                        Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                    Box(
+                        Modifier.size(42.dp).background(accent, RoundedCornerShape(13.dp))
+                            .border(2.dp, A1Palette.Line, RoundedCornerShape(13.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (icon == null) {
+                            // Mũi tên đồng bộ xoay khi đang kết nối lại.
+                            val spin = androidx.compose.animation.core.rememberInfiniteTransition(label = "reconnect")
+                                .animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(
+                                    androidx.compose.animation.core.tween(1_200, easing = androidx.compose.animation.core.LinearEasing)), label = "spin")
+                            Icon(Icons.Rounded.Sync, contentDescription = null, tint = Color.White,
+                                modifier = Modifier.size(24.dp).graphicsLayer { rotationZ = -spin.value })
+                        } else {
+                            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+                        }
                     }
                     Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(localized(when (shown) {
                             RecoveryNoticeKind.CONNECTING -> TextKey.RecoveryConnecting
                             RecoveryNoticeKind.OFFLINE -> TextKey.RecoveryOffline
                             RecoveryNoticeKind.RESTORED -> TextKey.RecoveryRestored
                             RecoveryNoticeKind.UNAVAILABLE -> TextKey.RecoveryUnavailable
-                        }), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                        if (shown == RecoveryNoticeKind.OFFLINE) {
-                            Text(localized(TextKey.RecoveryOfflineHint), style = MaterialTheme.typography.bodyMedium,
-                                color = Color.White.copy(alpha = 0.82f))
+                        }), style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), fontWeight = FontWeight.ExtraBold, color = A1Palette.Ink)
+                        when (shown) {
+                            RecoveryNoticeKind.OFFLINE -> TextKey.RecoveryOfflineHint
+                            RecoveryNoticeKind.CONNECTING -> TextKey.RecoveryConnectingHint
+                            else -> null
+                        }?.let { hint ->
+                            Text(localized(hint), style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
+                                fontWeight = FontWeight.SemiBold, color = A1Palette.Muted)
                         }
                     }
                     // Wide screens keep every action on one line; a narrow phone moves offline actions
@@ -117,7 +168,7 @@ fun ConnectionRecoveryNotice(
                     }
                 }
                 if (narrow && shown == RecoveryNoticeKind.OFFLINE) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                         NoticeActions(shown, accent, onReconnect, onReload, onDismiss, onPractice)
                     }
                 }
@@ -140,20 +191,18 @@ private fun NoticeActions(
         RecoveryNoticeKind.CONNECTING, RecoveryNoticeKind.OFFLINE -> Row(verticalAlignment = Alignment.CenterVertically) {
             onPractice?.takeIf { shown == RecoveryNoticeKind.OFFLINE }?.let { practice ->
                 TextButton(onClick = practice, modifier = Modifier.heightIn(min = 48.dp).testTag("connection_recovery_practice")) {
-                    Text(localized(TextKey.RecoveryPractice), color = accent)
+                    Text(localized(TextKey.RecoveryPractice), color = A1Palette.Blue2, fontWeight = FontWeight.Bold)
                 }
             }
-            TextButton(onClick = onReconnect, modifier = Modifier.heightIn(min = 48.dp).testTag("connection_recovery_action")) {
-                Text(localized(TextKey.Retry), color = accent, fontWeight = FontWeight.SemiBold)
-            }
+            ArcadeActionButton(localized(TextKey.Retry), onReconnect, style = ArcadeActionStyle.OUTLINE, compact = true,
+                modifier = Modifier.width(IntrinsicSize.Max).testTag("connection_recovery_action"))
         }
         RecoveryNoticeKind.UNAVAILABLE -> Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onReload, modifier = Modifier.heightIn(min = 48.dp).testTag("connection_recovery_action")) {
-                Text(localized(TextKey.RecoveryReload), color = accent, fontWeight = FontWeight.SemiBold)
-            }
+            ArcadeActionButton(localized(TextKey.RecoveryReload), onReload, style = ArcadeActionStyle.OUTLINE, compact = true,
+                modifier = Modifier.width(IntrinsicSize.Max).testTag("connection_recovery_action"))
             IconButton(onClick = onDismiss, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                 .testTag("connection_recovery_dismiss")) {
-                Icon(Icons.Rounded.Close, contentDescription = localized(TextKey.Close), tint = Color.White)
+                Icon(Icons.Rounded.Close, contentDescription = localized(TextKey.Close), tint = A1Palette.Ink)
             }
         }
     }

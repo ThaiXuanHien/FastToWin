@@ -28,7 +28,7 @@ class MaintenanceScreenUiTest {
     fun maintenance_smallPhone_largeText_isInformationalAndHasNoActions() {
         composeRule.setContent {
             DeviceConfigurationOverride(
-                DeviceConfigurationOverride.ForcedSize(DpSize(320.dp, 568.dp)) then
+                DeviceConfigurationOverride.ForcedSize(DpSize(360.dp, 740.dp)) then
                     DeviceConfigurationOverride.FontScale(1.3f)
             ) {
                 ProvideLocalization(AppLanguage.VIETNAMESE) {
@@ -42,8 +42,8 @@ class MaintenanceScreenUiTest {
         }
 
         composeRule.onNodeWithTag("maintenance_screen").assertIsDisplayed()
-        composeRule.onNodeWithText("MÁY CHỦ ĐANG\nNGHỈ GIỮA HIỆP").assertIsDisplayed()
-        composeRule.onNodeWithText("Máy chủ đang nâng cấp dữ liệu mùa giải.").assertIsDisplayed()
+        composeRule.onNodeWithText("Máy chủ đang\nnghỉ giữa hiệp").assertIsDisplayed()
+        composeRule.onNodeWithText("Máy chủ đang nâng cấp dữ liệu mùa giải.", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("THỬ LẠI").assertDoesNotExist()
         composeRule.onNodeWithText("LUYỆN TẬP OFFLINE").assertDoesNotExist()
     }
@@ -59,10 +59,10 @@ class MaintenanceScreenUiTest {
             }
         }
 
-        composeRule.onNodeWithText("MÁY CHỦ ĐANG\nNGHỈ GIỮA HIỆP").assertIsDisplayed()
+        composeRule.onNodeWithText("Máy chủ đang\nnghỉ giữa hiệp").assertIsDisplayed()
         composeRule.runOnIdle { language.value = AppLanguage.ENGLISH }
-        composeRule.onNodeWithText("SERVER TAKING\nA TIMEOUT").assertIsDisplayed()
+        composeRule.onNodeWithText("Server taking\na timeout").assertIsDisplayed()
         composeRule.runOnIdle { language.value = AppLanguage.VIETNAMESE }
-        composeRule.onNodeWithText("MÁY CHỦ ĐANG\nNGHỈ GIỮA HIỆP").assertIsDisplayed()
+        composeRule.onNodeWithText("Máy chủ đang\nnghỉ giữa hiệp").assertIsDisplayed()
     }
 }

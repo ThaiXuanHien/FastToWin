@@ -29,7 +29,7 @@ actual fun rememberResultImageSharer(): ResultImageSharer {
 actual fun rememberTextSharer(): TextSharer {
     val context = LocalContext.current
     return remember(context) {
-        TextSharer { text, title ->
+        TextSharer { text, title, _ ->
             runCatching {
                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"

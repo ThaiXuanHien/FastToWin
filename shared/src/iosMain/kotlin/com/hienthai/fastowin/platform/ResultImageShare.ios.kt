@@ -22,7 +22,7 @@ actual fun rememberResultImageSharer(): ResultImageSharer = remember { IosResult
 
 @Composable
 actual fun rememberTextSharer(): TextSharer = remember {
-    TextSharer { text, _ ->
+    TextSharer { text, _, _ ->
         runCatching {
             presentShareSheet(listOf(text))
         }

@@ -503,12 +503,17 @@ class PostgresClanRepository(
                     "cm.donated_gold, cm.donated_gems, " +
                     "p.display_name, p.player_code, p.avatar_url, " +
                     "COALESCE(s.equipped_frame_id, 'frame_default') AS frame_id, " +
-                    "COALESCE(s.elo_rating, 1000) AS trophies " +
+                    // Cùng quy tắc với Home/Hồ sơ: Elo mùa hiện tại khi đã xong trận định vị, không thì Elo tổng.
+                    "CASE WHEN sr.placement_matches >= ? THEN sr.rating ELSE COALESCE(s.elo_rating, 1000) END AS trophies " +
                     "FROM clan_members cm JOIN profiles p ON cm.user_id = p.user_id " +
                     "LEFT JOIN player_stats s ON cm.user_id = s.user_id " +
+                    "LEFT JOIN season_ratings sr ON sr.user_id = cm.user_id AND sr.season_id = (" +
+                    "SELECT id FROM seasons WHERE CURRENT_TIMESTAMP >= starts_at AND CURRENT_TIMESTAMP < ends_at " +
+                    "ORDER BY starts_at DESC LIMIT 1) " +
                     "WHERE cm.clan_id = ?"
                 ).use {
-                    it.setObject(1, clanUuid)
+                    it.setInt(1, PostgresPlayerProfileRepository.PLACEMENT_MATCHES_REQUIRED)
+                    it.setObject(2, clanUuid)
                     it.executeQuery().use { rs ->
                         while (rs.next()) {
                             members.add(
@@ -531,11 +536,18 @@ class PostgresClanRepository(
                 }
                 val joinRequests = mutableListOf<ClanJoinRequestSnapshot>()
                 connection.prepareStatement(
-                    "SELECT r.user_id, p.display_name, p.player_code, r.requested_at " +
+                    "SELECT r.user_id, p.display_name, p.player_code, r.requested_at, p.avatar_url, " +
+                        "COALESCE(s.equipped_frame_id, 'frame_default') AS frame_id, COALESCE(s.experience_points, 0) AS xp, " +
+                        "CASE WHEN sr.placement_matches >= ? THEN sr.rating ELSE COALESCE(s.elo_rating, 1000) END AS rating " +
                         "FROM clan_join_requests r JOIN profiles p ON p.user_id = r.user_id " +
+                        "LEFT JOIN player_stats s ON s.user_id = r.user_id " +
+                        "LEFT JOIN season_ratings sr ON sr.user_id = r.user_id AND sr.season_id = (" +
+                        "SELECT id FROM seasons WHERE CURRENT_TIMESTAMP >= starts_at AND CURRENT_TIMESTAMP < ends_at " +
+                        "ORDER BY starts_at DESC LIMIT 1) " +
                         "WHERE r.clan_id = ? ORDER BY r.requested_at ASC"
                 ).use {
-                    it.setObject(1, clanUuid)
+                    it.setInt(1, PostgresPlayerProfileRepository.PLACEMENT_MATCHES_REQUIRED)
+                    it.setObject(2, clanUuid)
                     it.executeQuery().use { rs ->
                         while (rs.next()) {
                             joinRequests.add(
@@ -543,7 +555,11 @@ class PostgresClanRepository(
                                     userId = rs.getString("user_id"),
                                     displayName = rs.getString("display_name"),
                                     playerCode = rs.getString("player_code"),
-                                    requestedAtEpochMillis = rs.getTimestamp("requested_at").time
+                                    requestedAtEpochMillis = rs.getTimestamp("requested_at").time,
+                                    avatarId = rs.getString("avatar_url"),
+                                    frameId = rs.getString("frame_id"),
+                                    rating = rs.getInt("rating"),
+                                    level = PlayerProgression.progress(rs.getInt("xp")).level
                                 )
                             )
                         }

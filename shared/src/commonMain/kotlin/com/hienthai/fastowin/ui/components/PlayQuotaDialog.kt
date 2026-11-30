@@ -1,5 +1,7 @@
 package com.hienthai.fastowin.ui.components
 
+import androidx.compose.material.icons.rounded.ConfirmationNumber
+import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,7 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import com.hienthai.fastowin.ui.theme.A1Palette
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -31,9 +33,12 @@ fun PlayQuotaExhaustedDialog(
     onDismiss: () -> Unit
 ) {
     ArcadeDialog(
-        title = localized(TextKey.OnlineQuotaExhaustedTitle).uppercase(),
+        title = localized(TextKey.OnlineQuotaExhaustedTitle),
         subtitle = localized(TextKey.OnlineQuotaExhaustedMessage),
         onDismissRequest = onDismiss,
+        // Thiết kế A1 "Hết lượt chơi": ô vé hồng nhô lên, nút xanh xem quảng cáo, nút trắng đóng.
+        heroIcon = androidx.compose.material.icons.Icons.Rounded.ConfirmationNumber,
+        heroTone = A1HeroTone.PINK,
         modifier = Modifier.testTag("play_quota_dialog")
     ) {
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -50,7 +55,8 @@ fun PlayQuotaExhaustedDialog(
                     modifier = Modifier.fillMaxWidth().testTag("online_quota_dialog_remaining"),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Black,
-                    color = Color.White
+                    color = A1Palette.Ink,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
 
                 if (rewardedAdState.isReady) {
@@ -58,6 +64,7 @@ fun PlayQuotaExhaustedDialog(
                         label = localized(if (rewardedAdState.isPendingVerification) TextKey.RewardedAdVerifyRetry else TextKey.WatchAdForTwoMatches),
                         onClick = onWatchAd,
                         enabled = !rewardedAdState.isLoading && !isClaiming,
+                        icon = androidx.compose.material.icons.Icons.Rounded.SmartDisplay,
                         modifier = Modifier.fillMaxWidth().testTag("watch_rewarded_ad")
                     )
                 } else {
@@ -65,8 +72,10 @@ fun PlayQuotaExhaustedDialog(
                         text = rewardedAdState.error?.let { localized(it) }
                             ?: localized(TextKey.RewardedAdUnavailable),
                         modifier = Modifier.fillMaxWidth().testTag("rewarded_ad_unavailable"),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFFA9BADC)
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = A1Palette.Muted,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                 }
 
@@ -75,14 +84,15 @@ fun PlayQuotaExhaustedDialog(
                     Column(modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag("rewarded_ad_feedback"),
                         verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         feedback.forEach { message ->
-                            Text(text = localized(message), style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface)
+                            Text(text = localized(message), style = MaterialTheme.typography.bodySmall,
+                                color = A1Palette.Ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth())
                         }
                     }
                 }
             }
             ArcadeActionButton(
-                label = localized(TextKey.Close).uppercase(),
+                label = localized(TextKey.Close),
                 onClick = onDismiss,
                 modifier = Modifier.fillMaxWidth().testTag("play_quota_close"),
                 style = ArcadeActionStyle.OUTLINE

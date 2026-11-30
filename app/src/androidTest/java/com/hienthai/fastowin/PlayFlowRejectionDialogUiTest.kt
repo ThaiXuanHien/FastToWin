@@ -39,7 +39,7 @@ class PlayFlowRejectionDialogUiTest {
 
         composeRule.onNodeWithTag("play_flow_rejection_dialog").assertIsDisplayed()
         composeRule.onNodeWithTag("arcade_dialog").assertIsDisplayed()
-        composeRule.onNodeWithText("KHÔNG THỂ TIẾP TỤC").assertIsDisplayed()
+        composeRule.onNodeWithText("Không thể tiếp tục").assertIsDisplayed()
         composeRule.onNodeWithText(message).assertIsDisplayed()
         composeRule.onNodeWithText("ĐẤU GIẢI").assertIsDisplayed().performClick()
 

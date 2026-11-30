@@ -67,14 +67,14 @@ kotlin {
     }
 }
 
-// APP-01: legal pages keep the default host in source; packaging rewrites canonical and
+// APP-01: legal and landing pages keep the default host in source; packaging rewrites canonical and
 // alternate links to FASTTOWIN_PUBLIC_HOST so a domain move needs no HTML edits.
 val legalPublicHost = providers.gradleProperty(com.hienthai.fastowin.build.PublicHost.PROPERTY)
     .map(com.hienthai.fastowin.build.PublicHost::validated)
 tasks.withType<ProcessResources>().configureEach {
     val host = legalPublicHost
     inputs.property("publicHost", host)
-    filesMatching("legal/**/*.html") {
+    filesMatching(listOf("legal/**/*.html", "landing/*.html")) {
         filter { line -> line.replace("https://fasttowin.up.railway.app/", "https://${host.get()}/") }
     }
 }

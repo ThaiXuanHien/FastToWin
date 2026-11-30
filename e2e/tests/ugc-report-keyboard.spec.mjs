@@ -118,9 +118,10 @@ test('report draft survives target tabs, keyboard resize and scrolling', async (
         return box.top >= 0 && box.bottom <= visibleHeight && document.elementFromPoint(x, y) === element;
       }, height), { message: 'Focused editor stays exposed above the keyboard inside the scrolling body' }).toBe(true);
       await expect.poll(async () => {
-        const cancel = await page.getByRole('button', { name: /^hủy$/i }).last().boundingBox();
-        return !!cancel && cancel.height > 0 && cancel.y >= 0 && cancel.y + cancel.height <= height;
-      }, { message: 'Cancel stays reachable above the keyboard without scrolling the entire form' }).toBe(true);
+        // A1 report sheet pins GỬI BÁO CÁO in its footer (there is no Cancel; the scrim closes it).
+        const submit = await tag(page, 'ugc_report_submit').boundingBox();
+        return !!submit && submit.height > 0 && submit.y >= 0 && submit.y + submit.height <= height;
+      }, { message: 'The pinned submit action stays reachable above the keyboard without scrolling the form' }).toBe(true);
     }
     expect(await original.evaluate(element => element.isConnected)).toBe(true);
     expect(await page.evaluate(() => window.__reportBlurCount)).toBe(0);
@@ -146,7 +147,8 @@ test('report draft survives target tabs, keyboard resize and scrolling', async (
     await page.evaluate(() => window.__setReportKeyboardHeight(window.innerHeight));
     await page.screenshot({ path: testInfo.outputPath('report-desktop.png') });
     await note.evaluate(element => element.blur());
-    await click(page, page.getByRole('button', { name: /^hủy$/i }).last());
+    // Close the A1 report sheet by tapping its scrim above the sheet.
+    await page.mouse.click(640, 20);
     await expect(tag(page, 'ugc_report_dialog')).not.toBeAttached();
     await expect(note).not.toBeAttached();
     await expect(backgroundInput).toBeVisible();

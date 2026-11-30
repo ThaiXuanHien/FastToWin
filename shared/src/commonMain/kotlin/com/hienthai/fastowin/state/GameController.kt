@@ -778,6 +778,21 @@ class GameController private constructor(
         }
     }
 
+    /** Thông báo nhanh đã hiện xong: xoá để lần sau cùng câu vẫn hiện lại. */
+    fun consumeNotice(text: String) {
+        _uiState.update { state ->
+            state.copy(
+                socialNotice = state.socialNotice.takeUnless { it == text },
+                tournamentNotice = state.tournamentNotice.takeUnless { it == text },
+                clanNotice = state.clanNotice.takeUnless { it == text }
+            )
+        }
+    }
+
+    fun dismissImportantNotice() {
+        _uiState.update { it.copy(importantNotice = null) }
+    }
+
     fun closeFriends() {
         _uiState.update { it.copy(isFriendsOpen = false, isFriendsLoading = false, error = null) }
     }
@@ -916,8 +931,31 @@ class GameController private constructor(
         scope.launch { sendMessage(ClientMessage.CheckInTournament(tournament.tournamentId)) }
     }
 
+    /** Lỗi đã hiện bằng thông báo nhanh: xoá đúng câu đó (lỗi mới đến sau vẫn giữ). */
+    fun dismissError(message: String) {
+        _uiState.update { if (it.error == message) it.copy(error = null) else it }
+    }
+
+    /** Bấm SẴN SÀNG cho trận giải đang chờ; hiện ngay trên giao diện, server xác nhận bằng TournamentUpdated. */
+    fun readyTournamentMatch(matchId: String) {
+        val state = _uiState.value
+        val tournament = state.tournamentHub.activeTournament ?: return
+        val myId = state.player.id ?: return
+        _uiState.update { current ->
+            current.copy(tournamentHub = current.tournamentHub.copy(activeTournament = tournament.copy(matches = tournament.matches.map {
+                if (it.matchId == matchId && myId !in it.readyPlayerIds) it.copy(readyPlayerIds = it.readyPlayerIds + myId) else it
+            })))
+        }
+        scope.launch { sendMessage(ClientMessage.ReadyTournamentMatch(tournament.tournamentId, matchId)) }
+    }
+
+    /** Giải mà chính người chơi này (chủ giải) vừa huỷ: không cần popup "Giải đấu đã huỷ" báo lại cho họ. */
+    private var selfCancelledTournamentId: String? = null
+
     fun leaveTournament() {
-        val tournamentId = _uiState.value.tournamentHub.activeTournament?.tournamentId ?: return
+        val active = _uiState.value.tournamentHub.activeTournament ?: return
+        val tournamentId = active.tournamentId
+        if (active.hostPlayerId == _uiState.value.player.id) selfCancelledTournamentId = tournamentId
         _uiState.update { it.copy(isTournamentLoading = true, tournamentNotice = null, error = null) }
         scope.launch { sendMessage(ClientMessage.LeaveTournament(tournamentId)) }
     }
@@ -1548,7 +1586,11 @@ class GameController private constructor(
                         clanLoadError = state.clanLoadError.takeIf { previousClanId == message.profile.clanId },
                         clanChat = state.clanChat.takeIf { it.clanId == null || it.clanId == message.profile.clanId }
                             ?: ClanChatState(isVisible = state.clanChat.isVisible),
-                        avatarRevision = state.avatarRevision + 1,
+                        // Phản hồi của thao tác đổi khung/danh hiệu (avatar không đổi) giữ nguyên ảnh, để danh sách
+                        // khung/danh hiệu không tải lại toàn bộ ảnh; mọi lần làm mới hồ sơ khác vẫn làm mới ảnh avatar.
+                        avatarRevision = if (state.equippingCosmeticId != null && !avatarCompleted &&
+                            state.profile?.avatarId == message.profile.avatarId && state.profile?.userId == message.profile.userId
+                        ) state.avatarRevision else state.avatarRevision + 1,
                         player = state.player.copy(
                             name = message.profile.displayName,
                             id = message.profile.userId,
@@ -1883,7 +1925,17 @@ class GameController private constructor(
                             (createdTournamentId != null && activeTournament.tournamentId != createdTournamentId)
                         ) return@update state
                     }
-                    state.copy(tournamentNotice = messageMapper.message(message), isTournamentLoading = false, error = null)
+                    if (message.code == "TOURNAMENT_CANCELLED" && selfCancelledTournamentId != null &&
+                        (message.messageArgs["tournamentId"] == null || message.messageArgs["tournamentId"] == selfCancelledTournamentId)
+                    ) {
+                        selfCancelledTournamentId = null
+                        state.copy(isTournamentLoading = false, error = null)
+                    } else if (message.code == "TOURNAMENT_CANCELLED") {
+                        state.copy(importantNotice = ImportantNotice(ImportantNoticeKind.TOURNAMENT_CANCELLED, messageMapper.message(message)),
+                            isTournamentLoading = false, error = null)
+                    } else {
+                        state.copy(tournamentNotice = messageMapper.message(message), isTournamentLoading = false, error = null)
+                    }
                 }
             }
 
@@ -1973,7 +2025,15 @@ class GameController private constructor(
                 }
             }
             is ServerMessage.ClanActionResult -> {
-                _uiState.update { it.copy(clanNotice = messageMapper.message(message), error = null) }
+                val importantKind = when (message.messageKey) {
+                    TextKey.ClanJoinApprovedNotice.name -> ImportantNoticeKind.CLAN_JOIN_APPROVED
+                    TextKey.ClanJoinRejectedNotice.name -> ImportantNoticeKind.CLAN_JOIN_REJECTED
+                    else -> null
+                }
+                _uiState.update {
+                    if (importantKind != null) it.copy(importantNotice = ImportantNotice(importantKind, messageMapper.message(message)), error = null)
+                    else it.copy(clanNotice = messageMapper.message(message), error = null)
+                }
                 if (message.success) {
                     when (message.action) {
                         "create_clan", "join_clan_approved" -> {
@@ -2194,6 +2254,13 @@ class GameController private constructor(
             return
         }
         if (error.code in CLAN_LOGO_ERROR_CODES) _uiState.update { it.copy(isClanLogoUploading = false) }
+        if (error.code == "INVITE_SENT" && pendingClanInviteCode != null) {
+            // Thành công, không phải lỗi: nút đổi sang "Đã mời", không hiện chữ đỏ.
+            val code = checkNotNull(pendingClanInviteCode)
+            pendingClanInviteCode = null
+            _uiState.update { it.copy(invitedClanPlayerCodes = it.invitedClanPlayerCodes + code, error = null) }
+            return
+        }
         when (error.code) {
             "FRIENDS_PRESENCE_UNAVAILABLE" -> {
                 _uiState.update { state ->
@@ -2594,8 +2661,10 @@ class GameController private constructor(
         _uiState.update { it.copy(isClanOpen = false, clanLoadError = null, viewedLeaderboardClanId = null) }
     }
 
-    fun createClan(name: String, description: String) {
-        scope.launch { sendMessage(ClientMessage.CreateClan(name, description)) }
+    fun createClan(name: String, description: String) = createClan(name, description, null)
+
+    fun createClan(name: String, description: String, logoId: String?) {
+        scope.launch { sendMessage(ClientMessage.CreateClan(name, description, logoId)) }
     }
 
     fun joinClan(clanId: String) {
@@ -2626,7 +2695,12 @@ class GameController private constructor(
         scope.launch { sendMessage(ClientMessage.GetClanList(query)) }
     }
 
+    /** Lời mời vào bang đang chờ server xác nhận (server báo thành công bằng mã INVITE_SENT). */
+    private var pendingClanInviteCode: String? = null
+
     fun inviteToClan(playerCode: String) {
+        pendingClanInviteCode = playerCode
+        _uiState.update { it.copy(error = null) }
         scope.launch { sendMessage(ClientMessage.InviteToClan(playerCode)) }
     }
 

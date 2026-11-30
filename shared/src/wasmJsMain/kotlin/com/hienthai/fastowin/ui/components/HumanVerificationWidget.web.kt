@@ -99,7 +99,7 @@ private fun renderTurnstile(
             const id = window.turnstile.render(container, {
                 sitekey: siteKey,
                 action: action,
-                theme: 'dark',
+                theme: 'light',
                 language: language,
                 retry: 'never',
                 'refresh-expired': 'auto',

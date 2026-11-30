@@ -48,7 +48,8 @@ class LocalizedGameplayUiTest {
         }
 
         composeRule.onNodeWithText("PLAY NOW").assertIsDisplayed()
-        composeRule.onNodeWithText("Explore").assertIsDisplayed()
+        // A1: trang chủ dùng các ô lối tắt thay cho mục "Explore".
+        composeRule.onNodeWithText("Tournament").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -57,7 +58,8 @@ class LocalizedGameplayUiTest {
             LocalizedLobbyScreen(state = lobbyState(LobbyStage.ROOM_BROWSER), isGuest = false)
         }
 
-        composeRule.onNodeWithText("PHÒNG CÔNG KHAI").assertIsDisplayed()
+        // A1: danh sách phòng mở đầu bằng hàng nút Tạo phòng / Nhập mã.
+        composeRule.onNodeWithText("Nhập mã").assertIsDisplayed()
         composeRule.onNodeWithText("Tạo phòng", ignoreCase = true).performScrollTo().assertIsDisplayed()
     }
 
@@ -82,8 +84,9 @@ class LocalizedGameplayUiTest {
             val bounds = "Bắt đầu: $start\nKết thúc: $end\nMúi giờ: $zone"
             composeRule.onNodeWithText(bounds, substring = true).performScrollTo().assertIsDisplayed()
         }
-        assertBounds("22/11/2026 17:44:44.061", "29/11/2026 17:44:48.374", "Giờ Việt Nam (UTC+7)")
-        composeRule.onNodeWithText("Xem sự kiện").performScrollTo().performClick()
+        // Danh sách (thiết kế "Sự kiện thưởng"): sự kiện sắp diễn ra là một dòng có giờ bắt đầu theo múi giờ sự kiện.
+        composeRule.onNodeWithText("Bắt đầu 22/11 17:44").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("reward_event_row:reward").performScrollTo().performClick()
         assertBounds("22/11/2026 17:44:44.061", "29/11/2026 17:44:48.374", "Giờ Việt Nam (UTC+7)")
         composeRule.runOnIdle {
             selected.value = event.copy(
@@ -151,9 +154,9 @@ class LocalizedGameplayUiTest {
             )
         }
 
-        composeRule.onNodeWithText("COMBO x2").assertDoesNotExist()
+        composeRule.onNodeWithText("Combo x2", substring = true).assertDoesNotExist()
         composeRule.runOnIdle { mode.value = GameMode.COMBO }
-        composeRule.onNodeWithText("COMBO x2").assertIsDisplayed()
+        composeRule.onNodeWithText("Combo x2", substring = true).assertIsDisplayed()
     }
 
     @Test
@@ -209,7 +212,7 @@ class LocalizedGameplayUiTest {
         }
 
         composeRule.onNodeWithText("CHIẾN THẮNG!").assertIsDisplayed()
-        composeRule.onNodeWithText("Kết quả trận").assertIsDisplayed()
+        composeRule.onNodeWithText("CHƠI TIẾP").performScrollTo().assertIsDisplayed()
     }
 
     @Test

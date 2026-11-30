@@ -1,6 +1,7 @@
 package com.hienthai.fastowin.ui.components
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -16,6 +17,8 @@ fun RewardedAdAgeDialog(onSelected: (RewardedAdAgeBand?) -> Unit) {
         subtitle = localized(TextKey.RewardedAdAgeMessage),
         onDismissRequest = { onSelected(null) },
         scrollableContent = true,
+        heroIcon = androidx.compose.material.icons.Icons.Rounded.SmartDisplay,
+        heroTone = A1HeroTone.BLUE,
         modifier = Modifier.testTag("rewarded_ad_age_dialog")
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

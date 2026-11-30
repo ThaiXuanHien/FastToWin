@@ -35,6 +35,23 @@ class PostgresClanCreationRulesTest {
     }
 
     @Test
+    fun `clan created with a level one logo starts with that logo and a locked logo is ignored`() = runTest {
+        withPlayers { fixture ->
+            val engine = GameEngine(clanRepository = fixture.repository)
+            val withFlag = fixture.player(gold = 10_000, gems = 100, experience = 1_260)
+            engine.connectAccount(AuthenticatedAccount(UUID.fromString(withFlag), "Logo flag"))
+            engine.handle(withFlag, ClientMessage.CreateClan(uniqueName(), "", logoId = "flag"))
+            assertEquals("flag", fixture.repository.getClanByUserId(withFlag)?.logoId)
+
+            val withLocked = fixture.player(gold = 10_000, gems = 100, experience = 1_260)
+            engine.connectAccount(AuthenticatedAccount(UUID.fromString(withLocked), "Logo locked"))
+            engine.handle(withLocked, ClientMessage.CreateClan(uniqueName(), "", logoId = "dragon"))
+            val clan = fixture.repository.getClanByUserId(withLocked)
+            assertTrue(clan != null && clan.logoId != "dragon")
+        }
+    }
+
+    @Test
     fun `rich level nine player is rejected without clearing pending requests or changing persisted state`() = runTest {
         withPlayers { fixture ->
             val owner = fixture.player(gold = 10_000, gems = 100, experience = 1_260)

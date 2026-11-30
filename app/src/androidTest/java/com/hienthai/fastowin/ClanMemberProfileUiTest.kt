@@ -36,6 +36,8 @@ class ClanMemberProfileUiTest {
         composeRule.setContent { FastToWinTheme { detail(clan.value) } }
         composeRule.onNodeWithTag("clan_detail_list").performScrollToNode(hasTestTag("clan_member:member"))
         composeRule.onNodeWithTag("clan_member:member").performClick()
+        // Bấm thành viên mở bảng "Thao tác thành viên"; "Xem hồ sơ" mới mở hồ sơ.
+        composeRule.onNodeWithTag("clan_member_view_profile").performClick()
         composeRule.onNodeWithTag("clan_member_profile_dialog").assertIsDisplayed()
         composeRule.onNodeWithText("MEMBER01", substring = true).assertIsDisplayed()
         composeRule.onNode(hasTestTag("presence_playing") and hasAnyAncestor(hasTestTag("clan_member_profile_dialog"))).assertIsDisplayed()
@@ -49,7 +51,9 @@ class ClanMemberProfileUiTest {
     @Test
     fun kickControlOpensOnlyRemovalConfirmation() {
         composeRule.setContent { FastToWinTheme { detail(clan()) } }
-        composeRule.onNodeWithTag("clan_detail_list").performScrollToNode(hasTestTag("clan_kick:member"))
+        // Đuổi thành viên nằm trong menu ba chấm của dòng thành viên.
+        composeRule.onNodeWithTag("clan_detail_list").performScrollToNode(hasTestTag("clan_member_menu:member"))
+        composeRule.onNodeWithTag("clan_member_menu:member").performClick()
         composeRule.onNodeWithTag("clan_kick:member").performClick()
         composeRule.onNodeWithTag("kick_clan_member_dialog").assertIsDisplayed()
         composeRule.onNodeWithTag("clan_member_profile_dialog").assertDoesNotExist()
@@ -61,6 +65,8 @@ class ClanMemberProfileUiTest {
         composeRule.setContent { FastToWinTheme { detail(clan.value) } }
         composeRule.onNodeWithTag("clan_detail_list").performScrollToNode(hasTestTag("clan_member:member"))
         composeRule.onNodeWithTag("clan_member:member").performClick()
+        // Bấm thành viên mở bảng "Thao tác thành viên"; "Xem hồ sơ" mới mở hồ sơ.
+        composeRule.onNodeWithTag("clan_member_view_profile").performClick()
         composeRule.onNodeWithTag("clan_member_profile_dialog").assertIsDisplayed()
         composeRule.runOnIdle { clan.value = clan.value.copy(id = "another-clan") }
         composeRule.onNodeWithTag("clan_member_profile_dialog").assertDoesNotExist()

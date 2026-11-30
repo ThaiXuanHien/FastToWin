@@ -1,5 +1,6 @@
 package com.hienthai.fastowin.ui.components
 
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -38,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
@@ -55,6 +57,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.window.Dialog
@@ -62,7 +65,14 @@ import com.hienthai.fastowin.resources.Res
 import com.hienthai.fastowin.resources.fast_to_win_logo_banner
 import com.hienthai.fastowin.localization.TextKey
 import com.hienthai.fastowin.localization.localized
-import com.hienthai.fastowin.ui.theme.ArcadePalette
+import com.hienthai.fastowin.ui.theme.A1Palette
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 
@@ -70,12 +80,16 @@ enum class ArcadeActionStyle {
     PRIMARY,
     GOLD,
     OUTLINE,
-    DANGER
+    DANGER,
+    SUCCESS,
+    SPECIAL
 }
 
 /**
- * CTA chuẩn của giao diện 2D Arcade. Lớp đế màu tạo cảm giác nút nổi mà không làm
- * thay đổi kích thước khi nhấn, vì vậy danh sách không bị giật trên Android/iOS.
+ * Nút 3D chuẩn A1: mặt nút dải màu, viền đậm 3dp và đế đặc phía dưới.
+ * Khi nhấn, mặt nút hạ xuống đúng bằng độ cao đế nên bố cục không bị giật.
+ * Giữ tên/tham số cũ để mọi màn hình dùng lại được: PRIMARY = xanh dương, GOLD = vàng (CTA chính),
+ * OUTLINE = trắng viền navy, DANGER = đỏ; thêm SUCCESS (xanh lá) và SPECIAL (tím).
  */
 @Composable
 fun ArcadeActionButton(
@@ -86,64 +100,67 @@ fun ArcadeActionButton(
     style: ArcadeActionStyle = ArcadeActionStyle.PRIMARY,
     enabled: Boolean = true,
     compact: Boolean = false,
+    /** Nút CTA lớn (vd. CHƠI NGAY): chữ và icon to hơn. */
+    hero: Boolean = false,
+    /** Nút ".btn.lg" của thiết kế (TẠO PHÒNG, TÌM PHÒNG…): chữ viền 24sp. */
+    large: Boolean = false,
+    /** Màu riêng cho icon (vd. icon chia sẻ xanh trên nút trắng); mặc định theo màu chữ. */
+    iconTint: Color? = null,
+    /** Phần tử sau nhãn (vd. đồng vàng ở "ĐIỂM DANH · +200"). */
+    trailing: (@Composable () -> Unit)? = null,
     content: (@Composable RowScope.() -> Unit)? = null
 ) {
-    val shape = RoundedCornerShape(15.dp)
-    val colors = when (style) {
-        ArcadeActionStyle.PRIMARY -> listOf(ArcadePalette.Blue500, ArcadePalette.Blue700)
-        ArcadeActionStyle.GOLD -> listOf(Color(0xFFFFE46D), ArcadePalette.Gold500)
-        ArcadeActionStyle.OUTLINE -> listOf(
-            ArcadePalette.Navy800.copy(alpha = 0.36f),
-            ArcadePalette.Navy900.copy(alpha = 0.36f)
-        )
-        ArcadeActionStyle.DANGER -> listOf(ArcadePalette.Coral400, ArcadePalette.Coral800)
+    val colors = if (!enabled) A1ButtonDefaults.Disabled else when (style) {
+        ArcadeActionStyle.PRIMARY -> A1ButtonDefaults.Blue
+        ArcadeActionStyle.GOLD -> A1ButtonDefaults.Yellow
+        ArcadeActionStyle.OUTLINE -> A1ButtonDefaults.White
+        ArcadeActionStyle.DANGER -> A1ButtonDefaults.Red
+        ArcadeActionStyle.SUCCESS -> A1ButtonDefaults.Green
+        ArcadeActionStyle.SPECIAL -> A1ButtonDefaults.Purple
     }
-    val disabledColors = listOf(Color(0xFF33466F), Color(0xFF27365A))
-    val contentColor = when {
-        !enabled -> Color(0xFF8EA0C7)
-        style == ArcadeActionStyle.GOLD -> ArcadePalette.Ink
-        else -> ArcadePalette.White
-    }
-    val shadowColor = when (style) {
-        ArcadeActionStyle.PRIMARY -> Color(0xFF123994)
-        ArcadeActionStyle.GOLD -> Color(0xFFB56B14)
-        ArcadeActionStyle.OUTLINE -> Color.Transparent
-        ArcadeActionStyle.DANGER -> Color(0xFF761B30)
-    }
-    val border = if (style == ArcadeActionStyle.OUTLINE) {
-        BorderStroke(1.dp, ArcadePalette.OutlineDark)
-    } else {
-        null
-    }
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val depth = if (compact) A1Dimens.SoftDepth else A1Dimens.CardDepth
+    val radius = if (compact) 14.dp else A1Dimens.ButtonRadius
 
-    Box(
+    // CTA lớn "thở" nhẹ (scale 1 → 1.035, chu kỳ 1,8s) như ".breathe" của thiết kế.
+    val breathe = if (hero && enabled) {
+        val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "breathe")
+        t.animateFloat(
+            initialValue = 1f,
+            targetValue = 1.035f,
+            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                androidx.compose.animation.core.RepeatMode.Reverse
+            ),
+            label = "breatheScale"
+        )
+    } else null
+    A1RaisedSurface(
+        colors = colors,
+        radius = radius,
+        depth = depth,
+        pressed = pressed && enabled,
+        shine = (hero || large) && enabled,
         modifier = modifier
-            .height(if (compact) 48.dp else 55.dp)
-            .semantics { if (!enabled) disabled() }
-    ) {
-        if (enabled && shadowColor != Color.Transparent) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(if (compact) 44.dp else 50.dp)
-                    .then(if (compact) Modifier else Modifier.offset(y = 5.dp))
-                    .background(shadowColor, shape)
+            .then(breathe?.let { s -> Modifier.graphicsLayer { scaleX = s.value; scaleY = s.value } } ?: Modifier)
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                if (!enabled) disabled()
+            }
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = enabled,
+                onClick = onClick
             )
-        }
-        Surface(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = Modifier.fillMaxWidth().height(if (compact) 44.dp else 50.dp),
-            shape = shape,
-            color = Color.Transparent,
-            contentColor = contentColor,
-            border = border
-        ) {
+    ) {
+        CompositionLocalProvider(LocalContentColor provides colors.content) {
             Row(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .background(Brush.verticalGradient(if (enabled) colors else disabledColors), shape)
-                    .padding(horizontal = 15.dp),
+                    .fillMaxWidth()
+                    .heightIn(min = if (compact) 44.dp else 50.dp)
+                    .padding(horizontal = if (compact) 12.dp else 18.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
             ) {
@@ -151,15 +168,40 @@ fun ArcadeActionButton(
                     content()
                 } else {
                     icon?.let {
-                        Icon(it, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Box(modifier = Modifier.width(7.dp))
+                        Icon(
+                            it,
+                            contentDescription = null,
+                            tint = iconTint ?: LocalContentColor.current,
+                            modifier = Modifier.size(if (hero) 34.dp else if (compact) 20.dp else 24.dp)
+                        )
+                        Box(modifier = Modifier.width(8.dp))
                     }
-                    Text(
-                        label,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Black,
-                        color = contentColor
-                    )
+                    if ((hero || large) && enabled) {
+                        // CTA lớn: chữ trắng viền đậm theo màu đế (như "CHƠI NGAY" trong thiết kế).
+                        A1OutlinedText(
+                            text = label,
+                            style = (if (hero) MaterialTheme.typography.displayMedium else MaterialTheme.typography.headlineMedium).copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                shadow = a1TextShadow(colors.textShadow)
+                            ),
+                            outline = colors.textShadow ?: colors.border,
+                            outlineWidth = if (hero) 4.dp else 3.dp,
+                            textAlign = TextAlign.Center
+                        )
+                    } else {
+                        Text(
+                            label,
+                            style = (if (hero) MaterialTheme.typography.headlineMedium else if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium)
+                                .copy(shadow = a1TextShadow(colors.textShadow)),
+                            fontWeight = FontWeight.ExtraBold,
+                            color = colors.content,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                    trailing?.let {
+                        Box(modifier = Modifier.width(8.dp))
+                        it()
+                    }
                 }
             }
         }
@@ -173,7 +215,7 @@ fun ArcadeIconHero(
     subtitle: String,
     icon: ImageVector,
     modifier: Modifier = Modifier,
-    accent: Color = ArcadePalette.Violet600,
+    accent: Color = A1Palette.Purple2,
     onIconClick: (() -> Unit)? = null,
     iconContentDescription: String? = null,
     /** An uploaded image shown in the badge instead of [icon]; the icon stays as its fallback. */
@@ -184,13 +226,9 @@ fun ArcadeIconHero(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 142.dp)
-            .background(
-                Brush.linearGradient(
-                    listOf(ArcadePalette.Blue700, accent, ArcadePalette.Coral600.copy(alpha = 0.84f))
-                ),
-                shape
-            )
-            .border(1.dp, ArcadePalette.Blue300.copy(alpha = 0.7f), shape)
+            .a1Card(radius = 24.dp, background = Color.Transparent)
+            .background(Brush.linearGradient(listOf(A1Palette.Blue2, accent)), shape)
+            .border(A1Dimens.Border, A1Palette.Line, shape)
             .padding(18.dp)
     ) {
         val stack = maxWidth < 330.dp || LocalDensity.current.fontScale >= 1.4f
@@ -204,7 +242,7 @@ fun ArcadeIconHero(
                 kicker,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Black,
-                color = Color(0xFFFFE28B)
+                color = A1Palette.Yellow1
             )
             Text(
                 title,
@@ -215,7 +253,7 @@ fun ArcadeIconHero(
             Text(
                 subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = Color(0xFFE5EDFF)
+                color = Color.White
             )
         }
         if (stack) {
@@ -225,10 +263,10 @@ fun ArcadeIconHero(
                     .size(52.dp)
                     .rotate(8f)
                     .background(
-                        Brush.linearGradient(listOf(Color(0xFFFFE36F), Color(0xFFFF8D37))),
+                        Brush.verticalGradient(listOf(A1Palette.Yellow1, A1Palette.Yellow3)),
                         RoundedCornerShape(18.dp)
                     )
-                    .border(2.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(18.dp))
+                    .border(A1Dimens.Border, A1Palette.Line, RoundedCornerShape(18.dp))
                     .then(
                         if (onIconClick == null) Modifier else Modifier.clickable(onClick = onIconClick)
                     ),
@@ -237,7 +275,7 @@ fun ArcadeIconHero(
                 if (iconImageUrl.isBlank()) Icon(
                     icon,
                     contentDescription = iconContentDescription,
-                    tint = ArcadePalette.Navy800,
+                    tint = A1Palette.YellowBorder,
                     modifier = Modifier.size(30.dp)
                 ) else NetworkImage(
                     iconImageUrl,
@@ -245,7 +283,7 @@ fun ArcadeIconHero(
                     contentDescription = iconContentDescription,
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop
                 ) {
-                    Icon(icon, contentDescription = iconContentDescription, tint = ArcadePalette.Navy800,
+                    Icon(icon, contentDescription = iconContentDescription, tint = A1Palette.YellowBorder,
                         modifier = Modifier.size(30.dp))
                 }
             }
@@ -256,10 +294,10 @@ fun ArcadeIconHero(
                     .size(76.dp)
                     .rotate(8f)
                     .background(
-                        Brush.linearGradient(listOf(Color(0xFFFFE36F), Color(0xFFFF8D37))),
+                        Brush.verticalGradient(listOf(A1Palette.Yellow1, A1Palette.Yellow3)),
                         RoundedCornerShape(23.dp)
                     )
-                    .border(2.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(23.dp))
+                    .border(A1Dimens.Border, A1Palette.Line, RoundedCornerShape(23.dp))
                     .then(
                         if (onIconClick == null) Modifier else Modifier.clickable(onClick = onIconClick)
                     ),
@@ -268,7 +306,7 @@ fun ArcadeIconHero(
                 if (iconImageUrl.isBlank()) Icon(
                     icon,
                     contentDescription = iconContentDescription,
-                    tint = ArcadePalette.Navy800,
+                    tint = A1Palette.YellowBorder,
                     modifier = Modifier.size(40.dp)
                 ) else NetworkImage(
                     iconImageUrl,
@@ -276,7 +314,7 @@ fun ArcadeIconHero(
                     contentDescription = iconContentDescription,
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop
                 ) {
-                    Icon(icon, contentDescription = iconContentDescription, tint = ArcadePalette.Navy800,
+                    Icon(icon, contentDescription = iconContentDescription, tint = A1Palette.YellowBorder,
                         modifier = Modifier.size(40.dp))
                 }
             }
@@ -293,18 +331,28 @@ fun ArcadeDialog(
     showCloseButton: Boolean = false,
     scrollableContent: Boolean = false,
     fixedActions: (@Composable () -> Unit)? = null,
+    /** Ô icon lớn nhô lên mép trên (thiết kế A1 cho nhập mã, phòng riêng…); khi có, tiêu đề căn giữa. */
+    heroIcon: ImageVector? = null,
+    heroTone: A1HeroTone = A1HeroTone.PURPLE,
+    /** Nội dung nhô lên mép trên thay cho ô icon (vd. avatar thành viên chiếm nửa trên nền trắng). */
+    heroContent: (@Composable () -> Unit)? = null,
+    heroOverlap: androidx.compose.ui.unit.Dp = 44.dp,
     content: @Composable () -> Unit
 ) {
+    val centered = heroIcon != null || heroContent != null
+    val overlap = if (heroContent != null) heroOverlap else 44.dp
     Dialog(
         onDismissRequest = onDismissRequest,
         properties = arcadeDialogProperties()
     ) {
         NativeDialogInputScope {
+ androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().dismissKeyboardOnTapOutside()) {
             BoxWithConstraints(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 12.dp),
                 contentAlignment = Alignment.Center
             ) {
-                val dialogMaxHeight = (maxHeight - 24.dp).coerceAtLeast(240.dp)
+                val dialogMaxHeight = (maxHeight - 24.dp - if (centered) overlap else 0.dp).coerceAtLeast(240.dp)
+                Box(Modifier.padding(top = if (centered) overlap else 0.dp)) {
                 Surface(
                     modifier = modifier
                         .widthIn(max = 420.dp)
@@ -313,20 +361,18 @@ fun ArcadeDialog(
                         .imePadding(),
                     shape = RoundedCornerShape(24.dp),
                     color = Color.Transparent,
-                    contentColor = Color.White,
-                    border = BorderStroke(1.dp, Color(0xFF5680CA)),
-                    shadowElevation = 14.dp
+                    contentColor = A1Palette.Ink,
+                    shadowElevation = 0.dp
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("arcade_dialog")
-                            .background(
-                                Brush.verticalGradient(listOf(Color(0xFF123269), Color(0xFF091D43)))
-                            )
+                            .a1Card(radius = 24.dp)
                             .then(if (scrollableContent && fixedActions == null) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                            .padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                            .padding(start = 18.dp, end = 18.dp, bottom = 18.dp, top = if (centered) overlap + 10.dp else 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start
                     ) {
                         if (showCloseButton) {
                             Row(
@@ -344,17 +390,23 @@ fun ArcadeDialog(
                                     onClick = onDismissRequest,
                                     modifier = Modifier.size(48.dp).testTag("arcade_dialog_close")
                                 ) {
-                                    Icon(Icons.Rounded.Close, contentDescription = localized(TextKey.Close))
+                                    Icon(Icons.Rounded.Close, contentDescription = localized(TextKey.Close), tint = A1Palette.Line)
                                 }
                             }
-                        } else {
-                            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                        } else if (title.isNotEmpty()) {
+                            Text(
+                                title,
+                                style = if (centered) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Black,
+                                textAlign = if (centered) TextAlign.Center else null
+                            )
                         }
                         subtitle?.let {
                             Text(
                                 it,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFFA9BADC)
+                                style = if (centered) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
+                                color = if (centered) A1Palette.Ink else A1Palette.Muted,
+                                textAlign = if (centered) TextAlign.Center else null
                             )
                         }
                         if (fixedActions != null) {
@@ -367,8 +419,12 @@ fun ArcadeDialog(
                         } else content()
                     }
                 }
+                heroIcon?.let { A1HeroIcon(it, heroTone, Modifier.align(Alignment.TopCenter).offset(y = (-44).dp)) }
+                heroContent?.let { hero -> Box(Modifier.align(Alignment.TopCenter).offset(y = -overlap)) { hero() } }
+                }
             }
         }
+}
     }
 }
 
@@ -380,13 +436,15 @@ fun ArcadeSegmentedControl(
     onSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
     enabled: (Int) -> Boolean = { true },
-    itemTestTag: (Int) -> String? = { null }
+    itemTestTag: (Int) -> String? = { null },
+    /** Cỡ chữ riêng từng nhãn (vd. lựa chọn Cỡ chữ: Nhỏ/Vừa/Lớn to dần). */
+    labelFontSizes: List<androidx.compose.ui.unit.TextUnit>? = null
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(ArcadePalette.Navy900, RoundedCornerShape(16.dp))
-            .border(1.dp, ArcadePalette.OutlineDark, RoundedCornerShape(16.dp))
+            .background(A1Palette.SurfaceAlt, RoundedCornerShape(16.dp))
+            .border(A1Dimens.Border, A1Palette.Line, RoundedCornerShape(16.dp))
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -403,15 +461,16 @@ fun ArcadeSegmentedControl(
                         this.selected = selected
                         role = Role.Tab
                     }
-                    .then(itemTestTag(index)?.let { Modifier.testTag(it) } ?: Modifier),
+                    .then(itemTestTag(index)?.let { Modifier.testTag(it) } ?: Modifier)
+                    .then(if (selected) Modifier.a1SegmentSelected() else Modifier),
                 shape = RoundedCornerShape(12.dp),
-                color = if (selected) ArcadePalette.Blue600 else Color.Transparent,
+                color = Color.Transparent,
                 contentColor = when {
-                    !itemEnabled -> Color(0xFF657AA8)
-                    selected -> Color.White
-                    else -> ArcadePalette.Blue100
+                    !itemEnabled -> A1Palette.Muted.copy(alpha = 0.6f)
+                    selected -> A1SegmentSelectedText
+                    else -> A1Palette.Muted
                 },
-                shadowElevation = if (selected) 3.dp else 0.dp
+                shadowElevation = 0.dp
             ) {
                 Box(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
@@ -419,7 +478,8 @@ fun ArcadeSegmentedControl(
                 ) {
                     Text(
                         label,
-                        style = MaterialTheme.typography.labelMedium,
+                        style = labelFontSizes?.getOrNull(index)?.let { MaterialTheme.typography.labelMedium.copy(fontSize = it) }
+                            ?: MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Black,
                         textAlign = TextAlign.Center,
                         maxLines = 1
@@ -447,8 +507,8 @@ fun ArcadeScrollableSegmentedControl(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(ArcadePalette.Navy900, RoundedCornerShape(16.dp))
-            .border(1.dp, ArcadePalette.OutlineDark, RoundedCornerShape(16.dp))
+            .background(A1Palette.SurfaceAlt, RoundedCornerShape(16.dp))
+            .border(A1Dimens.Border, A1Palette.Line, RoundedCornerShape(16.dp))
             .horizontalScroll(rememberScrollState())
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -466,15 +526,16 @@ fun ArcadeScrollableSegmentedControl(
                         this.selected = selected
                         role = Role.Tab
                     }
-                    .then(itemTestTag(index)?.let { Modifier.testTag(it) } ?: Modifier),
+                    .then(itemTestTag(index)?.let { Modifier.testTag(it) } ?: Modifier)
+                    .then(if (selected) Modifier.a1SegmentSelected() else Modifier),
                 shape = RoundedCornerShape(12.dp),
-                color = if (selected) ArcadePalette.Blue600 else Color.Transparent,
+                color = Color.Transparent,
                 contentColor = when {
-                    !itemEnabled -> Color(0xFF657AA8)
-                    selected -> Color.White
-                    else -> ArcadePalette.Blue100
+                    !itemEnabled -> A1Palette.Muted.copy(alpha = 0.6f)
+                    selected -> A1SegmentSelectedText
+                    else -> A1Palette.Muted
                 },
-                shadowElevation = if (selected) 3.dp else 0.dp
+                shadowElevation = 0.dp
             ) {
                 Box(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -492,6 +553,22 @@ fun ArcadeScrollableSegmentedControl(
         }
     }
 }
+
+/** Chữ trên tab đang chọn (".seg>span.on" của thiết kế). */
+private val A1SegmentSelectedText = Color(0xFF5A2B00)
+
+/**
+ * Tab đang chọn dạng khối 3D vàng: dải vàng y1→y2, viền nâu 2dp và đế 3dp (".seg>span.on" của thiết kế).
+ * Đế vẽ ngoài vùng cắt của Surface nên vẫn thấy dưới mặt tab.
+ */
+private fun Modifier.a1SegmentSelected(): Modifier = this
+    // Đế vẽ tràn 3dp xuống dưới (trong lề 4dp của thanh) để tab chọn vẫn cao 48dp như các tab khác.
+    .drawBehind {
+        val r = 12.dp.toPx()
+        drawRoundRect(A1Palette.YellowDeep, topLeft = Offset(0f, 3.dp.toPx()), size = size, cornerRadius = androidx.compose.ui.geometry.CornerRadius(r))
+    }
+    .background(Brush.verticalGradient(listOf(Color(0xFFFFE066), Color(0xFFFFC21A))), RoundedCornerShape(12.dp))
+    .border(2.dp, Color(0xFF7A3D00), RoundedCornerShape(12.dp))
 
 const val DEFAULT_ARCADE_PAGE_SIZE = 20
 
@@ -529,87 +606,47 @@ fun ArcadeChoiceChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    leadingIcon: ImageVector? = null
 ) {
+    // ".chip" của thiết kế: viên thuốc trắng viền navy 2dp; chip đang chọn nền navy chữ trắng.
     Surface(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.heightIn(min = 44.dp),
-        shape = RoundedCornerShape(12.dp),
-        color = if (selected) Color(0xFF1E5DEA) else Color(0xFF102B60),
-        contentColor = if (enabled) Color.White else Color(0xFF657AA8),
-        border = BorderStroke(
-            1.dp,
-            if (selected) Color(0xFF79ABFF) else Color(0xFF34578F)
-        ),
-        shadowElevation = if (selected) 3.dp else 0.dp
+        modifier = modifier.heightIn(min = 40.dp).semantics { this.selected = selected },
+        shape = RoundedCornerShape(20.dp),
+        color = if (selected) A1Palette.Ink else Color.White,
+        contentColor = when {
+            !enabled -> A1Palette.Muted.copy(alpha = 0.6f)
+            selected -> Color.White
+            else -> A1Palette.Ink
+        },
+        border = BorderStroke(2.dp, if (enabled) A1Palette.Line else A1Palette.SurfaceAlt2),
+        shadowElevation = 0.dp
     ) {
-        Box(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-            contentAlignment = Alignment.Center
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Black)
+            leadingIcon?.let { Icon(it, contentDescription = null, modifier = Modifier.size(16.dp)) }
+            Text(
+                label,
+                style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp, lineHeight = 18.sp),
+                fontWeight = FontWeight.ExtraBold
+            )
         }
     }
 }
 
-/** Static arcade backdrop: decorative only, so it remains comfortable with reduced motion enabled. */
+/** Nền chung của mọi màn hình: trời xanh A1 (tĩnh, an toàn với giảm chuyển động). */
 @Composable
 fun ArcadeBackdrop(
     modifier: Modifier = Modifier,
-    darkBackdrop: Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f,
+    showHills: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val backdropColors = if (darkBackdrop) {
-        listOf(Color(0xFF071837), Color(0xFF06132F), Color(0xFF071A3B))
-    } else {
-        listOf(Color(0xFFF5F8FF), Color(0xFFE9F1FF), Color(0xFFF8FAFF))
-    }
-    Box(
-        modifier = modifier.background(
-            Brush.verticalGradient(backdropColors)
-        )
-    ) {
-        Canvas(Modifier.fillMaxSize()) {
-            drawRect(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        Color(0xFF7B4DE8).copy(alpha = if (darkBackdrop) 0.20f else 0.10f),
-                        Color.Transparent
-                    ),
-                    center = Offset(size.width, 0f),
-                    radius = size.maxDimension * 0.72f
-                )
-            )
-            drawRect(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        Color(0xFF2F83FF).copy(alpha = if (darkBackdrop) 0.15f else 0.09f),
-                        Color.Transparent
-                    ),
-                    center = Offset(0f, size.height * 0.38f),
-                    radius = size.maxDimension * 0.58f
-                )
-            )
-            val step = 22.dp.toPx()
-            val grid = if (darkBackdrop) {
-                Color.White.copy(alpha = 0.035f)
-            } else {
-                Color(0xFF31588E).copy(alpha = 0.055f)
-            }
-            var x = 0f
-            while (x <= size.width) {
-                drawLine(grid, Offset(x, 0f), Offset(x, size.height), 1f)
-                x += step
-            }
-            var y = 0f
-            while (y <= size.height) {
-                drawLine(grid, Offset(0f, y), Offset(size.width, y), 1f)
-                y += step
-            }
-        }
-        content()
-    }
+    A1SkyBackdrop(modifier = modifier, showHills = showHills, content = content)
 }
 
 @Composable
@@ -618,15 +655,10 @@ fun ArcadePanel(
     accent: Color = MaterialTheme.colorScheme.primary,
     content: @Composable () -> Unit
 ) {
-    Surface(
-        modifier = modifier,
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.42f)),
-        shadowElevation = 2.dp,
-        content = content
-    )
+    // [accent] giữ lại cho tương thích; thẻ A1 luôn viền navy để thống nhất.
+    Box(modifier = modifier.a1Card()) {
+        CompositionLocalProvider(LocalContentColor provides A1Palette.Ink) { content() }
+    }
 }
 
 @Composable
@@ -641,7 +673,7 @@ fun ArcadeBrandLockup(modifier: Modifier = Modifier, compact: Boolean = false) {
             .fillMaxWidth()
             .aspectRatio(3f)
             .clip(shape)
-            .border(2.dp, ArcadePalette.Blue300.copy(alpha = 0.7f), shape)
+            .border(A1Dimens.Border, A1Palette.Line, shape)
     )
 }
 
@@ -793,17 +825,17 @@ fun ArcadeEmptyState(
 @Composable
 fun ArcadeRankBadge(rank: Int, modifier: Modifier = Modifier) {
     val color = when (rank) {
-        1 -> ArcadePalette.Gold400
-        2 -> ArcadePalette.Silver400
-        3 -> ArcadePalette.Bronze400
-        else -> MaterialTheme.colorScheme.primaryContainer
+        1 -> A1Palette.Gold
+        2 -> Color(0xFFD5DEEA)
+        3 -> Color(0xFFF0A868)
+        else -> A1Palette.SurfaceAlt
     }
-    val contentColor = if (rank in 1..3) ArcadePalette.Navy950 else MaterialTheme.colorScheme.onPrimaryContainer
+    val contentColor = A1Palette.Ink
     Surface(
         modifier = modifier.size(24.dp),
         shape = CircleShape,
         color = color,
-        border = BorderStroke(2.dp, Color.White.copy(alpha = 0.48f))
+        border = BorderStroke(2.dp, A1Palette.Line)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(

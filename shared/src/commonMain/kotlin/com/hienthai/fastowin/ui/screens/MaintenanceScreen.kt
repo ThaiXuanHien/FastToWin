@@ -1,244 +1,209 @@
 package com.hienthai.fastowin.ui.screens
 
-import androidx.compose.foundation.BorderStroke
+import com.hienthai.fastowin.ui.components.a1ShadowOffset
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.Build
-import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Construction
+import androidx.compose.material.icons.rounded.WatchLater
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.hienthai.fastowin.data.network.maintenanceBangkokTime
 import com.hienthai.fastowin.localization.TextKey
 import com.hienthai.fastowin.localization.localized
+import com.hienthai.fastowin.platform.epochMillis
+import com.hienthai.fastowin.ui.components.A1SkyBackdrop
+import com.hienthai.fastowin.ui.components.A1Tag
+import com.hienthai.fastowin.ui.components.A1TagTone
 import com.hienthai.fastowin.ui.components.SystemBackHandler
-import com.hienthai.fastowin.ui.layout.ResponsiveScreen
-import com.hienthai.fastowin.ui.theme.ArcadePalette
+import com.hienthai.fastowin.ui.components.TiaMascot
+import com.hienthai.fastowin.ui.components.TiaMood
+import com.hienthai.fastowin.ui.components.a1Card
+import com.hienthai.fastowin.ui.components.a1TrimTextBox
+import com.hienthai.fastowin.ui.components.a1StandHills
+import com.hienthai.fastowin.ui.components.drawLightRays
+import com.hienthai.fastowin.ui.theme.A1Palette
+import kotlinx.coroutines.delay
 
 /**
  * Full-screen lock shown only after the server explicitly reports planned
  * maintenance. Connection failures are not a maintenance signal.
+ *
+ * Thiết kế A1 "Bảo trì": nhãn vàng ĐANG BẢO TRÌ, Tia giữa hai bánh răng, tiêu đề + mô tả,
+ * thẻ "Dự kiến mở lại" (khi máy chủ báo giờ) và ghi chú trắng ở đáy.
  */
 @Composable
 fun MaintenanceScreen(
     message: String? = null,
     modifier: Modifier = Modifier,
     expectedEndEpochMillis: Long? = null,
-    statusReachable: Boolean = true
+    statusReachable: Boolean = true,
+    /** Đồng hồ cho phần "còn x phút" (ảnh chụp test truyền giá trị cố định). */
+    nowEpochMillis: (() -> Long)? = null
 ) {
     SystemBackHandler(enabled = true, onBack = {})
 
-    ResponsiveScreen(
-        modifier = modifier.fillMaxSize().testTag("maintenance_screen"),
-        maxContentWidth = 520.dp
-    ) { contentModifier ->
-        BoxWithConstraints(modifier = contentModifier.fillMaxSize()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .heightIn(min = maxHeight)
-                    .padding(vertical = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-            Surface(
-                shape = RoundedCornerShape(100.dp),
-                color = ArcadePalette.Gold500.copy(alpha = 0.16f),
-                border = BorderStroke(1.dp, ArcadePalette.Gold500.copy(alpha = 0.55f))
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        Icons.Rounded.Build,
-                        contentDescription = null,
-                        tint = ArcadePalette.Gold500,
-                        modifier = Modifier.size(18.dp)
-                    )
+    A1SkyBackdrop(modifier.fillMaxSize().testTag("maintenance_screen"), showHills = false) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .a1StandHills()
+                .drawBehind { drawLightRays(Offset(size.width / 2f, 250.dp.toPx()), 320.dp.toPx()) }
+        )
+        StatusScreenLayout(
+            badge = { A1Tag(text = localized(TextKey.MaintenanceBadge), tone = A1TagTone.YELLOW, medium = true, icon = Icons.Rounded.Construction) },
+            contentTop = 120.dp,
+            content = {
+                MaintenanceIllustration()
+                Text(
+                    text = localized(TextKey.MaintenanceTitle),
+                    style = MaterialTheme.typography.headlineLarge.copy(fontSize = 34.sp, lineHeight = 37.sp),
+                    color = A1Palette.Ink,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 16.dp).a1TrimTextBox(top = 10.dp, bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }
+                )
+                val body = message?.takeIf { it.isNotBlank() } ?: localized(TextKey.MaintenanceDefaultMessage)
+                Text(
+                    text = "$body ${localized(TextKey.MaintenanceNoAction)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = A1Palette.Ink,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+                expectedEndEpochMillis?.let { end -> ReopenCard(end, nowEpochMillis ?: ::epochMillis) }
+                if (!statusReachable) {
                     Text(
-                        localized(TextKey.MaintenanceBadge),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = ArcadePalette.Gold500,
-                        fontWeight = FontWeight.Black
+                        localized(TextKey.MaintenanceRecheckUnavailable),
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
+                        fontWeight = FontWeight.SemiBold,
+                        color = A1Palette.YellowDeep,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 12.dp)
                     )
                 }
+            },
+            actions = {
+                Text(
+                    localized(TextKey.MaintenanceAutoResume),
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 12.5.sp,
+                        shadow = Shadow(A1Palette.GreenDeep, a1ShadowOffset(2.dp), 0f)
+                    ),
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    textAlign = TextAlign.Center
+                )
             }
+        )
+    }
+}
 
-            Spacer(Modifier.height(22.dp))
-            MaintenanceIllustration()
-            Spacer(Modifier.height(22.dp))
+/** Tia (vui) với bánh răng vàng lớn và bánh răng tím nhỏ quay chậm. */
+@Composable
+private fun MaintenanceIllustration() {
+    val spin = rememberInfiniteTransition(label = "maintenance_gears")
+    val angle by spin.animateFloat(0f, 360f, infiniteRepeatable(tween(6_000, easing = LinearEasing), RepeatMode.Restart), label = "gear")
+    Box(Modifier.size(width = 170.dp, height = 150.dp).clearAndSetSemantics { }) {
+        TiaMascot(TiaMood.HAPPY, size = 120.dp, modifier = Modifier.offset(x = 25.dp, y = 12.dp))
+        Gear(58.dp, A1Palette.Yellow2, Color(0xFF7A3D00), Modifier.align(Alignment.TopEnd).graphicsLayer { rotationZ = angle })
+        Gear(40.dp, A1Palette.Purple2, A1Palette.PurpleDeep, Modifier.align(Alignment.BottomStart).graphicsLayer { rotationZ = -angle * 1.5f })
+    }
+}
 
+/** Bánh răng có viền: vẽ biểu tượng màu viền lớn hơn một chút rồi biểu tượng màu chính lên trên. */
+@Composable
+private fun Gear(size: Dp, fill: Color, edge: Color, modifier: Modifier) {
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        Icon(Icons.Rounded.Settings, contentDescription = null, tint = edge, modifier = Modifier.size(size))
+        Icon(Icons.Rounded.Settings, contentDescription = null, tint = fill, modifier = Modifier.size(size - 6.dp))
+    }
+}
+
+/** Thẻ nhẹ: ô đồng hồ vàng + "Dự kiến mở lại" / "21:30 · còn 25 phút" (giờ Việt Nam). */
+@Composable
+private fun ReopenCard(endEpochMillis: Long, clock: () -> Long) {
+    val now by produceState(clock(), endEpochMillis) {
+        while (true) {
+            delay(30_000)
+            value = clock()
+        }
+    }
+    val time = maintenanceBangkokTime(endEpochMillis).takeLast(5)
+    val minutesLeft = ((endEpochMillis - now + 59_999) / 60_000).toInt()
+    Row(
+        Modifier
+            .padding(top = 18.dp)
+            .a1Card(radius = 18.dp, depth = 3.dp)
+            .padding(horizontal = 18.dp, vertical = 12.dp)
+            .testTag("maintenance_reopen"),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        StatusIconTile(Icons.Rounded.WatchLater, A1Palette.Yellow2, Color(0xFF6A3300))
+        Column {
             Text(
-                text = localized(TextKey.MaintenanceTitle),
-                style = MaterialTheme.typography.headlineLarge,
-                color = Color.White,
-                fontWeight = FontWeight.Black,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-            )
-
-            if (expectedEndEpochMillis != null) Text(
-                localized(TextKey.MaintenanceExpectedEnd, "time" to maintenanceBangkokTime(expectedEndEpochMillis)),
-                modifier = Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodySmall,
-                color = ArcadePalette.Blue100, textAlign = TextAlign.Center
-            )
-            if (!statusReachable) Text(
-                localized(TextKey.MaintenanceRecheckUnavailable), modifier = Modifier.padding(top = 12.dp),
-                style = MaterialTheme.typography.bodySmall, color = ArcadePalette.Gold500, textAlign = TextAlign.Center
+                localized(TextKey.MaintenanceReopenLabel),
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
+                fontWeight = FontWeight.Bold,
+                color = A1Palette.Muted
             )
             Text(
-                text = message?.takeIf { it.isNotBlank() }
-                    ?: localized(TextKey.MaintenanceDefaultMessage),
-                modifier = Modifier.padding(top = 12.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = ArcadePalette.Blue100.copy(alpha = 0.86f),
-                textAlign = TextAlign.Center
+                text = if (minutesLeft > 0) localized(TextKey.MaintenanceReopenValue, "time" to time, "minutes" to minutesLeft) else time,
+                style = MaterialTheme.typography.headlineSmall,
+                color = A1Palette.Ink
             )
-
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 20.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    color = ArcadePalette.Navy800.copy(alpha = 0.9f),
-                    border = BorderStroke(1.dp, ArcadePalette.OutlineDark)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            Icons.Rounded.Schedule,
-                            contentDescription = null,
-                            tint = ArcadePalette.Mint400,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                localized(TextKey.MaintenanceAutoResume),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                localized(TextKey.MaintenanceNoAction),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = ArcadePalette.Blue100.copy(alpha = 0.72f)
-                            )
-                        }
-                    }
-                }
-            }
         }
     }
 }
 
+/** Ô biểu tượng 40dp bo 12dp viền navy 2dp (".ico"). */
 @Composable
-private fun MaintenanceIllustration() {
-    val shape = RoundedCornerShape(30.dp)
+internal fun StatusIconTile(icon: ImageVector, background: Color, tint: Color) {
     Box(
-        modifier = Modifier
-            .size(176.dp)
-            .background(
-                Brush.linearGradient(
-                    listOf(ArcadePalette.Blue700, ArcadePalette.Violet600, ArcadePalette.Coral600)
-                ),
-                shape
-            )
-            .border(2.dp, ArcadePalette.Blue300.copy(alpha = 0.72f), shape),
+        Modifier
+            .size(40.dp)
+            .background(background, RoundedCornerShape(12.dp))
+            .border(2.dp, A1Palette.Line, RoundedCornerShape(12.dp)),
         contentAlignment = Alignment.Center
     ) {
-        Box(
-            modifier = Modifier
-                .size(116.dp)
-                .rotate(-4f)
-                .background(ArcadePalette.Navy900, RoundedCornerShape(24.dp))
-                .border(2.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(24.dp))
-                .padding(18.dp)
-        ) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(9.dp)
-            ) {
-                repeat(3) { index ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .background(ArcadePalette.Navy700, RoundedCornerShape(8.dp))
-                            .padding(horizontal = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Box(
-                            Modifier
-                                .size(7.dp)
-                                .background(
-                                    if (index == 1) ArcadePalette.Gold500 else ArcadePalette.Mint400,
-                                    CircleShape
-                                )
-                        )
-                        Box(
-                            Modifier
-                                .height(4.dp)
-                                .weight(1f)
-                                .background(ArcadePalette.Blue300.copy(alpha = 0.6f), CircleShape)
-                        )
-                    }
-                }
-            }
-        }
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(16.dp)
-                .size(46.dp)
-                .rotate(9f)
-                .background(ArcadePalette.Gold500, RoundedCornerShape(14.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                Icons.Rounded.Bolt,
-                contentDescription = null,
-                tint = ArcadePalette.Navy900,
-                modifier = Modifier.size(30.dp)
-            )
-        }
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
     }
 }

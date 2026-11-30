@@ -4,9 +4,11 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-const val PROTOCOL_VERSION = 46
+const val PROTOCOL_VERSION = 47
 const val MIN_COMPATIBLE_PROTOCOL_VERSION = 38
 const val TOURNAMENT_REWARD_PROTOCOL_VERSION = 45
+/** From this version clients show the SẴN SÀNG step before tournament matches after round 1. */
+const val TOURNAMENT_READY_PROTOCOL_VERSION = 47
 
 fun isCompatibleProtocolVersion(version: Int): Boolean =
     version in MIN_COMPATIBLE_PROTOCOL_VERSION..PROTOCOL_VERSION
@@ -157,7 +159,13 @@ data class TournamentMatchSnapshot(
     val playerTwoId: String? = null,
     val winnerPlayerId: String? = null,
     val roomId: String? = null,
-    val phase: TournamentMatchPhase = TournamentMatchPhase.PENDING
+    val phase: TournamentMatchPhase = TournamentMatchPhase.PENDING,
+    /** Set while a paired match waits for both players to tap SẴN SÀNG; it starts by itself at this time. */
+    val readyDeadlineEpochMillis: Long? = null,
+    val readyPlayerIds: List<String> = emptyList(),
+    /** Final scores of a finished match (bracket design shows them next to each name). */
+    val playerOneScore: Int? = null,
+    val playerTwoScore: Int? = null
 )
 
 @Serializable
@@ -657,7 +665,9 @@ data class LeaderboardSnapshot(
     val topGoldClans: List<ClanLeaderboardEntrySnapshot> = emptyList(),
     val currentGoldClan: ClanLeaderboardEntrySnapshot? = null,
     val topGemClans: List<ClanLeaderboardEntrySnapshot> = emptyList(),
-    val currentGemClan: ClanLeaderboardEntrySnapshot? = null
+    val currentGemClan: ClanLeaderboardEntrySnapshot? = null,
+    /** Bạn bè đã kết bạn và chính người chơi, xếp theo Elo; [LeaderboardEntrySnapshot.rank] là hạng trong nhóm này. */
+    val friendPlayers: List<LeaderboardEntrySnapshot> = emptyList()
 )
 
 @Serializable
@@ -989,6 +999,10 @@ sealed class ClientMessage {
     data class CheckInTournament(val tournamentId: String) : ClientMessage()
 
     @Serializable
+    @SerialName("ready_tournament_match")
+    data class ReadyTournamentMatch(val tournamentId: String, val matchId: String) : ClientMessage()
+
+    @Serializable
     @SerialName("leave_tournament")
     data class LeaveTournament(val tournamentId: String) : ClientMessage()
 
@@ -1031,7 +1045,12 @@ sealed class ClientMessage {
 
     @Serializable
     @SerialName("create_clan")
-    data class CreateClan(val name: String, val description: String) : ClientMessage()
+    data class CreateClan(
+        val name: String,
+        val description: String,
+        /** Optional starting logo (must be unlocked at clan level 1); older clients omit it. */
+        val logoId: String? = null
+    ) : ClientMessage()
 
     @Serializable
     @SerialName("join_clan")
@@ -1578,7 +1597,12 @@ data class ClanJoinRequestSnapshot(
     val userId: String,
     val displayName: String,
     val playerCode: String,
-    val requestedAtEpochMillis: Long
+    val requestedAtEpochMillis: Long,
+    /** Shown on the "Yêu cầu tham gia" screen: avatar, Elo (season rating once placed) and level. */
+    val avatarId: String? = null,
+    val frameId: String = "frame_default",
+    val rating: Int? = null,
+    val level: Int? = null
 )
 
 @Serializable

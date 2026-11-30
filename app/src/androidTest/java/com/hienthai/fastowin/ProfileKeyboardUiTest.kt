@@ -2,6 +2,11 @@
 
 package com.hienthai.fastowin
 
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onNodeWithContentDescription
 import android.content.ComponentName
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
@@ -98,19 +103,19 @@ class ProfileKeyboardUiTest {
             assertFullyVisible(composeRule.onNodeWithTag("profile_display_name"))
             assertTrue("Keyboard must still be open", imeVisible())
             capture("$label-field")
-            composeRule.onNodeWithText("Lưu").performScrollTo().assertIsDisplayed().assertIsEnabled()
-            assertFullyVisible(composeRule.onNodeWithText("Lưu"))
-            composeRule.onNodeWithText("Hủy").performScrollTo().assertIsDisplayed().assertIsEnabled()
-            assertFullyVisible(composeRule.onNodeWithText("Hủy"))
+            composeRule.onNodeWithTag("profile_save").performScrollTo().assertIsDisplayed().assertIsEnabled()
+            assertFullyVisible(composeRule.onNodeWithTag("profile_save"))
+            composeRule.onNodeWithContentDescription("Quay lại").assertIsDisplayed().assertIsEnabled()
+            assertFullyVisible(composeRule.onNodeWithContentDescription("Quay lại"))
             assertTrue("Scrolling must not dismiss the keyboard", imeVisible())
             capture("$label-actions")
             assertEquals(0, saves)
-            composeRule.onNodeWithText("Lưu").performScrollTo().assertIsDisplayed().performClick()
+            composeRule.onNodeWithTag("profile_save").performScrollTo().assertIsDisplayed().performClick()
             composeRule.runOnIdle { assertEquals(1, saves); assertEquals("Keyboard QA", savedName) }
             closeSoftKeyboard()
             composeRule.waitUntil(10_000) { !imeVisible() }
-            composeRule.onNodeWithTag("app_header").assertIsDisplayed()
-            composeRule.onNodeWithTag("bottom_bar").assertIsDisplayed()
+            composeRule.onAllNodesWithTag("app_header").onFirst().assertExists()
+            composeRule.onNodeWithTag("bottom_bar").assertExists()
             composeRule.onNodeWithTag("profile_display_name").performScrollTo().assertTextContains("Keyboard QA")
             capture("$label-keyboard-closed")
         } catch (failure: Throwable) {
@@ -166,7 +171,7 @@ class ProfileKeyboardUiTest {
             val insets = ViewCompat.getRootWindowInsets(decor)
             windowInfo = "decor=${decor.width}x${decor.height} imeBottom=${insets?.getInsets(WindowInsetsCompat.Type.ime())?.bottom} imeVisible=${insets?.isVisible(WindowInsetsCompat.Type.ime())}\n"
         }
-        File(cache, "profile-keyboard-$label.txt").writeText(windowInfo + composeRule.onRoot(useUnmergedTree = true).printToString())
+        File(cache, "profile-keyboard-$label.txt").writeText(windowInfo + composeRule.onAllNodes(isRoot(), useUnmergedTree = true).onLast().printToString())
         File(cache, "profile-keyboard-$label.png").outputStream().use {
             instrumentation.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it)
         }

@@ -75,7 +75,8 @@ for (const label of ['Tên bang', 'Mô tả bang hội']) {
     await page.evaluate(() => window.__setClanKeyboardHeight(window.innerHeight));
     await expect(input).toBeFocused();
     await page.screenshot({ path: testInfo.outputPath('clan-desktop.png') });
-    await click(page, page.getByRole('button', { name: /^hủy$/i }).last());
+    // A1 create-clan is a full screen; its header Back button cancels.
+    await click(page, page.getByRole('button', { name: 'Quay lại', exact: true }).last());
     await expect(input).not.toBeAttached();
     await expect(page.locator("[data-fasttowin-dialog-inputs]")).toHaveCount(0);
     await expect(search).toHaveValue('Giữ truy vấn');
@@ -88,7 +89,8 @@ for (const label of ['Tên bang', 'Mô tả bang hội']) {
     await click(page, tag(page, 'open_create_clan'));
     await page.setViewportSize({ width: 812, height: 375 });
     await page.evaluate(() => window.__setClanKeyboardHeight(260));
-    await click(page, page.getByRole('button', { name: /^hủy$/i }).last());
+    // A1 create-clan is a full screen; its header Back button cancels.
+    await click(page, page.getByRole('button', { name: 'Quay lại', exact: true }).last());
     await expect(input).not.toBeAttached();
     await expect(page.locator('[data-fasttowin-dialog-inputs]')).toHaveCount(0);
     await expect(search).toHaveValue('Giữ truy vấn');

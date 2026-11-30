@@ -1,6 +1,13 @@
 package com.hienthai.fastowin.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.ui.text.style.TextAlign
+import com.hienthai.fastowin.ui.theme.A1Palette
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,11 +31,9 @@ import com.hienthai.fastowin.protocol.FriendsSnapshot
 import com.hienthai.fastowin.ui.components.ArcadeActionButton
 import com.hienthai.fastowin.ui.components.ArcadeActionStyle
 import com.hienthai.fastowin.ui.components.ArcadeDialog
-import com.hienthai.fastowin.ui.components.ArcadePanel
 import com.hienthai.fastowin.ui.components.FriendPresenceIndicator
 import com.hienthai.fastowin.ui.components.PlayerAvatar
 import com.hienthai.fastowin.ui.components.accessibilityLabel
-import com.hienthai.fastowin.ui.theme.ArcadePalette
 
 internal enum class ClanMemberFriendActionType { SEND, ACCEPT, ALREADY_FRIENDS, REQUEST_SENT, BLOCKED }
 
@@ -71,6 +76,10 @@ internal fun clanMemberFriendAction(
     }
 }
 
+/**
+ * Hồ sơ thành viên bang (A1): avatar lớn có khung, tên, nhãn chức vụ, trạng thái; 4 ô số liệu
+ * (Elo, góp nhiệm vụ, Vàng, Gem); nút Kết bạn xanh lá khi còn kết bạn được.
+ */
 @Composable
 fun ClanMemberProfileDialog(
     member: ClanMemberSnapshot,
@@ -88,12 +97,15 @@ fun ClanMemberProfileDialog(
 ) {
     val action = clanMemberFriendAction(member.userId, member.playerCode, currentUserId, social, isSocialLoading, isSocialReady)
     ArcadeDialog(
-        title = localized(TextKey.ClanMemberProfileTitle),
+        title = "",
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag("clan_member_profile_dialog"),
         scrollableContent = true,
+        // Avatar nhô lên: nửa trên ngoài thẻ, nửa dưới trên nền trắng.
+        heroContent = { PlayerAvatar(member.displayName, member.avatarId, member.userId, member.frameId, size = 112.dp) },
+        heroOverlap = 56.dp,
         fixedActions = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 roleAction?.let { role ->
                     ArcadeActionButton(
                         label = localized(if (role.appoint) TextKey.ClanAppointCoLeader else TextKey.ClanDismissCoLeader),
@@ -103,10 +115,12 @@ fun ClanMemberProfileDialog(
                         modifier = Modifier.fillMaxWidth().testTag("clan_member_role_action")
                     )
                 }
-                action?.let {
+                action?.takeIf { it.type == ClanMemberFriendActionType.SEND || it.type == ClanMemberFriendActionType.ACCEPT }?.let {
                     ArcadeActionButton(
                         label = localized(if (isSocialLoading) TextKey.Processing else it.textKey),
                         enabled = it.enabled,
+                        icon = Icons.Rounded.PersonAdd,
+                        style = ArcadeActionStyle.SUCCESS,
                         onClick = {
                             when (it.type) {
                                 ClanMemberFriendActionType.SEND -> onSendFriendRequest(member.playerCode)
@@ -117,66 +131,68 @@ fun ClanMemberProfileDialog(
                         modifier = Modifier.fillMaxWidth().testTag("clan_member_friend_action")
                     )
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (action != null && !isSocialReady && !isSocialLoading) {
-                        ArcadeActionButton(
-                            label = localized(TextKey.Retry),
-                            onClick = onRefreshSocial,
-                            style = ArcadeActionStyle.OUTLINE,
-                            modifier = Modifier.weight(1f).testTag("clan_member_social_retry")
-                        )
-                    }
-                    ArcadeActionButton(localized(TextKey.Close), onDismiss,
-                        style = ArcadeActionStyle.OUTLINE, modifier = Modifier.weight(1f))
+                if (action != null && !isSocialReady && !isSocialLoading) {
+                    ArcadeActionButton(
+                        label = localized(TextKey.Retry),
+                        onClick = onRefreshSocial,
+                        style = ArcadeActionStyle.OUTLINE,
+                        modifier = Modifier.fillMaxWidth().testTag("clan_member_social_retry")
+                    )
                 }
+                ArcadeActionButton(localized(TextKey.Close), onDismiss,
+                    style = ArcadeActionStyle.OUTLINE, modifier = Modifier.fillMaxWidth())
             }
         }
     ) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(member.displayName, style = MaterialTheme.typography.titleLarge, color = A1Palette.Ink,
+                textAlign = TextAlign.Center, maxLines = 2)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ClanRoleTag(member.role, member.role.localizedName())
+                FriendPresenceIndicator(member.presence)
+                Text(member.presence.accessibilityLabel(), style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold, color = A1Palette.Muted)
+            }
+            if (member.playerCode.isNotBlank()) {
+                Text(localized(TextKey.PlayerCodeShort, "code" to member.playerCode),
+                    style = MaterialTheme.typography.bodyMedium, color = A1Palette.Muted)
+            }
+        }
         (socialError ?: socialNotice)?.let { message ->
             Text(message, modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (socialError != null) ArcadePalette.Coral400 else ArcadePalette.Mint400)
+                style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+                color = if (socialError != null) A1Palette.RedText else A1Palette.GreenText)
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PlayerAvatar(member.displayName, member.avatarId, member.userId, member.frameId, size = 64.dp)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(member.displayName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
-                if (member.playerCode.isNotBlank()) {
-                    Text(localized(TextKey.PlayerCodeShort, "code" to member.playerCode),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                MemberStatTile(localized(TextKey.MemberTrophies), member.trophies.toString(), Modifier.weight(1f))
+                MemberStatTile(localized(TextKey.ClanQuestContribution), member.questContribution.toString(), Modifier.weight(1f))
             }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                MemberStatTile(localized(TextKey.ClanDonatedGold), member.donatedGold.toString(), Modifier.weight(1f))
+                MemberStatTile(localized(TextKey.ClanDonatedGems), member.donatedGems.toString(), Modifier.weight(1f))
+            }
+        }
+    }
+}
 
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FriendPresenceIndicator(member.presence)
-            Text(member.presence.accessibilityLabel(), style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        ArcadePanel(modifier = Modifier.fillMaxWidth(), accent = ArcadePalette.Blue300) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                MemberProfileStat(localized(TextKey.ClanMemberRole), member.role.localizedName())
-                roleAction?.let {
-                    Text(localized(TextKey.ClanCoLeaderLimitHint, "count" to com.hienthai.fastowin.protocol.CLAN_MAX_CO_LEADERS),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                MemberProfileStat(localized(TextKey.MemberTrophies), member.trophies.toString())
-                MemberProfileStat(localized(TextKey.ClanQuestContribution), member.questContribution.toString())
-                MemberProfileStat(localized(TextKey.ClanDonatedGold), member.donatedGold.toString())
-                MemberProfileStat(localized(TextKey.ClanDonatedGems), member.donatedGems.toString())
-            }
-        }
+/** Ô số liệu nhỏ viền navy (".stat" của thiết kế): nhãn nhỏ trên, số to dưới. */
+@Composable
+private fun MemberStatTile(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier
+            .background(A1Palette.SurfaceAlt, RoundedCornerShape(16.dp))
+            .border(2.dp, A1Palette.Line, RoundedCornerShape(16.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(value, style = MaterialTheme.typography.titleLarge, color = A1Palette.Ink, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = A1Palette.Muted,
+            textAlign = TextAlign.Center, maxLines = 2)
     }
 }
 
 /** Leader-only appointment shown in a member's profile. */
 data class ClanMemberRoleAction(val appoint: Boolean, val enabled: Boolean, val onClick: () -> Unit)
-
-@Composable
-private fun MemberProfileStat(label: String, value: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-    }
-}

@@ -5,7 +5,8 @@ import { test, expect, click, tag, login } from '../support/game.mjs';
 // visible DOM inputs, not Compose's invisible, focus-created backing textarea.
 test('login exposes directly tappable native email and password inputs', async ({ page }) => {
   await page.goto('/');
-  await click(page, tag(page, 'auth_open_login'));
+  // A1 sign-in shows the login form directly (no separate "open login" step).
+  await expect(tag(page, 'auth_login_submit')).toBeAttached();
   const email = page.locator('input[data-fasttowin-native-input][type=email]');
   const password = page.locator('input[data-fasttowin-native-input][type=password]');
   await expect(email).toBeVisible();
@@ -33,7 +34,8 @@ test('login exposes directly tappable native email and password inputs', async (
 
 test('focused login input survives a mobile safe-area recomposition', async ({ page }) => {
   await page.goto('/');
-  await click(page, tag(page, 'auth_open_login'));
+  // A1 sign-in shows the login form directly (no separate "open login" step).
+  await expect(tag(page, 'auth_login_submit')).toBeAttached();
   const email = page.locator('input[data-fasttowin-native-input][type=email]');
   await email.tap();
   await expect(email).toBeFocused();
@@ -63,13 +65,17 @@ test('registration preserves IME composition and removes native fields on back',
   await name.press('a');
   await expect(name).toHaveValue('中a文');
   await click(page, page.getByRole('button', { name: 'Quay lại', exact: true }).first());
-  await expect(tag(page, 'auth_open_login')).toBeAttached();
-  await expect(page.locator('[data-fasttowin-native-input]')).toHaveCount(0);
+  await expect(tag(page, 'auth_login_submit')).toBeAttached();
+  // A1 sign-in keeps its own email and password fields; only the registration fields go away.
+  const remaining = page.locator('[data-fasttowin-native-input]');
+  await expect(remaining).toHaveCount(2);
+  expect(await remaining.evaluateAll(nodes => nodes.map(node => node.value))).not.toContain('中a文');
 });
 
 test('rejecting an overlength middle edit preserves the password caret', async ({ page }) => {
   await page.goto('/');
-  await click(page, tag(page, 'auth_open_login'));
+  // A1 sign-in shows the login form directly (no separate "open login" step).
+  await expect(tag(page, 'auth_login_submit')).toBeAttached();
   const password = page.locator('input[data-fasttowin-native-input][type=password]');
   await expect(password).toBeVisible();
   await password.fill('a'.repeat(128));
@@ -82,7 +88,8 @@ test('rejecting an overlength middle edit preserves the password caret', async (
 
 test('rapid and middle password edits preserve browser order and selection', async ({ page }) => {
   await page.goto('/');
-  await click(page, tag(page, 'auth_open_login'));
+  // A1 sign-in shows the login form directly (no separate "open login" step).
+  await expect(tag(page, 'auth_login_submit')).toBeAttached();
   const password = page.locator('input[data-fasttowin-native-input][type=password]');
   await expect(password).toBeVisible();
   await password.focus();
@@ -125,7 +132,7 @@ test('numeric tournament fee keeps typed digits in browser order', async ({ acto
   await expect(numeric).toHaveAttribute('autocapitalize', 'none');
 });
 
-test('labeled tournament example appears only while focused and empty', async ({ actors }, testInfo) => {
+test('labeled tournament example shows while the field is empty', async ({ actors }, testInfo) => {
   const player = await actors('Tournament placeholder');
   await login(player);
   await click(player.page, tag(player.page, 'home_tournament'));
@@ -147,7 +154,8 @@ test('labeled tournament example appears only while focused and empty', async ({
     placeholder: input.getAttribute('placeholder'),
     placeholderShown: input.matches(':placeholder-shown'),
   }));
-  expect(beforeFocus).toEqual({ placeholder: null, placeholderShown: false });
+  // A1 draws the label above the box, so the example stays visible inside the empty field.
+  expect(beforeFocus).toEqual({ placeholder: 'VD: Cúp Chiến Thần', placeholderShown: true });
 
   await tournamentName.focus();
   await expect(tournamentName).toHaveAttribute('placeholder', 'VD: Cúp Chiến Thần');

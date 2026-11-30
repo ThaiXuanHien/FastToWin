@@ -19,6 +19,28 @@ import com.hienthai.fastowin.ui.screens.TournamentScreen
 @PreviewTest
 @ArcadeScreenshotDevices
 @Composable
+fun shopGemCatalog() = ArcadeScreenshotFrame {
+    val packages = ArcadeScreenshotFixtures.gemPackages()
+    ShopScreen(
+        progression = ArcadeScreenshotFixtures.profile().progression,
+        onClose = {},
+        gemPackages = packages,
+        billingState = StoreBillingState(
+            platform = StorePlatform.GOOGLE_PLAY,
+            isReady = true,
+            prices = packages.associate { item ->
+                item.productId to StoreProductPrice(item.productId, "49.000 ₫")
+            }
+        ),
+        isAccount = true,
+        initialTab = ShopTab.GEMS,
+        onOpenPurchaseHistory = {}
+    )
+}
+
+@PreviewTest
+@ArcadeScreenshotDevices
+@Composable
 fun shopGoldCatalog() = ArcadeScreenshotFrame {
     val packages = ArcadeScreenshotFixtures.gemPackages()
     ShopScreen(
@@ -139,5 +161,68 @@ fun notificationInbox() = ArcadeScreenshotFrame {
         onMarkAllRead = {},
         onClearAll = {},
         nowMillis = ArcadeScreenshotFixtures.NOW_MILLIS
+    )
+}
+
+@PreviewTest
+@ArcadeScreenshotDevices
+@Composable
+fun clanDiscovery() = ArcadeScreenshotFrame {
+    ClanScreen(
+        serverUrl = "",
+        currentUserId = "player-1",
+        myClanId = null,
+        clanList = listOf(
+            com.hienthai.fastowin.protocol.ClanSummarySnapshot("c1", "Thần Tốc Việt", 46, 50, 6449, logoId = "eagle", level = 18),
+            com.hienthai.fastowin.protocol.ClanSummarySnapshot("c2", "Sói Đêm", 30, 50, 4102, logoId = "wolf", level = 12),
+            com.hienthai.fastowin.protocol.ClanSummarySnapshot("c3", "Vương Miện 50", 21, 40, 2876, logoId = "crown", level = 9)
+        ),
+        pendingJoinClanIds = setOf("c2"),
+        currentClan = null,
+        notice = null,
+        onCreateClan = { _, _ -> },
+        onJoinClan = {},
+        onLeaveClan = {},
+        onSearch = {},
+        onKickMember = { _, _ -> },
+        onRespondJoinRequest = { _, _, _ -> },
+        onUpdateLogo = { _, _ -> },
+        onClaimQuest = {},
+        onViewClan = {},
+        onBack = {},
+        showBackButton = false
+    )
+}
+
+@PreviewTest
+@ArcadeScreenshotDevices
+@Composable
+fun friendsScreen() = ArcadeScreenshotFrame {
+    val base = ArcadeScreenshotFixtures.homeState()
+    com.hienthai.fastowin.ui.screens.FriendsScreen(
+        state = base.copy(
+            social = com.hienthai.fastowin.protocol.FriendsSnapshot(
+                friends = listOf(
+                    com.hienthai.fastowin.protocol.FriendSnapshot("f1", "Lan", "LAN001", "female",
+                        com.hienthai.fastowin.protocol.FriendPresence.ONLINE, "frame_gold"),
+                    com.hienthai.fastowin.protocol.FriendSnapshot("f2", "Khoa Combo", "KHOA02", "male",
+                        com.hienthai.fastowin.protocol.FriendPresence.PLAYING, "frame_platinum"),
+                    com.hienthai.fastowin.protocol.FriendSnapshot("f3", "Dũng Tia Chớp", "DUNG03", "male",
+                        com.hienthai.fastowin.protocol.FriendPresence.OFFLINE, "frame_bronze")
+                ),
+                incomingRequests = listOf(
+                    com.hienthai.fastowin.protocol.FriendRequestSnapshot("r1", "u9", "VyVy", "VYVY09", "female", "frame_silver")
+                )
+            ),
+            roomInvitations = listOf(
+                com.hienthai.fastowin.protocol.ServerMessage.RoomInvitation(
+                    invitationId = "i1", fromUserId = "u7", fromDisplayName = "Minh",
+                    roomId = "room-1", roomName = "Phòng của Minh", expiresAtEpochMillis = 0L
+                )
+            )
+        ),
+        onBack = {}, onRefresh = {}, onSendRequest = {}, onRespondRequest = { _, _ -> }, onCancelRequest = {},
+        onRemoveFriend = {}, onBlockPlayer = {}, onUnblockPlayer = {}, onInviteFriend = {},
+        onRespondRoomInvitation = { _, _ -> }, onOpenFriendProfile = {}
     )
 }

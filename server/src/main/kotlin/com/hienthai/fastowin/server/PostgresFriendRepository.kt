@@ -169,7 +169,26 @@ class PostgresFriendRepository(private val dataSource: DataSource) : FriendRepos
                     statement.executeUpdate() == 1
                 }
                 if (reopened) FriendRequestResult.Success(addresseeId.toString())
-                else FriendRequestResult.AlreadyExists
+                else connection.prepareStatement(
+                    """
+                    SELECT id, requester_id, status FROM friendships
+                    WHERE (requester_id = ? AND addressee_id = ?) OR (requester_id = ? AND addressee_id = ?)
+                    """.trimIndent()
+                ).use { statement ->
+                    statement.setObject(1, requesterId)
+                    statement.setObject(2, addresseeId)
+                    statement.setObject(3, addresseeId)
+                    statement.setObject(4, requesterId)
+                    statement.executeQuery().use { result ->
+                        if (!result.next()) FriendRequestResult.AlreadyExists
+                        else when {
+                            result.getString("status") == "ACCEPTED" -> FriendRequestResult.AlreadyFriends
+                            result.getObject("requester_id", UUID::class.java) == addresseeId ->
+                                FriendRequestResult.IncomingPending(result.getObject("id", UUID::class.java).toString())
+                            else -> FriendRequestResult.AlreadyExists
+                        }
+                    }
+                }
             }
         }
     }

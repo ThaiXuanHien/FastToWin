@@ -17,7 +17,11 @@ sealed interface FriendRequestResult {
     data class Success(val recipientId: String) : FriendRequestResult
     data object PlayerNotFound : FriendRequestResult
     data object SelfRequest : FriendRequestResult
+    /** The caller already has a pending request to this player. */
     data object AlreadyExists : FriendRequestResult
+    data object AlreadyFriends : FriendRequestResult
+    /** The other player had already asked the caller; entering their code accepts that request. */
+    data class IncomingPending(val requestId: String) : FriendRequestResult
     data object Blocked : FriendRequestResult
 }
 

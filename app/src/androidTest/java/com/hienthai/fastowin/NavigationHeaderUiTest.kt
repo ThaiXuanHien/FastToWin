@@ -112,7 +112,7 @@ class NavigationHeaderUiTest {
         composeRule.runOnIdle { assertTrue(!clearedAll) }
 
         composeRule.onNodeWithContentDescription("Xóa tất cả thông báo").performClick()
-        composeRule.onNodeWithText("Xóa tất cả").performClick()
+        composeRule.onNodeWithTag("confirm_clear_notifications").performClick()
         composeRule.runOnIdle { assertTrue(clearedAll) }
     }
 
@@ -142,7 +142,7 @@ class NavigationHeaderUiTest {
         composeRule.runOnIdle { assertTrue(!exited) }
 
         pressSystemBack()
-        composeRule.onNodeWithText("RỜI TRẬN").performClick()
+        composeRule.onNodeWithText("Rời trận").performClick()
         composeRule.runOnIdle { assertTrue(exited) }
     }
 

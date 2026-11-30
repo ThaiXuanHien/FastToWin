@@ -207,7 +207,7 @@ test('iOS 27 PWA tint stays above the header without consuming bottom space', as
   await page.addScriptTag({ content: pwaScript });
   const tint = page.locator('#fastToWinStatusBarTint');
   await expect(tint).toHaveCSS('height', '16px');
-  await expect(tint).toHaveCSS('background-color', 'rgb(7, 26, 68)');
+  await expect(tint).toHaveCSS('background-color', 'rgb(79, 200, 255)');
   await expect(tint).toHaveCSS('pointer-events', 'none');
   await expect(tint).toHaveAttribute('aria-hidden', 'true');
   expect((await page.locator('#header').boundingBox()).y).toBe(16);
@@ -297,7 +297,12 @@ for (const { width, height, dismissal, statusBarExcluded = false } of [
     }, safeTop);
     await expect.poll(async () => (await tag(page, 'app_header').boundingBox())?.y ?? -1)
       .toBeCloseTo(safeTop, 0);
-    const headerBounds = await tag(page, 'app_header').boundingBox();
+    // A slow runner can briefly republish the header semantics without bounds; wait for real ones.
+    let headerBounds = null;
+    await expect.poll(async () => {
+      headerBounds = await tag(page, 'app_header').boundingBox();
+      return headerBounds?.width ?? 0;
+    }).toBeGreaterThan(0);
     const backBounds = await page.getByRole('button', { name: 'Quay lại', exact: true }).first().boundingBox();
     expect(backBounds?.width).toBeGreaterThan(0);
     expect(backBounds?.height).toBeGreaterThan(0);
@@ -365,7 +370,7 @@ test('iOS keyboard dismissal restores other shared text-input screens and dialog
   await login(player);
 
   const cases = [
-    { route: '/tournament', field: 'public_tournament_search', label: 'Tìm theo tên giải đấu' },
+    { route: '/tournament', open: ['public_tournament_more_filters'], field: 'public_tournament_search', label: 'Tìm theo tên giải đấu' },
     { route: '/tournament', open: ['open_create_tournament', 'tournament_fee_custom'], field: 'tournament_custom_fee_input', label: 'Nhập số vàng lệ phí', text: '12', dialog: true },
     { route: '/rooms', open: ['create_room_open', 'match_type:CASUAL', 'game_mode:ORDER'], field: 'create_room_name', label: 'Tên phòng', dialog: true },
     { route: '/clan', field: 'clan_search_field', label: 'Tìm bang hội' },
@@ -385,6 +390,12 @@ test('iOS keyboard dismissal restores other shared text-input screens and dialog
       await expect.poll(async () => (await tag(page, 'app_header').boundingBox())?.y ?? -1)
         .toBeGreaterThanOrEqual(47);
       for (const id of scenario.open || []) await click(page, tag(page, id));
+      // A full-screen form (A1 create clan) can miss its first tap while the list settles.
+      const field = page.locator('[data-fasttowin-native-input]').and(page.getByLabel(scenario.label, { exact: true }));
+      const lastOpen = scenario.open?.at(-1);
+      if (lastOpen && !(await field.waitFor({ state: 'attached', timeout: 5_000 }).then(() => true, () => false))) {
+        await click(page, tag(page, lastOpen));
+      }
       const input = await tapNativeInput(page, scenario.label);
       await expect(input).toBeFocused();
       const value = scenario.text || (scenario.multiline ? 'Kiểm tra\nbàn phím' : 'Kiểm tra');
@@ -403,7 +414,10 @@ test('iOS keyboard dismissal restores other shared text-input screens and dialog
       await page.screenshot({ path: testInfo.outputPath(`${scenario.field || 'friend-code'}-keyboard-restored.png`) });
       if (scenario.dialog) {
         if (scenario.route === '/tournament') await click(page, tag(page, 'arcade_dialog_close'));
-        else await click(page, page.getByRole('button', { name: /^hủy$/i }).last());
+        // A1 has no Cancel button here: tap the scrim above the room sheet, or use the
+        // full-screen clan form's header Back.
+        else if (scenario.route === '/rooms') await page.mouse.click(page.viewportSize().width / 2, 40);
+        else await click(page, page.getByRole('button', { name: 'Quay lại', exact: true }).last());
         await expect(input).not.toBeAttached();
         // Compose can delay restoring background accessibility nodes after
         // dialog disposal. Check the canvas geometry independently and retain
@@ -439,8 +453,8 @@ test('iOS standalone keeps the Compose viewport edge to edge', async ({ page }) 
     window.dispatchEvent(new Event('resize'));
   });
 
-  await expect(root).toHaveCSS('background-color', 'rgb(6, 19, 47)');
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(7, 26, 59)');
+  await expect(root).toHaveCSS('background-color', 'rgb(79, 200, 255)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(79, 200, 255)');
   await expect(page.locator('#fastToWinSafeAreaProbe')).toHaveCSS('padding-top', '47px');
   await expect(page.locator('#fastToWinSafeAreaProbe')).toHaveCSS('padding-bottom', '34px');
 
@@ -917,7 +931,7 @@ test('iOS home-indicator fallback continues the arcade backdrop', async ({ page 
 
   expect(fallback).toEqual({
     tagName: 'BODY',
-    backgroundColor: 'rgb(7, 26, 59)',
+    backgroundColor: 'rgb(79, 200, 255)',
   });
 });
 

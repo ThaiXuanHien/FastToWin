@@ -78,10 +78,7 @@ class LocalizedAuthUiTest {
         )
 
         composeRule.onNodeWithTag("auth_verification_email")
-            .assertTextEquals(
-                "Enter the 6-digit code sent to the email address below. It expires in 15 minutes.\n" +
-                    "hien@example.com"
-            )
+            .assertTextEquals("Enter the 6-digit code sent to hien@example.com.")
         composeRule.onNodeWithTag("auth_dev_verification_code")
             .assertTextEquals("Dev mode — code filled automatically:\n654321")
     }

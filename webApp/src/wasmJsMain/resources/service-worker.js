@@ -1,11 +1,12 @@
 const CACHE_PREFIX = 'fast-to-win-';
-const SHELL_CACHE = `${CACHE_PREFIX}shell-v10`;
+const SHELL_CACHE = `${CACHE_PREFIX}shell-v12`;
 const APP_SHELL = [
     '/',
     '/index.html',
     '/styles.css',
     '/config.js',
     '/pwa.js',
+    '/loading.js',
     '/fast-to-win.js',
     '/manifest.webmanifest',
     '/app-icon.webp',

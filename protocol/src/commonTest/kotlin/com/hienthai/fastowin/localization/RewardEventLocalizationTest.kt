@@ -9,7 +9,7 @@ class RewardEventLocalizationTest {
         val en = LocalizationService(AppLanguage.ENGLISH)
         assertEquals("Sự kiện thưởng",vi.text(TextKey.RewardEventsTitle))
         assertEquals("Reward events",en.text(TextKey.RewardEventsTitle))
-        val arguments = mapOf("gold" to 200,"xp" to 60,"count" to 2,"modes" to "Casual","start" to "2026-10-01 00:00Z","end" to "2026-10-02 00:00Z","zone" to "UTC")
+        val arguments = mapOf("gold" to 200,"xp" to 60,"count" to 2,"modes" to "Casual","start" to "2026-10-01 00:00Z","end" to "2026-10-02 00:00Z","zone" to "UTC","time" to "01/10 00:00")
         for (language in AppLanguage.entries) for (key in keys) {
             val value = LocalizationService(language).text(key,arguments)
             assertTrue(value.isNotBlank())

@@ -1,5 +1,6 @@
 package com.hienthai.fastowin
 
+import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsEnabled
@@ -118,12 +119,13 @@ class ClanScreenTest {
             }
         }
 
+        // Yêu cầu vào bang mở từ ô "Yêu cầu tham gia" (có huy hiệu số), duyệt trên màn riêng.
         composeRule.onNodeWithTag("clan_detail_list")
-            .performScrollToNode(hasText("Người xin vào"))
+            .performScrollToNode(hasTestTag("clan_join_requests_entry"))
+        composeRule.onNodeWithTag("clan_join_requests_entry").performClick()
+        composeRule.onNodeWithTag("clan_join_requests_screen").assertIsDisplayed()
         composeRule.onNodeWithText("Người xin vào").assertIsDisplayed()
-        composeRule.onNodeWithTag("clan_detail_list")
-            .performScrollToNode(hasText("Duyệt"))
-        composeRule.onNodeWithText("Duyệt").performClick()
+        composeRule.onNodeWithTag("clan_join_approve:applicant").performClick()
         composeRule.runOnIdle {
             assertEquals(Triple("clan-a", "applicant", true), approval)
         }
@@ -164,7 +166,10 @@ class ClanScreenTest {
         composeRule.onNodeWithTag("create_clan_dialog").assertIsDisplayed()
         composeRule.onNodeWithTag("create_clan_name").performTextInput("Tia Chớp")
         composeRule.onNodeWithTag("create_clan_description").performTextInput("Nhanh và chính xác")
-        composeRule.onNodeWithText("TẠO").performClick()
+        // Bàn phím thu nhỏ hộp thoại; đóng nó để nút không bị đẩy ra ngoài vùng nhìn khi chạm.
+        closeSoftKeyboard()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("create_clan_submit").performScrollTo().assertIsEnabled().performClick()
 
         composeRule.runOnIdle {
             assertEquals("Tia Chớp" to "Nhanh và chính xác", createdClan)
@@ -198,7 +203,7 @@ class ClanScreenTest {
         composeRule.onNodeWithTag("open_create_clan").performClick()
         composeRule.onNodeWithTag("create_clan_cost").assertIsDisplayed()
         composeRule.onNodeWithTag("create_clan_name").performTextInput("Thiếu Gem")
-        composeRule.onNodeWithText("TẠO").assertIsNotEnabled()
+        composeRule.onNodeWithTag("create_clan_submit").assertIsNotEnabled()
     }
 
     @Test
@@ -306,9 +311,11 @@ class ClanScreenTest {
             }
         }
 
+        // Nút ba chấm của dòng thành viên mở bảng thao tác có lệnh mời rời bang.
         composeRule.onNodeWithTag("clan_detail_list")
-            .performScrollToNode(hasContentDescription("Mời Thành viên thử rời bang"))
-        composeRule.onNodeWithContentDescription("Mời Thành viên thử rời bang").performClick()
+            .performScrollToNode(hasContentDescription("Thao tác với Thành viên thử"))
+        composeRule.onNodeWithContentDescription("Thao tác với Thành viên thử").performClick()
+        composeRule.onNodeWithTag("clan_kick:member").performClick()
         composeRule.onNodeWithTag("kick_clan_member_dialog").assertIsDisplayed()
         composeRule.runOnIdle { assertEquals(null, kickedMember) }
 
@@ -331,6 +338,8 @@ class ClanScreenTest {
             trophies = 125
         )
 
+        // Rời bang nằm trong menu ⋮ ở thanh tiêu đề; nút ⋮ tăng settingsRequest để mở menu.
+        val menuRequest = androidx.compose.runtime.mutableStateOf(0)
         composeRule.setContent {
             FastToWinTheme {
                 ClanScreen(
@@ -350,13 +359,13 @@ class ClanScreenTest {
                     onUpdateLogo = { _, _ -> },
                     onClaimQuest = {},
                     onViewClan = {},
-                    onBack = {}
+                    onBack = {},
+                    settingsRequest = menuRequest.value
                 )
             }
         }
 
-        composeRule.onNodeWithTag("clan_detail_list")
-            .performScrollToNode(hasTestTag("leave_clan"))
+        composeRule.runOnIdle { menuRequest.value += 1 }
         composeRule.onNodeWithTag("leave_clan").performClick()
         composeRule.runOnIdle { assertEquals(false, leftClan) }
         composeRule.onNodeWithTag("leave_clan_confirmation_dialog").assertIsDisplayed()

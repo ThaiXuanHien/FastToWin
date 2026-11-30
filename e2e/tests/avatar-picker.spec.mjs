@@ -66,13 +66,14 @@ for (const alpha of [true, false]) {
     await click(page, tag(page, 'profile_edit'));
     await choose(page, file);
     await page.screenshot({ path: testInfo.outputPath('avatar-preview-desktop.png') });
-    await click(page, page.getByRole('button', { name: 'Hủy', exact: true }));
+    // A1 profile edit is a full screen: header Back cancels, profile_save saves.
+    await click(page, tag(page, 'profile_edit_screen').getByRole('button', { name: 'Quay lại', exact: true }));
     await expect(tag(page, 'profile_display_name')).not.toBeAttached();
     expect((await request.get(avatarUrl)).status(), 'Cancel does not upload the draft').toBe(404);
     await click(page, tag(page, 'profile_edit'));
     await expect(tag(page, 'profile_avatar_preview')).not.toBeAttached();
     await choose(page, file);
-    await click(page, page.getByRole('button', { name: 'Lưu', exact: true }));
+    await click(page, tag(page, 'profile_save'));
     await expect(tag(page, 'profile_display_name')).not.toBeAttached();
     let response;
     await expect.poll(async () => {

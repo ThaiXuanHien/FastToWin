@@ -250,6 +250,10 @@ export const tag = (page, id) => page.getByTestId(id);
 // Compose renders a canvas plus a transparent accessibility DOM in a shadow root.
 // Click its real canvas position, not a JS controller or a synthetic server response.
 // allowDisabled is reserved for tests asserting a real disabled canvas tap is inert.
+// Modal surfaces: Arcade dialogs and A1 bottom sheets. A sheet keeps its drag handle as a
+// direct child even when the screen gives the sheet its own test tag.
+const MODAL_SELECTOR = '#arcade_dialog, #a1_sheet, :has(> #a1_sheet_handle)';
+
 export async function click(page, locator, { allowDisabled = false } = {}) {
   await expect(locator).toBeAttached();
   let searchDirection = 1;
@@ -265,11 +269,11 @@ export async function click(page, locator, { allowDisabled = false } = {}) {
   const wheelPoint = async viewport => {
     // A dialog may pin its header/footer. Scroll its body so a wheel gesture
     // does not land on a fixed action row, where there is no scrolling parent.
-    const scrollBodies = await tag(page, 'arcade_dialog_body').evaluateAll(nodes => nodes.map(node => {
+    const scrollBodies = await page.locator('#arcade_dialog_body, #a1_sheet_body').evaluateAll(nodes => nodes.map(node => {
       const box = node.getBoundingClientRect();
       return { x: box.x, y: box.y, width: box.width, height: box.height };
     }));
-    const dialogs = await tag(page, 'arcade_dialog').evaluateAll(nodes => nodes.map(node => {
+    const dialogs = await page.locator(MODAL_SELECTOR).evaluateAll(nodes => nodes.map(node => {
       const box = node.getBoundingClientRect();
       return { x: box.x, y: box.y, width: box.width, height: box.height };
     }));
@@ -317,7 +321,7 @@ export async function click(page, locator, { allowDisabled = false } = {}) {
           Math.abs(stableBounds.width - bounds.width) <= 1 &&
           Math.abs(stableBounds.height - bounds.height) <= 1;
         if (!isStable) continue;
-        const dialog = await tag(page, 'arcade_dialog').evaluateAll(nodes => nodes.map(node => {
+        const dialog = await page.locator(MODAL_SELECTOR).evaluateAll(nodes => nodes.map(node => {
           const box = node.getBoundingClientRect();
           return { x: box.x, y: box.y, width: box.width, height: box.height };
         }).findLast(box => box.width > 0 && box.height > 0) || null);
@@ -425,7 +429,8 @@ export async function fill(page, locator, text, nativeLabel = null) {
 export async function login(actor, { onboarding = true } = {}) {
   const { page, account } = actor;
   await page.goto('/');
-  await click(page, tag(page, 'auth_open_login'));
+  // A1 sign-in shows the login form directly (no separate "open login" step).
+  await expect(tag(page, 'auth_login_submit')).toBeAttached();
   await fill(page, tag(page, 'auth_email'), account.email);
   await fill(page, tag(page, 'auth_password'), account.password);
   // Commit the pending Compose text edit on an inert canvas edge. Refocusing
@@ -442,10 +447,16 @@ export async function login(actor, { onboarding = true } = {}) {
   if (onboarding) await click(page, page.getByRole('button', { name: 'Bỏ qua', exact: true }));
   await expect(tag(page, 'home_screen')).toBeAttached();
   // The shell reaches Home before the authoritative profile snapshot is
-  // applied. That snapshot inserts the daily check-in card and moves every
-  // discovery action below it. Wait for the profile-backed layout so callers
-  // never click a transient accessibility position from the pre-profile UI.
-  await expect(tag(page, 'daily_check_in_card')).toBeAttached();
+  // applied. Wait until the A1 header shows this account's name so callers
+  // never act on the pre-profile placeholder layout.
+  await expect(page.getByRole('button').filter({ hasText: account.displayName })).toBeAttached();
+}
+
+// A1 header balances speak "1.000 Vàng" / "80 Gem" as one accessible name; read the number.
+export async function balanceOf(page, currency) {
+  const label = await tag(page, currency === 'gem' ? 'header_gem' : 'header_gold')
+    .evaluate(node => node.getAttribute('aria-label') || node.textContent || '');
+  return Number(label.replace(/\D/g, ''));
 }
 
 export async function selectLanguage(page, languageCode) {
@@ -491,11 +502,36 @@ export async function openLanguageDialog(page) {
   return dialog;
 }
 
+// A1: the "Chơi" tab opens mode selection; the room browser (/rooms) is reached
+// from Home's "Tạo phòng" action, which lands on /rooms with the create sheet open.
+export async function openCreateRoomSheet(page) {
+  // On a short phone the stacked Home actions sit under the bottom bar and the
+  // helper scrolls first; a late semantics update can land the tap on the
+  // neighbouring "Vào phòng". Detect that, dismiss its dialog and retry.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (!(await tag(page, 'home_screen').count())) await click(page, tag(page, 'bottom_tab:home'));
+    await click(page, tag(page, 'home_action:create_room'));
+    const opened = await tag(page, 'a1_sheet').waitFor({ state: 'attached', timeout: 5_000 })
+      .then(() => true, () => false);
+    if (opened) break;
+    await page.keyboard.press('Escape');
+  }
+  await expect(page).toHaveURL(/\/rooms$/);
+  // The sheet itself; on a short phone its name field can sit below the fold.
+  await expect(tag(page, 'a1_sheet')).toBeAttached();
+}
+
+// Opens the plain room list: Home "Tạo phòng", then dismiss the create sheet.
+export async function openRoomBrowser(page) {
+  await openCreateRoomSheet(page);
+  await page.keyboard.press('Escape');
+  await expect(tag(page, 'a1_sheet')).not.toBeAttached();
+  await expect(tag(page, 'create_room_open')).toBeAttached();
+}
+
 export async function createRoom(actor) {
   const page = actor.page;
-  await click(page, page.getByRole('tab', { name: 'Phòng', exact: true }));
-  await expect(page).toHaveURL(/\/rooms$/);
-  await click(page, tag(page, 'create_room_open'));
+  await openCreateRoomSheet(page);
   await click(page, tag(page, 'match_type:CASUAL'));
   await click(page, tag(page, 'game_mode:ORDER'));
   const name = `E2E-${randomUUID().slice(0, 8)}`;
@@ -525,7 +561,8 @@ export async function selectNumber(actor, opponent, number) {
   await click(actor.page, tag(actor.page, `game_number_${number}`));
   if (number < 50) {
     for (const player of [actor, opponent]) {
-      await expect(player.page.getByText(`${number}/50`, { exact: true })).toBeAttached();
+      // A1 shows progress inside "SỐ TIẾP THEO 1/50 · +10 điểm".
+      await expect(player.page.getByText(new RegExp(`(^|\\D)${number}/50(\\D|$)`)).first()).toBeAttached();
     }
   } else {
     for (const player of [actor, opponent]) await expect(tag(player.page, 'result_screen')).toBeAttached();

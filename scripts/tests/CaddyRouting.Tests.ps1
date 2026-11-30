@@ -10,6 +10,9 @@ $caddy = (Resolve-Path -LiteralPath $CaddyExecutable).Path
 $fixtureDir = Join-Path $projectDir ('.artifacts/caddy-routing-tests/' + [guid]::NewGuid().ToString('N'))
 $null = New-Item -ItemType Directory -Path $fixtureDir -Force
 [IO.File]::WriteAllText((Join-Path $fixtureDir 'index.html'), 'alpha-static-fixture')
+$landingFixture = Join-Path $fixtureDir 'landing'
+$null = New-Item -ItemType Directory -Path $landingFixture -Force
+[IO.File]::WriteAllText((Join-Path $landingFixture 'index.html'), 'landing-fixture')
 foreach ($route in @('privacy', 'delete-account', 'terms')) {
     foreach ($language in @('vi', 'en')) {
         $suffix = if ($language -eq 'en') { '/en' } else { '' }
@@ -81,7 +84,10 @@ try {
                     if ($response.ContentType -ne 'text/plain; charset=utf-8') { throw "$relativeConfig $path returned unexpected content type: $($response.ContentType)" }
                 }
             } finally { Remove-Item -LiteralPath $appAdsFixture }
-            foreach ($path in @('/', '/rooms', '/gifts', '/gifts/history', '/gifts/mailboxish')) {
+            # The domain root is the landing page; the game SPA lives at /play and every other SPA path.
+            $landing = Invoke-WebRequest "http://127.0.0.1:$Port/" -UseBasicParsing -TimeoutSec 3
+            if ($landing.StatusCode -ne 200 -or $landing.Content -ne 'landing-fixture') { throw "Landing page not served at / for $relativeConfig" }
+            foreach ($path in @('/play', '/rooms', '/gifts', '/gifts/history', '/gifts/mailboxish')) {
                 $response = Invoke-WebRequest "http://127.0.0.1:$Port$path" -UseBasicParsing -TimeoutSec 3
                 if ($response.StatusCode -ne 200 -or $response.Content -ne 'alpha-static-fixture') { throw "Static fallback failed for $relativeConfig $path" }
             }
@@ -133,7 +139,7 @@ try {
                 }
                 if ($status -ne 404) { throw "$relativeConfig $path must return 404 before SPA fallback, got $status" }
             }
-            Write-Host "PASS: $relativeConfig serves app-ads.txt as exact plain text (404 when missing); forwards both mailbox APIs/admin enabled+disabled, retains JSON/auth/body/CSP/no-store, blocks internal paths and preserves /gifts SPA; serves 12 logged-out legal URLs without SPA fallback."
+            Write-Host "PASS: $relativeConfig serves the landing page at / and the game at /play; serves app-ads.txt as exact plain text (404 when missing); forwards both mailbox APIs/admin enabled+disabled, retains JSON/auth/body/CSP/no-store, blocks internal paths and preserves /gifts SPA; serves 12 logged-out legal URLs without SPA fallback."
         } finally {
             if (-not $process.HasExited) { Stop-Process -Id $process.Id; $process.WaitForExit() }
         }

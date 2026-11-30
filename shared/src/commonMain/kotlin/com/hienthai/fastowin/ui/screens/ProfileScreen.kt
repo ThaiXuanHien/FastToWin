@@ -1,5 +1,9 @@
 package com.hienthai.fastowin.ui.screens
 
+import androidx.compose.material.icons.rounded.Check
+import com.hienthai.fastowin.ui.components.dismissKeyboardOnTapOutside
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -34,6 +38,55 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ColumnScope
+import com.hienthai.fastowin.ui.components.A1HeroTone
+import com.hienthai.fastowin.ui.components.A1SkyBackdrop
+import com.hienthai.fastowin.ui.components.A1FieldLabel
+import com.hienthai.fastowin.ui.components.NativeDialogInputScope
+import com.hienthai.fastowin.ui.components.arcadeDialogProperties
+import com.hienthai.fastowin.state.MIN_ACCOUNT_PASSWORD_LENGTH
+import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.MilitaryTech
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.WorkspacePremium
+import androidx.compose.material.icons.rounded.Group
+import androidx.compose.material.icons.rounded.CardGiftcard
+import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Devices
+import androidx.compose.material.icons.rounded.WifiOff
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.sp
+import com.hienthai.fastowin.ui.components.a1Card
+import com.hienthai.fastowin.ui.components.A1Tag
+import com.hienthai.fastowin.ui.components.A1TagTone
+import com.hienthai.fastowin.ui.components.A1OutlinedText
+import com.hienthai.fastowin.ui.components.ArcadeHeaderIconButton
+import com.hienthai.fastowin.ui.components.nextRankedTier
+import com.hienthai.fastowin.ui.components.ratingProgressWithinTier
+import com.hienthai.fastowin.ui.theme.A1Palette
+import com.hienthai.fastowin.localization.localizedRankedTierName
+import com.hienthai.fastowin.protocol.rankedTierFor
 import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Edit
@@ -43,6 +96,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MilitaryTech
 import androidx.compose.material.icons.filled.MonetizationOn
@@ -165,6 +219,19 @@ import com.hienthai.fastowin.ui.theme.ArcadeSuccess
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/**
+ * Elo hiển thị cùng bậc hạng: Elo mùa hiện tại khi đã xong phân hạng (khớp Xếp hạng và Lịch sử mùa),
+ * nếu chưa có mùa hoặc đang phân hạng thì dùng Elo tổng.
+ */
+internal fun PlayerProfileSnapshot.displayedRating(): Int =
+    progression?.season?.takeIf { it.placementMatchesPlayed >= it.placementMatchesRequired }?.rating
+        ?: statistics.eloRating
+
+/** Trang con của tab Tôi có đường dẫn riêng (/account/devices, /account/security). */
+const val ACCOUNT_PAGE_DEVICES = "devices"
+const val ACCOUNT_PAGE_SECURITY = "security"
+const val ACCOUNT_PAGE_EDIT = "edit"
+
 enum class ProfileSection {
     STATISTICS,
     WALLET,
@@ -205,6 +272,16 @@ fun ProfileScreen(
     onInviteToClan: ((String) -> Unit)? = null,
     onOpenNotifications: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    /** Mở màn Bạn bè (mục "Bạn bè" trong danh sách của màn Tôi). */
+    onOpenFriends: (() -> Unit)? = null,
+    /** Số lời mời kết bạn/mời phòng đang chờ (huy hiệu ở mục "Bạn bè"). */
+    friendBadgeCount: Int = 0,
+    /** Mở Lịch sử mùa, Hộp quà, Cửa hàng từ danh sách "Hoạt động" (null thì ẩn mục). */
+    onOpenSeasonHistory: (() -> Unit)? = null,
+    onOpenGifts: (() -> Unit)? = null,
+    /** Số quà chưa nhận (huy hiệu ở mục "Hộp quà"). */
+    giftBadgeCount: Long = 0,
+    onOpenShop: (() -> Unit)? = null,
     onOpenSection: (ProfileSection) -> Unit = {},
     showBackButton: Boolean = true,
     onOpenRewardEvent: ((String) -> Unit)? = null,
@@ -215,7 +292,11 @@ fun ProfileScreen(
         com.hienthai.fastowin.platform.ImagePicker(onImageSelected, content)
     },
     modifier: Modifier = Modifier,
-    profileEditState: ProfileEditorState? = null
+    profileEditState: ProfileEditorState? = null,
+    /** Trang con đang mở ("devices" / "security"); null khi do màn này tự giữ trạng thái. */
+    accountPage: String? = null,
+    /** Khi có, việc mở/đóng trang con đi qua điều hướng của app (để Back trình duyệt quay về Tôi). */
+    onAccountPageChange: ((String?) -> Unit)? = null
 ) {
     SystemBackHandler(enabled = showBackButton, onBack = onBack)
     val profile = if (isExternalProfile) profileOverride else state.profile
@@ -225,8 +306,15 @@ fun ProfileScreen(
     val editor = profileEditState ?: rememberProfileEditorState(profile?.userId, state.profileNotice)
     val isEditing = editor.isEditing
     var displayName by editor::displayName
-    var showAccountSecurity by remember { mutableStateOf(false) }
-    var showAccountSessions by remember { mutableStateOf(false) }
+    var localAccountPage by remember { mutableStateOf<String?>(null) }
+    val currentAccountPage = if (onAccountPageChange != null) accountPage else localAccountPage
+    val setAccountPage: (String?) -> Unit = onAccountPageChange ?: { localAccountPage = it }
+    val showAccountSecurity = currentAccountPage == ACCOUNT_PAGE_SECURITY
+    val showAccountSessions = currentAccountPage == ACCOUNT_PAGE_DEVICES
+    // Tải danh sách thiết bị mỗi lần trang mở, kể cả khi mở thẳng bằng đường dẫn hoặc Back/Forward.
+    LaunchedEffect(showAccountSessions && !isExternalProfile) {
+        if (showAccountSessions && !isExternalProfile) onLoadSessions()
+    }
     var showLogoutConfirmation by remember { mutableStateOf(false) }
     var showDeleteAccount by remember { mutableStateOf(false) }
     val avatarSelection = editor.avatarSelection
@@ -241,12 +329,59 @@ fun ProfileScreen(
             error = accountError,
             onDismiss = {
                 if (!isAccountLoading) {
-                    showAccountSecurity = false
+                    setAccountPage(null)
                     onClearAccountFeedback()
                 }
             },
             onChangePassword = onChangePassword
         )
+    }
+    // Trang "Chỉnh sửa hồ sơ" đi theo đường dẫn /account/edit: Back (nút, hệ thống, trình duyệt) đóng trang
+    // và bỏ bản nháp; lưu xong thì trang tự đóng.
+    val editProfile = if (isExternalProfile) null else profile
+    LaunchedEffect(isEditing, currentAccountPage) {
+        if (isEditing && currentAccountPage != ACCOUNT_PAGE_EDIT && onAccountPageChange != null) editor.discard()
+        if (!isEditing && currentAccountPage == ACCOUNT_PAGE_EDIT) setAccountPage(null)
+    }
+    if (editProfile != null && isEditing) {
+        AccountFullScreen(
+            title = localized(TextKey.EditProfile),
+            // Chỉ bỏ bản nháp: LaunchedEffect ở trên thấy isEditing = false và tự đóng trang /account/edit.
+            // Gọi thêm setAccountPage(null) ở đây sẽ lùi trang hai lần (về tận Home).
+            onBack = { if (!state.isProfileSaving) editor.discard() },
+            tag = "profile_edit_screen"
+        ) {
+            ProfileEditContent(
+                profile = editProfile,
+                displayName = displayName,
+                onDisplayNameChange = { displayName = it },
+                avatarPreview = avatarSelection.preview,
+                isPreparingAvatar = avatarSelection.isPreparing,
+                isSaving = state.isProfileSaving,
+                canSave = avatarSelection.canSave(displayName, state.isProfileSaving),
+                equippingCosmeticId = state.equippingCosmeticId,
+                onPickAvatar = { content ->
+                    key(avatarSelection) {
+                        imagePicker(
+                            { bytes ->
+                                val bitmap = bytes?.let { runCatching { it.toImageBitmap() }.getOrNull() }
+                                avatarSelection.finishPreparation(bytes, bitmap)
+                            }
+                        ) { onClick ->
+                            content {
+                                avatarSelection.beginPreparation()
+                                onClick()
+                            }
+                        }
+                    }
+                },
+                onEquipCosmetics = onEquipCosmetics,
+                onSave = { avatarSelection.save(displayName, editProfile.avatarId, state.isProfileSaving, onSave) }
+            )
+            (state.profileSaveError ?: state.error)?.let {
+                Text(it, color = A1Palette.RedText, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("profile_edit_error"))
+            }
+        }
     }
     if (!isExternalProfile && showDeleteAccount) {
         DeleteAccountDialog(
@@ -271,37 +406,20 @@ fun ProfileScreen(
             onRevokeAllSessions = onRevokeAllSessions,
             onDismiss = {
                 if (!areSessionsLoading) {
-                    showAccountSessions = false
+                    setAccountPage(null)
                     onClearAccountFeedback()
                 }
             }
         )
     }
     if (!isExternalProfile && showLogoutConfirmation) {
-        ArcadeDialog(
-            title = localized(TextKey.LogoutTitle),
-            subtitle = localized(TextKey.LogoutDescription),
-            onDismissRequest = { showLogoutConfirmation = false },
-            modifier = Modifier.testTag("logout_confirmation_dialog")
-        ) {
-            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ArcadeActionButton(
-                    label = localized(TextKey.LogoutAction),
-                    onClick = {
-                        showLogoutConfirmation = false
-                        onLogout()
-                    },
-                    style = ArcadeActionStyle.DANGER,
-                    modifier = Modifier.fillMaxWidth().testTag("confirm_logout")
-                )
-                ArcadeActionButton(
-                    label = localized(TextKey.Cancel).uppercase(),
-                    onClick = { showLogoutConfirmation = false },
-                    style = ArcadeActionStyle.OUTLINE,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        }
+        LogoutConfirmDialog(
+            onConfirm = {
+                showLogoutConfirmation = false
+                onLogout()
+            },
+            onDismiss = { showLogoutConfirmation = false }
+        )
     }
     if (!isExternalProfile && (state.isMatchDetailLoading || state.matchDetail != null)) {
         MatchDetailDialog(
@@ -353,6 +471,8 @@ fun ProfileScreen(
                 onNotifications = onOpenNotifications,
                 onBack = onBack,
                 applySafeDrawingInset = false,
+                showBalances = !isExternalProfile,
+                showNotifications = !isExternalProfile,
                 actions = {
                     HeaderRefreshAction(
                         isRefreshing = isProfileLoading,
@@ -361,15 +481,17 @@ fun ProfileScreen(
                 }
             )
         }
-        if (isProfileLoading && profile == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val disconnected = state.connectionStatus != com.hienthai.fastowin.state.ConnectionStatus.CONNECTED
+        // Mất mạng: yêu cầu tải hồ sơ chỉ chạy lại khi có kết nối, nên không quay vòng mãi mà báo rõ trạng thái.
+        if (isProfileLoading && profile == null && !disconnected) {
+            Box(Modifier.fillMaxWidth().heightIn(min = 240.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
             return@Column
         }
 
         if (profile == null) {
-            Text(localized(TextKey.ProfileLoadError))
+            ProfileUnavailableCard(offline = disconnected, onRetry = onRefresh)
             return@Column
         }
         val progression = profile.progression
@@ -383,7 +505,10 @@ fun ProfileScreen(
             isExternalProfile = isExternalProfile,
             sessionStartedAtMillis = sessionStartedAtMillis,
             onEdit = {
-                if (isEditing) editor.discard() else editor.begin(profile.displayName)
+                if (!isEditing) {
+                    setAccountPage(ACCOUNT_PAGE_EDIT)
+                    editor.begin(profile.displayName)
+                }
             },
             onCopyCode = {
                 coroutineScope.launch {
@@ -394,225 +519,113 @@ fun ProfileScreen(
         )
 
         if (isExternalProfile && onInviteToClan != null && state.profile?.clanId != null && profile.clanId == null) {
+            val invited = profile.playerCode in state.invitedClanPlayerCodes
             ArcadeActionButton(
-                label = localized(TextKey.InviteToClan),
+                label = localized(if (invited) TextKey.Invited else TextKey.InviteToClan),
                 onClick = { onInviteToClan.invoke(profile.playerCode) },
-                style = ArcadeActionStyle.GOLD,
-                modifier = Modifier.fillMaxWidth()
+                enabled = !invited,
+                icon = if (invited) Icons.Rounded.Check else null,
+                style = if (invited) ArcadeActionStyle.OUTLINE else ArcadeActionStyle.GOLD,
+                modifier = Modifier.fillMaxWidth().testTag("invite_to_clan")
             )
         }
 
-        if (isEditing) {
-            ArcadePanel(modifier = Modifier.fillMaxWidth(), accent = ArcadeGold) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(localized(TextKey.EditProfile), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
-                    OutlinedTextField(
-                        value = displayName,
-                        onValueChange = { if (it.length <= MAX_PROFILE_DISPLAY_NAME_LENGTH) displayName = it },
-                        label = localized(TextKey.Nickname),
-                        supportingText = { Text("${displayName.length}/$MAX_PROFILE_DISPLAY_NAME_LENGTH") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth().testTag("profile_display_name")
-                    )
-                    avatarSelection.preview?.let { bitmap ->
-                        Box(
-                            modifier = Modifier.fillMaxWidth().testTag("profile_avatar_preview"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            PlayerAvatar(
-                                displayName = displayName.ifBlank { profile.displayName },
-                                avatarId = if (profile.avatarId == com.hienthai.fastowin.protocol.MODERATED_AVATAR_ID) null else profile.avatarId,
-                                userId = profile.userId,
-                                frameId = progression.cosmetics
-                                    .firstOrNull { it.type == CosmeticType.FRAME && it.equipped }
-                                    ?.id
-                                    ?: "frame_default",
-                                size = 96.dp,
-                                previewBitmap = bitmap
-                            )
-                        }
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(localized(TextKey.Avatar), fontWeight = FontWeight.Medium)
-                        key(avatarSelection) {
-                            imagePicker(
-                                { bytes ->
-                                    val bitmap = bytes?.let { runCatching { it.toImageBitmap() }.getOrNull() }
-                                    avatarSelection.finishPreparation(bytes, bitmap)
-                                }
-                            ) { onClick ->
-                                TextButton(
-                                    onClick = {
-                                        avatarSelection.beginPreparation()
-                                        onClick()
-                                    },
-                                    enabled = !state.isProfileSaving,
-                                    modifier = Modifier.testTag("profile_avatar_picker")
-                                ) {
-                                    Text(localized(if (avatarSelection.isPreparing) TextKey.Processing else TextKey.UploadImage))
-                                }
-                            }
-                        }
-                    }
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ArcadeActionButton(
-                            label = localized(
-                                when {
-                                    state.isProfileSaving -> TextKey.Saving
-                                    avatarSelection.isPreparing -> TextKey.Processing
-                                    else -> TextKey.Save
-                                }
-                            ),
-                            onClick = {
-                                avatarSelection.save(displayName, profile.avatarId, state.isProfileSaving, onSave)
-                            },
-                            enabled = avatarSelection.canSave(displayName, state.isProfileSaving),
-                            modifier = Modifier.fillMaxWidth(),
-                            style = ArcadeActionStyle.GOLD
-                        )
-                        ArcadeActionButton(
-                            label = localized(TextKey.Cancel),
-                            onClick = {
-                                editor.discard()
-                            },
-                            enabled = !state.isProfileSaving,
-                            modifier = Modifier.fillMaxWidth(),
-                            style = ArcadeActionStyle.OUTLINE
-                        )
-                    }
-                }
-            }
-        }
-
-        if (!isExternalProfile) state.profileNotice?.let {
-            Text(it, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
-        }
         (state.profileSaveError ?: state.error)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
         if (isExternalProfile) {
-            ArcadeStatGrid(
-                stats = listOf(
-                    localized(TextKey.Matches) to profile.statistics.totalMatches.toString(),
-                    localized(TextKey.Wins) to profile.statistics.wins.toString(),
-                    "Elo" to profile.statistics.eloRating.toString()
-                )
-            )
-            Text(localized(TextKey.FeaturedAchievements), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
-            ArcadeStatGrid(
-                stats = listOf(
-                    localized(TextKey.BestStreak) to profile.statistics.bestWinStreak.toString(),
-                    localized(TextKey.AverageReactionShort) to "${profile.statistics.averageReactionMillis} ms"
-                )
-            )
-        }
-
-        ProfileSectionTitle(localized(TextKey.Activity))
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-                AccountActionRow(
-                    icon = Icons.Default.Insights,
-                    title = localized(TextKey.StatisticsAchievements),
-                    subtitle = localized(TextKey.PerformanceMilestones),
-                    onClick = { onOpenSection(ProfileSection.STATISTICS) },
-                    modifier = Modifier.testTag("profile_section_statistics")
-                )
-                if (!isExternalProfile && canEdit) {
-                    AccountActionRow(
-                        icon = Icons.Default.AccountBalanceWallet,
-                        title = localized(TextKey.WalletHistory),
-                        subtitle = localized(TextKey.WalletHistorySubtitle),
-                        onClick = { onOpenSection(ProfileSection.WALLET) },
-                        modifier = Modifier.testTag("profile_section_wallet")
-                    )
-                }
-                if (!isExternalProfile) {
-                    AccountActionRow(
-                        icon = Icons.Default.Collections,
-                        title = localized(TextKey.CollectionTitle),
-                        subtitle = localized(TextKey.CollectionSubtitle),
-                        onClick = { onOpenSection(ProfileSection.COLLECTION) },
-                        modifier = Modifier.testTag("profile_section_collection")
-                    )
-                }
-                AccountActionRow(
-                    icon = Icons.Default.History,
-                    title = localized(TextKey.RecentMatches),
-                    subtitle = localized(TextKey.MatchHistory),
-                    onClick = { onOpenSection(ProfileSection.RECENT_MATCHES) },
-                    modifier = Modifier.testTag("profile_section_recent_matches")
-                )
-        }
-
-        if (canEdit) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ProfileSectionTitle(localized(TextKey.SettingsAccount))
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                        AccountActionRow(
-                            icon = Icons.Default.Settings,
-                            title = localized(TextKey.AppSettings),
-                            subtitle = "",
-                            onClick = onOpenSettings,
-                            modifier = Modifier.testTag("profile_settings")
-                        )
-                        AccountActionRow(
-                            icon = Icons.Default.Devices,
-                            title = localized(TextKey.LoginDevices),
-                            subtitle = "",
-                            onClick = {
-                                onClearAccountFeedback()
-                                showAccountSessions = true
-                                onLoadSessions()
-                            },
-                            modifier = Modifier.testTag("profile_sessions")
-                        )
-                        AccountActionRow(
-                            icon = Icons.Default.Lock,
-                            title = localized(TextKey.AccountSecurity),
-                            subtitle = "",
-                            onClick = {
-                                onClearAccountFeedback()
-                                showAccountSecurity = true
-                            },
-                            modifier = Modifier.testTag("profile_security")
-                        )
-                        AccountActionRow(
-                            icon = Icons.AutoMirrored.Filled.ExitToApp,
-                            title = localized(TextKey.Logout),
-                            subtitle = "",
-                            isDestructive = true,
-                            onClick = { showLogoutConfirmation = true },
-                            modifier = Modifier.testTag("profile_logout")
-                        )
-                        // App Store 5.1.1(v): deletion is one visible row plus one confirmation.
-                        AccountActionRow(
-                            icon = Icons.Default.DeleteForever,
-                            title = localized(TextKey.DeleteAccount),
-                            subtitle = "",
-                            isDestructive = true,
-                            onClick = {
-                                onClearAccountFeedback()
-                                showDeleteAccount = true
-                            },
-                            modifier = Modifier.testTag("profile_delete_account")
-                        )
+            // Thiết kế "Hồ sơ người chơi": 4 ô số liệu A1, rồi thành tích nổi bật (đã mở khoá gần đây nhất).
+            val stats = profile.statistics
+            val winRate = if (stats.totalMatches == 0) 0 else stats.wins * 100 / stats.totalMatches
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).testTag("external_profile_stats"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ExternalStatTile(stats.totalMatches.toString(), localized(TextKey.Matches), Modifier.weight(1f).fillMaxHeight())
+                ExternalStatTile("$winRate%", localized(TextKey.Wins), Modifier.weight(1f).fillMaxHeight())
+                ExternalStatTile(stats.bestWinStreak.toString(), localized(TextKey.BestStreak), Modifier.weight(1f).fillMaxHeight())
+                ExternalStatTile(formatReactionSeconds(stats.averageReactionMillis), localized(TextKey.AverageReactionShort), Modifier.weight(1f).fillMaxHeight())
+            }
+            val featured = profile.achievements.filter { it.unlocked }.sortedByDescending { it.unlockedAtEpochMillis }.take(3)
+            var openFeatured by remember { mutableStateOf<com.hienthai.fastowin.protocol.AchievementSnapshot?>(null) }
+            openFeatured?.let { AchievementDialog(it, onDismiss = { openFeatured = null }) }
+            if (featured.isNotEmpty()) {
+                ProfileSkyTitle(localized(TextKey.FeaturedAchievements))
+                Row(Modifier.fillMaxWidth().testTag("external_profile_achievements"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    featured.forEach { achievement ->
+                        Column(
+                            Modifier.weight(1f).a1Card(radius = 16.dp, depth = 3.dp)
+                                .clickable(role = Role.Button) { openFeatured = achievement }
+                                .padding(horizontal = 4.dp, vertical = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(Icons.Rounded.MilitaryTech, contentDescription = null, tint = A1Palette.Yellow3, modifier = Modifier.size(30.dp))
+                            Text(localizedAchievementTitle(achievement), style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.ExtraBold, color = A1Palette.Ink, textAlign = TextAlign.Center, maxLines = 2)
+                        }
+                    }
+                    repeat(3 - featured.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
+
+        val activityItems = buildList {
+            add(ProfileMenuItem("profile_section_statistics", Icons.Rounded.Insights, localized(TextKey.StatisticsAchievements),
+                ProfileTile.BLUE, subtitle = localized(TextKey.PerformanceMilestones)) { onOpenSection(ProfileSection.STATISTICS) })
+            add(ProfileMenuItem("profile_section_recent_matches", Icons.Rounded.History, localized(TextKey.MatchHistory),
+                ProfileTile.PURPLE) { onOpenSection(ProfileSection.RECENT_MATCHES) })
+            if (!isExternalProfile) {
+                add(ProfileMenuItem("profile_section_collection", Icons.Rounded.MilitaryTech, localized(TextKey.CollectionTitle),
+                    ProfileTile.YELLOW, subtitle = localized(TextKey.CollectionSubtitle)) { onOpenSection(ProfileSection.COLLECTION) })
+            }
+            if (!isExternalProfile && canEdit) {
+                add(ProfileMenuItem("profile_section_wallet", Icons.AutoMirrored.Rounded.ReceiptLong, localized(TextKey.WalletHistory),
+                    ProfileTile.GREEN) { onOpenSection(ProfileSection.WALLET) })
+            }
+            if (!isExternalProfile && onOpenSeasonHistory != null) {
+                add(ProfileMenuItem("profile_section_season_history", Icons.Rounded.WorkspacePremium, localized(TextKey.SeasonHistoryTitle),
+                    ProfileTile.INK, onClick = onOpenSeasonHistory))
+            }
+            if (!isExternalProfile && onOpenFriends != null) {
+                add(ProfileMenuItem("profile_section_friends", Icons.Rounded.Group, localized(TextKey.Friends),
+                    ProfileTile.BLUE, badge = friendBadgeCount.toLong(), onClick = onOpenFriends))
+            }
+            if (!isExternalProfile && onOpenGifts != null) {
+                add(ProfileMenuItem("profile_section_gifts", Icons.Rounded.CardGiftcard, localized(TextKey.HomeGifts),
+                    ProfileTile.GREEN, badge = giftBadgeCount, onClick = onOpenGifts))
+            }
+            if (!isExternalProfile && onOpenShop != null) {
+                add(ProfileMenuItem("profile_section_shop", Icons.Rounded.Storefront, localized(TextKey.Shop),
+                    ProfileTile.YELLOW, onClick = onOpenShop))
+            }
+        }
+        ProfileSkyTitle(localized(TextKey.Activity))
+        ProfileMenuCard(activityItems)
+
+        if (canEdit) {
+            ProfileSkyTitle(localized(TextKey.SettingsAccount))
+            ProfileMenuCard(
+                listOf(
+                    ProfileMenuItem("profile_settings", Icons.Rounded.Settings, localized(TextKey.AppSettings),
+                        ProfileTile.WHITE, onClick = onOpenSettings),
+                    ProfileMenuItem("profile_sessions", Icons.Rounded.Devices, localized(TextKey.LoginDevices), ProfileTile.WHITE) {
+                        onClearAccountFeedback()
+                        setAccountPage(ACCOUNT_PAGE_DEVICES)
+                    },
+                    ProfileMenuItem("profile_security", Icons.Rounded.Lock, localized(TextKey.AccountSecurity), ProfileTile.WHITE) {
+                        onClearAccountFeedback()
+                        setAccountPage(ACCOUNT_PAGE_SECURITY)
+                    },
+                    ProfileMenuItem("profile_logout", Icons.AutoMirrored.Rounded.Logout, localized(TextKey.Logout),
+                        ProfileTile.WHITE, showChevron = false) { showLogoutConfirmation = true }
+                )
+            )
+            // App Store 5.1.1(v): xoá tài khoản là một nút luôn hiện, kèm một bước xác nhận.
+            ProfileDangerZone(
+                onDelete = {
+                    onClearAccountFeedback()
+                    showDeleteAccount = true
+                }
+            )
+        }
+        Spacer(Modifier.height(8.dp))
 
         }
         }
@@ -655,188 +668,331 @@ private fun ProfileIdentityPanel(
     val equippedTitle = progression.cosmetics.firstOrNull {
         it.type == CosmeticType.TITLE && it.equipped
     }?.localizedName() ?: localized(TextKey.Rookie)
-
-    val panelShape = RoundedCornerShape(20.dp)
-    Box(
+    val isMaxLevel = progression.level >= 100
+    // Thẻ hồ sơ A1: avatar có khung, tên, danh hiệu tím, mã; cấp + XP; ô hạng vàng.
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("profile_identity_card")
-            .clip(panelShape)
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        ArcadePalette.Gold800.copy(alpha = 0.72f),
-                        ArcadePalette.Navy900.copy(alpha = 0.98f)
-                    )
-                )
-            )
-            .border(1.dp, ArcadeGold.copy(alpha = 0.52f), panelShape)
+            .a1Card()
+            .padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val compact = maxWidth < 330.dp
-            Box(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
-                if (compact) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(top = if (canEdit) 32.dp else 0.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        PlayerAvatar(
-                            displayName = profile.displayName,
-                            avatarId = profile.avatarId,
-                            userId = profile.userId,
-                            frameId = equippedFrame,
-                            size = 76.dp,
-                            imageUrl = serverUrl.toAvatarImageUrl(profile.userId, avatarRevision)
+        Box(Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(end = if (canEdit) 52.dp else 0.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                PlayerAvatar(
+                    displayName = profile.displayName,
+                    avatarId = profile.avatarId,
+                    userId = profile.userId,
+                    frameId = equippedFrame,
+                    size = 96.dp,
+                    imageUrl = serverUrl.toAvatarImageUrl(profile.userId, avatarRevision)
+                )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        profile.displayName,
+                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 24.sp, lineHeight = 28.sp),
+                        color = A1Palette.Ink,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    val titleDescription = localized(TextKey.TitleValue, "title" to equippedTitle)
+                    A1Tag(
+                        equippedTitle,
+                        A1TagTone.PURPLE,
+                        icon = Icons.Rounded.WorkspacePremium,
+                        modifier = Modifier.clearAndSetSemantics { contentDescription = titleDescription }
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        // Mã luôn hiện đủ: chữ tự thu nhỏ (16 → 11sp) cho vừa một dòng thay vì cắt "…".
+                        androidx.compose.foundation.text.BasicText(
+                            localized(TextKey.PlayerCodeValue, "code" to profile.playerCode),
+                            modifier = Modifier.weight(1f, fill = false).testTag("profile_player_code"),
+                            style = MaterialTheme.typography.titleSmall.copy(fontSize = 16.sp, color = A1Palette.Muted),
+                            maxLines = 1,
+                            softWrap = false,
+                            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 16.sp)
                         )
-                        ProfileIdentityDetails(
-                            profile = profile,
-                            equippedTitle = equippedTitle,
-                            sessionStartedAtMillis = sessionStartedAtMillis.takeIf { !isExternalProfile },
-                            onCopyCode = onCopyCode,
-                            centered = true
-                        )
-                    }
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(end = if (canEdit) 42.dp else 0.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        PlayerAvatar(
-                            displayName = profile.displayName,
-                            avatarId = profile.avatarId,
-                            userId = profile.userId,
-                            frameId = equippedFrame,
-                            size = 76.dp,
-                            imageUrl = serverUrl.toAvatarImageUrl(profile.userId, avatarRevision)
-                        )
-                        ProfileIdentityDetails(
-                            profile = profile,
-                            equippedTitle = equippedTitle,
-                            sessionStartedAtMillis = sessionStartedAtMillis.takeIf { !isExternalProfile },
-                            onCopyCode = onCopyCode,
-                            centered = false,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-                if (canEdit) {
-                    IconButton(
-                        onClick = onEdit,
-                        enabled = !isSaving,
-                        modifier = Modifier.align(Alignment.TopEnd).size(44.dp).testTag("profile_edit")
-                    ) {
-                        Surface(
-                            modifier = Modifier.size(34.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            color = ArcadePalette.Navy800,
-                            border = BorderStroke(1.dp, ArcadePalette.Blue300.copy(alpha = 0.65f))
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Default.Edit,
-                                    contentDescription = localized(TextKey.EditProfile),
-                                    modifier = Modifier.size(18.dp),
-                                    tint = Color.White
-                                )
-                            }
+                        IconButton(onClick = onCopyCode, modifier = Modifier.size(40.dp)) {
+                            Icon(
+                                Icons.Rounded.ContentCopy,
+                                contentDescription = localized(TextKey.CopyPlayerCode),
+                                modifier = Modifier.size(20.dp),
+                                tint = A1Palette.Ink
+                            )
                         }
                     }
                 }
             }
+            if (canEdit) {
+                ArcadeHeaderIconButton(
+                    onClick = onEdit,
+                    enabled = !isSaving,
+                    modifier = Modifier.align(Alignment.TopEnd).testTag("profile_edit")
+                ) {
+                    Icon(
+                        Icons.Rounded.Edit,
+                        contentDescription = localized(TextKey.EditProfile),
+                        modifier = Modifier.size(24.dp),
+                        tint = A1Palette.Ink
+                    )
+                }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    localized(TextKey.Level, "level" to progression.level),
+                    modifier = Modifier.testTag("profile_level_label"),
+                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 17.sp),
+                    color = A1Palette.Ink
+                )
+                Text(
+                    if (isMaxLevel) {
+                        localized(TextKey.MaximumLevel)
+                    } else {
+                        "${groupThousands(progression.currentLevelExperience.toLong())} / " +
+                            "${groupThousands(progression.nextLevelExperience.toLong())} XP"
+                    },
+                    modifier = Modifier.testTag("profile_xp_count"),
+                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 16.sp),
+                    color = A1Palette.Muted,
+                    textAlign = TextAlign.End
+                )
+            }
+            A1ProgressBar(
+                progress = if (isMaxLevel) 1f else {
+                    progression.currentLevelExperience.toFloat() / progression.nextLevelExperience.coerceAtLeast(1)
+                },
+                fill = listOf(A1Palette.Blue1, A1Palette.Blue2),
+                height = 16.dp
+            )
+            if (!isMaxLevel) {
+                Text(
+                    localized(
+                        TextKey.XpToNextLevel,
+                        "xp" to groupThousands((progression.nextLevelExperience - progression.currentLevelExperience).coerceAtLeast(0).toLong()),
+                        "level" to progression.level + 1
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = A1Palette.Muted
+                )
+            }
+            sessionStartedAtMillis.takeIf { !isExternalProfile }?.let { CurrentSessionDuration(it) }
+        }
+        ProfileTierBox(profile.displayedRating())
+    }
+}
+
+/** Ô hạng vàng: khiên, "Vàng · 1742 Elo", thanh tiến độ trong bậc và số Elo còn thiếu. */
+@Composable
+private fun ProfileTierBox(rating: Int) {
+    val tier = rankedTierFor(rating)
+    val next = nextRankedTier(rating)
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("profile_tier_card")
+            .background(A1Palette.Highlight, shape)
+            .border(3.dp, A1Palette.Yellow2, shape)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Box(
+            Modifier
+                .size(width = 48.dp, height = 56.dp)
+                .clip(ClanShieldShape)
+                .background(Brush.verticalGradient(listOf(A1Palette.Yellow1, A1Palette.Yellow3)), ClanShieldShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Rounded.Star, contentDescription = null, tint = A1Palette.YellowDeep, modifier = Modifier.size(24.dp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                "${localizedRankedTierName(tier)} · $rating Elo",
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 19.sp),
+                color = A1Palette.Ink
+            )
+            A1ProgressBar(
+                progress = ratingProgressWithinTier(rating),
+                fill = listOf(A1Palette.Yellow1, A1Palette.Yellow2),
+                height = 14.dp
+            )
+            Text(
+                next?.let {
+                    localized(TextKey.EloToNextTier, "count" to (it.minimumRating - rating), "tier" to localizedRankedTierName(it))
+                } ?: localized(TextKey.HighestTierReached),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = A1TagTone.YELLOW.content
+            )
+        }
+    }
+}
+
+/** Màu ô icon của từng dòng (".ico" trong thiết kế). */
+private enum class ProfileTile(val top: Color, val bottom: Color, val edge: Color, val icon: Color) {
+    BLUE(A1Palette.Blue1, A1Palette.Blue2, A1Palette.BlueDeep, Color.White),
+    PURPLE(A1Palette.Purple1, A1Palette.Purple2, A1Palette.PurpleDeep, Color.White),
+    YELLOW(A1Palette.Yellow1, A1Palette.Yellow2, A1Palette.YellowBorder, A1Palette.YellowBorder),
+    GREEN(A1Palette.Green1, A1Palette.Green2, A1Palette.GreenDeep, Color.White),
+    INK(Color(0xFF24508A), A1Palette.Ink, A1Palette.BlueDeep, Color.White),
+    WHITE(Color.White, Color.White, A1Palette.Line, A1Palette.Ink)
+}
+
+private class ProfileMenuItem(
+    val tag: String,
+    val icon: ImageVector,
+    val title: String,
+    val tile: ProfileTile,
+    val subtitle: String? = null,
+    val badge: Long = 0,
+    val showChevron: Boolean = true,
+    val onClick: () -> Unit
+)
+
+@Composable
+private fun ProfileSkyTitle(title: String) {
+    A1OutlinedText(
+        title,
+        style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 28.sp),
+        modifier = Modifier.padding(start = 4.dp, top = 10.dp).semantics { heading() }
+    )
+}
+
+/** Một thẻ trắng chứa các dòng, ngăn bằng gạch đứt. */
+@Composable
+private fun ProfileMenuCard(items: List<ProfileMenuItem>) {
+    if (items.isEmpty()) return
+    Column(Modifier.fillMaxWidth().a1Card()) {
+        items.forEachIndexed { index, item ->
+            ProfileMenuRow(item, showDivider = index < items.lastIndex)
         }
     }
 }
 
 @Composable
-private fun ProfileIdentityDetails(
-    profile: PlayerProfileSnapshot,
-    equippedTitle: String,
-    sessionStartedAtMillis: Long?,
-    onCopyCode: () -> Unit,
-    centered: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val progression = profile.progression
-    Column(
-        modifier = modifier,
-        horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+private fun ProfileMenuRow(item: ProfileMenuItem, showDivider: Boolean) {
+    val badgeDescription = if (item.badge > 0) localized(TextKey.BadgeNewCount, "count" to item.badge) else null
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 72.dp)
+            .testTag(item.tag)
+            .clickable(role = Role.Button, onClick = item.onClick)
+            .then(if (showDivider) Modifier.drawBehind {
+                val y = size.height - 1.dp.toPx()
+                drawLine(
+                    A1Palette.SurfaceAlt2,
+                    Offset(3.dp.toPx(), y),
+                    Offset(size.width - 3.dp.toPx(), y),
+                    strokeWidth = 2.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))
+                )
+            } else Modifier)
+            .semantics(mergeDescendants = true) { badgeDescription?.let { stateDescription = it } }
+            .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text(
-            profile.displayName,
-            modifier = if (centered) Modifier.fillMaxWidth() else Modifier,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Black,
-            textAlign = if (centered) TextAlign.Center else TextAlign.Start,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            localized(TextKey.TitleValue, "title" to equippedTitle),
-            color = ArcadePalette.Gold400,
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = if (centered) TextAlign.Center else TextAlign.Start
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = if (centered) Arrangement.Center else Arrangement.spacedBy(4.dp)
+        Box(
+            Modifier
+                .size(42.dp)
+                .background(Brush.verticalGradient(listOf(item.tile.top, item.tile.bottom)), RoundedCornerShape(12.dp))
+                .border(2.5.dp, item.tile.edge, RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center
         ) {
+            Icon(item.icon, contentDescription = null, tint = item.tile.icon, modifier = Modifier.size(24.dp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                localized(TextKey.PlayerCodeValue, "code" to profile.playerCode),
-                modifier = if (centered) Modifier else Modifier.weight(1f),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 1,
+                item.title,
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, lineHeight = 22.sp),
+                color = A1Palette.Ink,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            IconButton(onClick = onCopyCode, modifier = Modifier.size(40.dp)) {
-                Icon(
-                    Icons.Default.ContentCopy,
-                    contentDescription = localized(TextKey.CopyPlayerCode),
-                    modifier = Modifier.size(18.dp)
+            item.subtitle?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = A1Palette.Muted,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                localized(TextKey.Level, "level" to progression.level),
-                modifier = Modifier.testTag("profile_level_label"),
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Black,
-                color = ArcadePalette.Gold400
-            )
-            Text(
-                if (progression.level >= 100) {
-                    localized(TextKey.MaximumLevel)
-                } else {
-                    "${progression.currentLevelExperience}/${progression.nextLevelExperience} XP"
-                },
-                modifier = Modifier.testTag("profile_xp_count"),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.End
+        if (item.badge > 0) {
+            Box(
+                Modifier
+                    .defaultMinSize(minWidth = 30.dp, minHeight = 30.dp)
+                    .background(A1TagTone.RED.background, CircleShape)
+                    .border(2.dp, A1TagTone.RED.border, CircleShape)
+                    .padding(horizontal = 6.dp)
+                    .clearAndSetSemantics { },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    if (item.badge > 99) "99+" else item.badge.toString(),
+                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp, lineHeight = 18.sp),
+                    color = A1TagTone.RED.content
+                )
+            }
+        }
+        if (item.showChevron) {
+            Icon(
+                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = A1Palette.Ink,
+                modifier = Modifier.size(28.dp)
             )
         }
-        LinearProgressIndicator(
-            progress = {
-                if (progression.level >= 100) 1f else {
-                    progression.currentLevelExperience.toFloat() /
-                        progression.nextLevelExperience.coerceAtLeast(1)
-                }
-            },
-            modifier = Modifier.fillMaxWidth().height(6.dp),
-            color = ArcadeGold,
-            trackColor = ArcadePalette.Navy950
+    }
+}
+
+/** Thẻ "Vùng nguy hiểm": nền hồng nhạt, viền đỏ, nút Xóa tài khoản đỏ. */
+@Composable
+private fun ProfileDangerZone(onDelete: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("profile_danger_zone")
+            .a1Card(background = Color(0xFFFFF4F4), border = Color(0xFFC62A35))
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            localized(TextKey.DangerZone).uppercase(),
+            style = MaterialTheme.typography.titleSmall.copy(fontSize = 16.sp),
+            color = A1Palette.RedText,
+            modifier = Modifier.semantics { heading() }
         )
-        sessionStartedAtMillis?.let { CurrentSessionDuration(it) }
+        Text(
+            localized(TextKey.DeleteAccountShortWarning),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = A1Palette.Ink
+        )
+        Spacer(Modifier.height(4.dp))
+        ArcadeActionButton(
+            label = localized(TextKey.DeleteAccount),
+            onClick = onDelete,
+            icon = Icons.Rounded.DeleteForever,
+            style = ArcadeActionStyle.DANGER,
+            modifier = Modifier.fillMaxWidth().testTag("profile_delete_account")
+        )
     }
 }
 
@@ -888,7 +1044,9 @@ fun ProfileSectionScreen(
     onRefreshMissions: () -> Unit = {},
     onClaimMissionInstance: (String) -> Unit = {},
     onDismissMissionReward: () -> Unit = {},
-    checkInMonth: String? = null
+    checkInMonth: String? = null,
+    /** Đồng hồ cho ô "Làm mới" của màn Nhiệm vụ (ảnh chụp test truyền giá trị cố định). */
+    nowEpochMillis: (() -> Long)? = null
 ) {
     SystemBackHandler(onBack = onBack)
     val isLoading = when {
@@ -907,27 +1065,36 @@ fun ProfileSectionScreen(
         )
     }
 
+    // Các màn con A1 (Thống kê, Lịch sử thi đấu, Bộ sưu tập, Lịch sử tài sản): chỉ có nút quay lại + tiêu đề như thiết kế;
+    // tải lại bằng cách kéo xuống.
+    val a1Section = section == ProfileSection.STATISTICS || section == ProfileSection.RECENT_MATCHES ||
+        section == ProfileSection.COLLECTION || section == ProfileSection.WALLET ||
+        section == ProfileSection.MISSIONS
     Column(modifier = Modifier.fillMaxSize().testTag("profile_section_screen:${section.name}")) {
         FastToWinHeader(
             title = when (section) {
-                ProfileSection.STATISTICS -> localized(TextKey.StatisticsAchievements)
+                ProfileSection.STATISTICS -> localized(TextKey.StatisticsShort)
                 ProfileSection.WALLET -> localized(TextKey.WalletHistory)
                 ProfileSection.DAILY_CHECK_IN -> localized(TextKey.CheckIn)
                 ProfileSection.MISSIONS -> localized(TextKey.MissionsTitle)
                 ProfileSection.COLLECTION -> localized(TextKey.CollectionTitle)
-                ProfileSection.RECENT_MATCHES -> localized(TextKey.RecentMatches)
+                ProfileSection.RECENT_MATCHES -> localized(TextKey.MatchHistory)
             },
             gold = state.profile?.progression?.gold ?: 0,
             gems = state.profile?.progression?.gems ?: 0,
             unreadNotifications = state.unreadNotificationCount,
             onNotifications = onOpenNotifications,
             onBack = onBack,
-            showBalances = section != ProfileSection.DAILY_CHECK_IN && section != ProfileSection.MISSIONS,
+            showBalances = !a1Section && section != ProfileSection.DAILY_CHECK_IN && section != ProfileSection.MISSIONS,
+            showNotifications = !a1Section,
             actions = {
-                HeaderRefreshAction(
-                    isRefreshing = isLoading && state.equippingCosmeticId == null,
-                    onRefresh = onRefresh
-                )
+                if (section == ProfileSection.MISSIONS) MissionsRefreshPill(nowEpochMillis)
+                if (!a1Section) {
+                    HeaderRefreshAction(
+                        isRefreshing = isLoading && state.equippingCosmeticId == null,
+                        onRefresh = onRefresh
+                    )
+                }
             }
         )
         ResponsiveScreen(
@@ -950,41 +1117,33 @@ fun ProfileSectionScreen(
                         .windowInsetsPadding(
                             WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
                         )
+                        // Thiết kế A1 cách mép 20dp trên điện thoại (ResponsiveScreen đã chừa 16dp).
+                        .padding(horizontal = if (a1Section && section != ProfileSection.MISSIONS) 4.dp else 0.dp)
                         .padding(vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    if (section != ProfileSection.DAILY_CHECK_IN) ProfileSectionHero(section)
+                    if (section != ProfileSection.DAILY_CHECK_IN && !a1Section) ProfileSectionHero(section)
                     when (section) {
-                        ProfileSection.STATISTICS -> StatisticsAchievementsSectionContent(profile)
-                        ProfileSection.WALLET -> {
-                            ArcadeStatGrid(
-                                stats = listOf(
-                                    localized(TextKey.Gold) to profile.progression.gold.toString(),
-                                    localized(TextKey.Gems) to profile.progression.gems.toString(),
-                                    "XP" to profile.progression.currentLevelExperience.toString()
-                                )
-                            )
-                            WalletHistorySectionContent(state.walletTransactions)
-                        }
-                        ProfileSection.DAILY_CHECK_IN -> DailyCheckInDetailsContent(
+                        ProfileSection.STATISTICS -> A1StatisticsContent(profile)
+                        ProfileSection.WALLET -> A1WalletHistoryContent(state.walletTransactions)
+                        ProfileSection.DAILY_CHECK_IN -> A1CheckInDetailContent(
                             checkIn = profile.progression.dailyCheckIn,
                             initialMonth = checkInMonth
                         )
-                        ProfileSection.MISSIONS -> ServerMissionList(
+                        ProfileSection.MISSIONS -> A1MissionsContent(
                             state = missionState,
                             onRefresh = onRefreshMissions,
                             onClaim = onClaimMissionInstance,
                             onDismissReward = onDismissMissionReward
                         )
-                        ProfileSection.COLLECTION -> CollectionSectionContent(
+                        ProfileSection.COLLECTION -> A1CollectionContent(
                             state = state,
                             profile = profile,
                             canEdit = canEdit,
                             isLoading = isLoading,
-                            onEquipCosmetics = onEquipCosmetics,
-                            onSave = onSave
+                            onEquipCosmetics = onEquipCosmetics
                         )
-                        ProfileSection.RECENT_MATCHES -> RecentMatchesSectionContent(
+                        ProfileSection.RECENT_MATCHES -> A1MatchHistoryContent(
                             profile = profile,
                             isExternalProfile = isExternalProfile,
                             historyFilter = historyFilter,
@@ -1044,120 +1203,6 @@ private fun ProfileSectionHero(section: ProfileSection) {
 }
 
 @Composable
-private fun WalletHistorySectionContent(transactions: List<WalletTransactionSnapshot>) {
-    var selectedFilter by remember { mutableStateOf(0) }
-    var visibleTransactionCount by remember(selectedFilter) { mutableStateOf(DEFAULT_ARCADE_PAGE_SIZE) }
-    val filteredTransactions = remember(transactions, selectedFilter) {
-        transactions.filter { transaction ->
-            when (selectedFilter) {
-                1 -> transaction.goldDelta > 0 || transaction.gemsDelta > 0 ||
-                    transaction.xpDelta > 0 || transaction.playCreditDelta > 0
-                2 -> transaction.goldDelta < 0 || transaction.gemsDelta < 0 || transaction.xpDelta < 0
-                else -> true
-            }
-        }
-    }
-    val visibleTransactions = filteredTransactions.take(visibleTransactionCount)
-    Column(
-        modifier = Modifier.fillMaxWidth().testTag("wallet_history_content"),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        ArcadeSegmentedControl(
-            labels = listOf(localized(TextKey.RecentFilterAll), localized(TextKey.Received), localized(TextKey.Used)),
-            selectedIndex = selectedFilter,
-            onSelected = { selectedFilter = it },
-            modifier = Modifier.testTag("wallet_history_tabs")
-        )
-        if (visibleTransactions.isEmpty()) {
-            ArcadePanel(modifier = Modifier.fillMaxWidth(), accent = ArcadeGold) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(Icons.Default.AccountBalanceWallet, contentDescription = null)
-                    Text(localized(TextKey.NoWalletActivity), fontWeight = FontWeight.Bold)
-                    Text(
-                        if (transactions.isEmpty()) {
-                            localized(TextKey.WalletRewardsAppear)
-                        } else {
-                            localized(TextKey.WalletNoActivityInFilter)
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        } else {
-            visibleTransactions.forEach { transaction ->
-                val isSpending = transaction.goldDelta < 0 || transaction.gemsDelta < 0 || transaction.xpDelta < 0
-                val accent = if (isSpending) ArcadeOpponent else ArcadeSuccess
-                ArcadePanel(
-                    modifier = Modifier.fillMaxWidth().testTag("wallet_transaction:${transaction.id}"),
-                    accent = accent
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = accent.copy(alpha = 0.16f)
-                        ) {
-                            Icon(
-                                walletSourceIcon(transaction.sourceType),
-                                contentDescription = null,
-                                modifier = Modifier.padding(10.dp),
-                                tint = accent
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(walletSourceLabel(transaction.sourceType), fontWeight = FontWeight.Bold)
-                            Text(
-                                walletRelativeTime(transaction.createdAtEpochMillis),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            if (transaction.goldDelta != 0 || transaction.xpDelta != 0 || transaction.gemsDelta != 0) {
-                                WalletDeltaAmounts(
-                                    gold = transaction.goldDelta,
-                                    xp = transaction.xpDelta,
-                                    gems = transaction.gemsDelta
-                                )
-                            }
-                            if (transaction.playCreditDelta > 0) {
-                                val plays = localized(TextKey.PlayCreditOffer, "plays" to transaction.playCreditDelta)
-                                Text("+$plays")
-                            }
-                        }
-                    }
-                }
-            }
-            ArcadeLoadMoreButton(
-                visibleItemCount = visibleTransactions.size,
-                totalItemCount = filteredTransactions.size,
-                onLoadMore = {
-                    visibleTransactionCount = nextArcadePageItemCount(
-                        visibleTransactionCount,
-                        filteredTransactions.size
-                    )
-                },
-                testTag = "wallet_history_load_more"
-            )
-        }
-    }
-}
-
-private fun walletSourceIcon(sourceType: String): ImageVector = when (sourceType) {
-    "DAILY_CHECK_IN" -> Icons.Default.DateRange
-    "MISSION", "CLAN_QUEST" -> Icons.AutoMirrored.Filled.Assignment
-    "MATCH", "TOURNAMENT_PRIZE", "SEASON_REWARD", "CLAN_WEEKLY_RACE" -> Icons.Default.EmojiEvents
-    "COSMETIC_PURCHASE", "STORE_PURCHASE" -> Icons.Default.ShoppingBag
-    else -> Icons.Default.AccountBalanceWallet
-}
-
-@Composable
 private fun walletSourceLabel(sourceType: String): String = localized(walletSourceTextKey(sourceType))
 
 internal fun walletSourceTextKey(sourceType: String): TextKey = when (sourceType) {
@@ -1177,7 +1222,7 @@ internal fun walletSourceTextKey(sourceType: String): TextKey = when (sourceType
     "ADMIN_GIFT" -> TextKey.AdminGiftSource
     "COMPENSATION" -> TextKey.CompensationSource
     "GOLD_EXCHANGE" -> TextKey.GoldExchangeSource
-    "PLAY_CREDIT_EXCHANGE" -> TextKey.PlayCredits
+    "PLAY_CREDIT_EXCHANGE" -> TextKey.PlayCreditExchangeSource
     "GIFT_CODE" -> TextKey.GiftCode
     "ACHIEVEMENT" -> TextKey.AchievementRewardSource
     "TOURNAMENT_ENTRY_REFUND" -> TextKey.TournamentEntryRefundSource
@@ -1198,126 +1243,7 @@ private fun walletRelativeTime(createdAtEpochMillis: Long, nowMillis: Long = epo
 }
 
 @Composable
-private fun StatisticsAchievementsSectionContent(profile: PlayerProfileSnapshot) {
-    val localization = LocalLocalization.current
-    val stats = profile.statistics
-    val totalSelections = stats.correctSelections + stats.wrongSelections
-    val accuracy = if (totalSelections == 0) 0 else stats.correctSelections * 100 / totalSelections
-    val winRate = if (stats.totalMatches == 0) 0 else stats.wins * 100 / stats.totalMatches
-    Column(
-        modifier = Modifier.fillMaxWidth().testTag("profile_statistics_content"),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        ArcadeStatGrid(
-            stats = listOf(
-                localized(TextKey.WinRate) to "$winRate%",
-                localized(TextKey.AverageReactionShort) to "${stats.averageReactionMillis} ms",
-                localized(TextKey.AccuracyLabel) to "$accuracy%"
-            )
-        )
-
-        if (profile.recentMatches.isNotEmpty()) {
-            val scores = profile.recentMatches.take(10).asReversed().map { it.playerScore }
-            val eloTrend = remember(stats.eloRating, profile.recentMatches) {
-                buildEloTrend(stats.eloRating, profile.recentMatches.take(10))
-            }
-            TrendChart(localized(TextKey.RecentFormTen), scores) {
-                localization.text(TextKey.PointsCount, mapOf("count" to it))
-            }
-            TrendChart(localized(TextKey.EloChange), eloTrend) { "Elo $it" }
-        }
-
-        Text(localized(TextKey.Overview), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
-        ArcadeStatGrid(
-            stats = listOf(
-                localized(TextKey.Matches) to stats.totalMatches.toString(),
-                localized(TextKey.Wins) to stats.wins.toString(),
-                localized(TextKey.Losses) to stats.losses.toString(),
-                localized(TextKey.DrawsLabel) to stats.draws.toString(),
-                localized(TextKey.HighScore) to stats.highestScore.toString(),
-                localized(TextKey.BestStreak) to stats.bestWinStreak.toString(),
-                localized(TextKey.CorrectWrongLabel) to "${stats.correctSelections} / ${stats.wrongSelections}"
-            )
-        )
-
-        if (profile.modeStatistics.isNotEmpty()) {
-            Text(localized(TextKey.ModeStatistics), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Column(
-                modifier = Modifier.fillMaxWidth().testTag("mode_statistics"),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                profile.modeStatistics
-                    .sortedWith(compareBy<GameModeStatisticsSnapshot> { it.gameMode.unlockLevel }.thenBy { it.gameMode.name })
-                    .forEach { ModeStatisticsCard(it) }
-            }
-        }
-
-        Text(localized(TextKey.AchievementsTitle), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
-        if (profile.achievements.isEmpty()) {
-            ArcadePanel(modifier = Modifier.fillMaxWidth(), accent = ArcadeGold) {
-                Text(
-                    localized(TextKey.NoAchievements),
-                    modifier = Modifier.padding(20.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        } else {
-            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val columns = if (maxWidth >= 640.dp) 2 else 1
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    profile.achievements.chunked(columns).forEach { achievements ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            achievements.forEach { achievement ->
-                                ArcadePanel(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("profile_achievement:${achievement.code}"),
-                                    accent = ArcadeGold
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(14.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = ArcadeGold.copy(alpha = 0.18f),
-                                            modifier = Modifier.size(44.dp)
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(
-                                                    Icons.Default.EmojiEvents,
-                                                    contentDescription = null,
-                                                    tint = ArcadeGold,
-                                                    modifier = Modifier.size(26.dp)
-                                                )
-                                            }
-                                        }
-                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text(localizedAchievementTitle(achievement), fontWeight = FontWeight.Black)
-                                            Text(
-                                                localizedAchievementDescription(achievement),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            repeat(columns - achievements.size) { Spacer(Modifier.weight(1f)) }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun localizedAchievementTitle(achievement: com.hienthai.fastowin.protocol.AchievementSnapshot): String =
+internal fun localizedAchievementTitle(achievement: com.hienthai.fastowin.protocol.AchievementSnapshot): String =
     localizedNetworkText(
         achievement.titleKey ?: legacyAchievementTitleKey(achievement.code)?.name,
         emptyMap(),
@@ -1334,7 +1260,7 @@ private fun legacyAchievementTitleKey(code: String): TextKey? = when (code) {
 }
 
 @Composable
-private fun localizedAchievementDescription(achievement: com.hienthai.fastowin.protocol.AchievementSnapshot): String =
+internal fun localizedAchievementDescription(achievement: com.hienthai.fastowin.protocol.AchievementSnapshot): String =
     localizedNetworkText(
         achievement.descriptionKey ?: legacyAchievementDescriptionKey(achievement.code)?.name,
         emptyMap(),
@@ -1348,309 +1274,6 @@ private fun legacyAchievementDescriptionKey(code: String): TextKey? = when (code
     "SPEED_50" -> TextKey.AchievementSpeedDescription
     "DAILY_STREAK_7" -> TextKey.AchievementCheckInDescription
     else -> null
-}
-
-@Composable
-private fun CollectionSectionContent(
-    state: GameState,
-    profile: PlayerProfileSnapshot,
-    canEdit: Boolean,
-    isLoading: Boolean,
-    onEquipCosmetics: (String, String) -> Unit,
-    onSave: (String, String?) -> Unit
-) {
-    val cosmetics = profile.progression.cosmetics
-    if (cosmetics.isEmpty()) {
-        Text(localized(TextKey.EmptyCollection), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        return
-    }
-    val equippedFrame = cosmetics.firstOrNull { it.type == CosmeticType.FRAME && it.equipped }?.id
-        ?: "frame_default"
-    val equippedTitle = cosmetics.firstOrNull { it.type == CosmeticType.TITLE && it.equipped }?.id
-        ?: "title_rookie"
-    val equippingCosmeticId = state.equippingCosmeticId
-    Text(localized(TextKey.Frames), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
-    val frames = cosmetics.filter { it.type == CosmeticType.FRAME }
-    val frameCardHeight = if (LocalDensity.current.fontScale >= 1.5f) 244.dp else 208.dp
-    val frameGridHeight = frameCardHeight * 3 + 20.dp
-    val frameScrollState = rememberScrollState()
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(frameGridHeight)
-            .horizontalScroll(frameScrollState)
-            .pointerInput(frameScrollState) {
-                detectHorizontalDragGestures { change, dragAmount ->
-                    change.consumePositionChange()
-                    frameScrollState.dispatchRawDelta(-dragAmount)
-                }
-            }
-            .testTag("collection_frames"),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        frames.chunked(3).forEach { columnFrames ->
-            Column(
-                modifier = Modifier.height(frameGridHeight),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                columnFrames.forEach { cosmetic ->
-                    val isEquipping = equippingCosmeticId == cosmetic.id
-                    val canEquip = canEdit && cosmetic.unlocked && !cosmetic.equipped &&
-                        !isLoading && equippingCosmeticId == null
-                    CollectionFrameCard(
-                        cosmetic = cosmetic,
-                        profile = profile,
-                        isEquipping = isEquipping,
-                        canEquip = canEquip,
-                        onClick = { onEquipCosmetics(cosmetic.id, equippedTitle) },
-                        modifier = Modifier.width(180.dp).height(frameCardHeight)
-                    )
-                }
-            }
-        }
-    }
-    Text(localized(TextKey.Titles), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
-    val titles = cosmetics.filter { it.type == CosmeticType.TITLE }
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth().testTag("collection_titles")) {
-        val columns = if (maxWidth >= 680.dp) 2 else 1
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            titles.chunked(columns).forEach { titleRow ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    titleRow.forEach { cosmetic ->
-                        val isEquipping = equippingCosmeticId == cosmetic.id
-                        val canEquip = canEdit && cosmetic.unlocked && !cosmetic.equipped &&
-                            !isLoading && equippingCosmeticId == null
-                        CollectionTitleCard(
-                            cosmetic = cosmetic,
-                            isEquipping = isEquipping,
-                            canEquip = canEquip,
-                            onClick = { onEquipCosmetics(equippedFrame, cosmetic.id) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    repeat(columns - titleRow.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CollectionTitleCard(
-    cosmetic: CosmeticSnapshot,
-    isEquipping: Boolean,
-    canEquip: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val accent = if (cosmetic.equipped) ArcadeGold else ArcadePalette.Violet600
-    Surface(
-        onClick = onClick,
-        enabled = canEquip,
-        modifier = modifier.heightIn(min = 92.dp).testTag("collection_title:${cosmetic.id}"),
-        shape = RoundedCornerShape(18.dp),
-        color = if (cosmetic.equipped) ArcadeGold.copy(alpha = 0.13f)
-            else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(if (cosmetic.equipped) 2.dp else 1.dp, accent.copy(alpha = 0.62f))
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(
-                modifier = Modifier.size(44.dp),
-                shape = CircleShape,
-                color = accent.copy(alpha = 0.16f)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    if (isEquipping) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(28.dp).testTag("collection_equipping:${cosmetic.id}"),
-                            strokeWidth = 2.dp
-                        )
-                    } else {
-                        Icon(
-                            Icons.Default.MilitaryTech,
-                            contentDescription = null,
-                            modifier = Modifier.size(26.dp),
-                            tint = accent
-                        )
-                    }
-                }
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(cosmetic.localizedName(), fontWeight = FontWeight.Black)
-                Text(
-                    when {
-                        isEquipping -> localized(TextKey.Equipping)
-                        cosmetic.equipped -> localized(TextKey.Equipped)
-                        cosmetic.unlocked && canEquip -> localized(TextKey.TapToEquip)
-                        cosmetic.unlocked -> localized(TextKey.Unlocked)
-                        else -> cosmetic.localizedUnlockRequirement()?.let {
-                            localized(TextKey.UnlockRequirement, "requirement" to it)
-                        }
-                            ?: localized(TextKey.Locked)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (cosmetic.equipped) accent else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun CollectionFrameCard(
-    cosmetic: CosmeticSnapshot,
-    profile: PlayerProfileSnapshot,
-    isEquipping: Boolean,
-    canEquip: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val accent = if (cosmetic.equipped) ArcadeGold else MaterialTheme.colorScheme.primary
-    Surface(
-        onClick = onClick,
-        modifier = modifier
-            .heightIn(min = 198.dp)
-            .testTag("collection_frame:${cosmetic.id}"),
-        enabled = canEquip,
-        shape = RoundedCornerShape(20.dp),
-        color = if (cosmetic.equipped) {
-            ArcadeGold.copy(alpha = 0.13f)
-        } else {
-            MaterialTheme.colorScheme.surface
-        },
-        border = BorderStroke(if (cosmetic.equipped) 2.dp else 1.dp, accent.copy(alpha = 0.62f))
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Box(modifier = Modifier.size(78.dp), contentAlignment = Alignment.Center) {
-                PlayerAvatar(
-                    displayName = profile.displayName,
-                    avatarId = profile.avatarId,
-                    userId = profile.userId,
-                    frameId = cosmetic.id,
-                    size = 74.dp
-                )
-                if (isEquipping) {
-                    Surface(
-                        modifier = Modifier.fillMaxSize(),
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(38.dp).testTag("collection_equipping:${cosmetic.id}"),
-                                strokeWidth = 3.dp
-                            )
-                        }
-                    }
-                }
-            }
-            Text(
-                cosmetic.localizedName(),
-                fontWeight = FontWeight.Black,
-                textAlign = TextAlign.Center,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis
-            )
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = accent.copy(alpha = 0.14f)
-            ) {
-                Text(
-                    text = when {
-                        isEquipping -> localized(TextKey.Equipping)
-                        cosmetic.equipped -> localized(TextKey.Equipped)
-                        cosmetic.unlocked && canEquip -> localized(TextKey.TapToEquip).uppercase()
-                        cosmetic.unlocked -> localized(TextKey.Unlocked)
-                        else -> cosmetic.localizedUnlockRequirement()?.let {
-                            localized(TextKey.UnlockRequirement, "requirement" to it)
-                        }
-                            ?: localized(TextKey.Locked)
-                    },
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (cosmetic.unlocked) accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.Black,
-                    textAlign = TextAlign.Center
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun RecentMatchesSectionContent(
-    profile: PlayerProfileSnapshot,
-    isExternalProfile: Boolean,
-    historyFilter: MatchHistoryOutcome?,
-    onFilterChange: (MatchHistoryOutcome?) -> Unit,
-    onOpenMatchDetail: (String) -> Unit
-) {
-    var visibleMatchCount by remember(historyFilter) { mutableStateOf(DEFAULT_ARCADE_PAGE_SIZE) }
-    ArcadeSegmentedControl(
-        labels = listOf(localized(TextKey.RecentFilterAll), localized(TextKey.RecentFilterWins), localized(TextKey.RecentFilterLosses)),
-        selectedIndex = when (historyFilter) {
-            null -> 0
-            MatchHistoryOutcome.WIN -> 1
-            MatchHistoryOutcome.LOSS -> 2
-            MatchHistoryOutcome.DRAW -> 0
-        },
-        onSelected = { index ->
-            onFilterChange(
-                when (index) {
-                    1 -> MatchHistoryOutcome.WIN
-                    2 -> MatchHistoryOutcome.LOSS
-                    else -> null
-                }
-            )
-        },
-        modifier = Modifier.fillMaxWidth().testTag("recent_match_tabs"),
-        itemTestTag = { index ->
-            when (index) {
-                1 -> "history_filter_win"
-                2 -> "history_filter_loss"
-                else -> "history_filter_all"
-            }
-        }
-    )
-    val filteredMatches = profile.recentMatches.filter { historyFilter == null || it.outcome == historyFilter }
-    val visibleMatches = filteredMatches.take(visibleMatchCount)
-    when {
-        profile.recentMatches.isEmpty() -> Text(
-            localized(TextKey.NoCompletedMatches),
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        filteredMatches.isEmpty() -> Text(
-            localized(TextKey.NoMatchesForFilter),
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        else -> {
-            visibleMatches.forEach { match ->
-                MatchHistoryCard(
-                    match,
-                    onClick = if (isExternalProfile) null else ({ onOpenMatchDetail(match.matchId) })
-                )
-            }
-            ArcadeLoadMoreButton(
-                visibleItemCount = visibleMatches.size,
-                totalItemCount = filteredMatches.size,
-                onLoadMore = {
-                    visibleMatchCount = nextArcadePageItemCount(visibleMatchCount, filteredMatches.size)
-                },
-                testTag = "recent_matches_load_more"
-            )
-        }
-    }
 }
 
 @Composable
@@ -1689,74 +1312,36 @@ private fun formatSessionDuration(totalSeconds: Long): String {
     return "${hours.twoDigits()}:${minutes.twoDigits()}:${seconds.twoDigits()}"
 }
 
+/** "Đăng xuất?": ô icon xanh nổi, nút vàng ĐĂNG XUẤT và nút trắng Ở lại. */
 @Composable
-private fun AccountActionRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-    isDestructive: Boolean = false,
-    modifier: Modifier = Modifier
-) {
-    val contentColor = if (isDestructive) {
-        MaterialTheme.colorScheme.error
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            1.dp,
-            if (isDestructive) MaterialTheme.colorScheme.error.copy(alpha = 0.34f)
-            else ArcadePalette.OutlineDark.copy(alpha = 0.42f)
-        )
+private fun LogoutConfirmDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    ArcadeDialog(
+        title = localized(TextKey.LogoutTitle),
+        subtitle = localized(TextKey.LogoutDescription),
+        onDismissRequest = onDismiss,
+        heroIcon = Icons.AutoMirrored.Rounded.Logout,
+        heroTone = A1HeroTone.BLUE,
+        modifier = Modifier.testTag("logout_confirmation_dialog")
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Surface(
-                modifier = Modifier.size(34.dp),
-                shape = CircleShape,
-                color = if (isDestructive) MaterialTheme.colorScheme.errorContainer
-                else MaterialTheme.colorScheme.primaryContainer
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                        tint = if (isDestructive) MaterialTheme.colorScheme.onErrorContainer
-                        else MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(title, fontWeight = FontWeight.SemiBold, color = contentColor)
-                if (subtitle.isNotBlank()) {
-                    Text(
-                        subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (isDestructive) contentColor.copy(alpha = 0.78f)
-                        else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            Icon(
-                imageVector = Icons.Default.ChevronRight,
-                contentDescription = null,
-                tint = contentColor.copy(alpha = 0.62f)
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            ArcadeActionButton(
+                label = localized(TextKey.LogoutAction),
+                onClick = onConfirm,
+                style = ArcadeActionStyle.GOLD,
+                large = true,
+                modifier = Modifier.fillMaxWidth().testTag("confirm_logout")
+            )
+            ArcadeActionButton(
+                label = localized(TextKey.StayHere),
+                onClick = onDismiss,
+                style = ArcadeActionStyle.OUTLINE,
+                modifier = Modifier.fillMaxWidth()
             )
         }
     }
 }
 
+/** "Xóa tài khoản?": ô icon đỏ, ghi chú viền đỏ, nút đỏ XÓA VĨNH VIỄN và Hủy (App Store 5.1.1(v)). */
 @Composable
 private fun DeleteAccountDialog(
     isLoading: Boolean,
@@ -1766,26 +1351,89 @@ private fun DeleteAccountDialog(
 ) {
     ArcadeDialog(
         title = localized(TextKey.DeleteAccountConfirmTitle),
-        subtitle = localized(TextKey.DeleteAccountWarning),
+        subtitle = localized(TextKey.DeleteAccountConfirmBody),
         onDismissRequest = onDismiss,
+        heroIcon = Icons.Rounded.DeleteForever,
+        heroTone = A1HeroTone.RED,
         modifier = Modifier.testTag("delete_account_dialog")
     ) {
-        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFFFFF4F4), RoundedCornerShape(16.dp))
+                    .border(2.dp, Color(0xFFF08A8A), RoundedCornerShape(16.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(Icons.Rounded.Info, contentDescription = null, tint = A1Palette.RedText, modifier = Modifier.size(20.dp))
+                Text(
+                    localized(TextKey.DeleteAccountNote),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = A1Palette.Ink
+                )
+            }
+            error?.let { Text(it, color = A1Palette.RedText, fontWeight = FontWeight.SemiBold) }
             ArcadeActionButton(
                 label = if (isLoading) localized(TextKey.DeletingAccount) else localized(TextKey.DeleteAccountConfirmAction),
                 onClick = onConfirm,
                 enabled = !isLoading,
                 style = ArcadeActionStyle.DANGER,
+                large = true,
                 modifier = Modifier.fillMaxWidth().testTag("confirm_delete_account")
             )
             ArcadeActionButton(
-                label = localized(TextKey.Cancel).uppercase(),
+                label = localized(TextKey.Cancel),
                 onClick = onDismiss,
                 enabled = !isLoading,
                 style = ArcadeActionStyle.OUTLINE,
                 modifier = Modifier.fillMaxWidth()
             )
+        }
+    }
+}
+
+/** Màn toàn trang trên nền trời (Thiết bị đăng nhập, Bảo mật tài khoản): nút quay lại + tiêu đề. */
+@Composable
+internal fun AccountFullScreen(
+    title: String,
+    onBack: () -> Unit,
+    tag: String,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onBack, properties = arcadeDialogProperties()) {
+        // Nền trời phủ cả thanh trạng thái/điều hướng; lớp nhập liệu bên trong mới trừ lề hệ thống và bàn phím.
+        A1SkyBackdrop(Modifier.fillMaxSize().testTag(tag), showHills = false) {
+            NativeDialogInputScope {
+ androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().dismissKeyboardOnTapOutside()) {
+                Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                    FastToWinHeader(
+                        title = title,
+                        gold = 0,
+                        gems = 0,
+                        unreadNotifications = 0,
+                        onNotifications = {},
+                        onBack = onBack,
+                        applySafeDrawingInset = false,
+                        showBalances = false,
+                        showNotifications = false
+                    )
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                        Column(
+                            Modifier
+                                .widthIn(max = 560.dp)
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState())
+                                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                            content = content
+                        )
+                    }
+                }
+            }
+}
         }
     }
 }
@@ -1803,59 +1451,47 @@ private fun AccountSecurityDialog(
     val passwordError = accountPasswordError(newPassword)
     val confirmationError = accountPasswordConfirmationError(newPassword, confirmPassword)
     val passwordUnchanged = currentPassword.isNotEmpty() && currentPassword == newPassword
-    ArcadeDialog(
+    AccountFullScreen(
         title = localized(TextKey.AccountSecurityTitle),
-        subtitle = localized(TextKey.AccountSecurityDescription),
-        onDismissRequest = onDismiss
+        onBack = onDismiss,
+        tag = "account_security_screen"
     ) {
         Column(
-            modifier = Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
+            Modifier.fillMaxWidth().a1Card().padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(Icons.Default.Shield, contentDescription = null, tint = ArcadeGold)
-                    Text(localized(TextKey.ChangePassword), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
-                }
-                SecurePasswordField(currentPassword, localized(TextKey.CurrentPassword)) { currentPassword = it }
-                SecurePasswordField(newPassword, localized(TextKey.NewPasswordLabel)) { newPassword = it }
-                SecurePasswordField(confirmPassword, localized(TextKey.ConfirmNewPasswordLabel)) { confirmPassword = it }
-                if (newPassword.isNotEmpty() && passwordError != null) {
-                    Text(localized(passwordError), color = MaterialTheme.colorScheme.error)
-                }
-                confirmationError?.let { Text(localized(it), color = MaterialTheme.colorScheme.error) }
-                if (passwordUnchanged) {
-                    Text(localized(TextKey.NewPasswordMustDiffer), color = MaterialTheme.colorScheme.error)
-                }
-                ArcadeActionButton(
-                    label = if (isLoading) localized(TextKey.UpdatingPassword) else localized(TextKey.ChangePassword).uppercase(),
-                    onClick = { onChangePassword(currentPassword, newPassword) },
-                    enabled = !isLoading && currentPassword.isNotBlank() && passwordError == null &&
-                        confirmationError == null && confirmPassword.isNotEmpty() && !passwordUnchanged,
-                    modifier = Modifier.fillMaxWidth(),
-                    style = ArcadeActionStyle.GOLD
-                )
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            Text(
+                localized(TextKey.ChangePassword),
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
+                color = A1Palette.Ink,
+                modifier = Modifier.semantics { heading() }
+            )
+            SecurePasswordField(currentPassword, localized(TextKey.CurrentPassword)) { currentPassword = it }
+            SecurePasswordField(newPassword, localized(TextKey.NewPasswordLabel)) { newPassword = it }
+            Text(
+                if (newPassword.isNotEmpty() && passwordError != null) localized(passwordError)
+                else localized(TextKey.PasswordHint, "minimum" to MIN_ACCOUNT_PASSWORD_LENGTH),
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+                color = if (newPassword.isNotEmpty() && passwordError != null) A1Palette.RedText else A1Palette.Muted
+            )
+            SecurePasswordField(confirmPassword, localized(TextKey.ConfirmNewPasswordLabel)) { confirmPassword = it }
+            confirmationError?.let { Text(localized(it), color = A1Palette.RedText, fontWeight = FontWeight.SemiBold) }
+            if (passwordUnchanged) {
+                Text(localized(TextKey.NewPasswordMustDiffer), color = A1Palette.RedText, fontWeight = FontWeight.SemiBold)
+            }
+            error?.let { Text(it, color = A1Palette.RedText, fontWeight = FontWeight.SemiBold) }
+            ArcadeActionButton(
+                label = if (isLoading) localized(TextKey.UpdatingPassword) else localized(TextKey.UpdateAction),
+                onClick = { onChangePassword(currentPassword, newPassword) },
+                enabled = !isLoading && currentPassword.isNotBlank() && passwordError == null &&
+                    confirmationError == null && confirmPassword.isNotEmpty() && !passwordUnchanged,
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp).testTag("account_security_submit"),
+                style = ArcadeActionStyle.GOLD,
+                large = true
+            )
         }
-        ArcadeActionButton(
-            label = localized(TextKey.Close),
-            onClick = onDismiss,
-            enabled = !isLoading,
-            modifier = Modifier.fillMaxWidth(),
-            style = ArcadeActionStyle.OUTLINE
-        )
     }
-}
-
-@Composable
-private fun ProfileSectionTitle(title: String) {
-    Text(
-        title,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.Black
-    )
 }
 
 @Composable
@@ -1871,6 +1507,53 @@ private fun AccountSessionsDialog(
     var sessionPendingRevoke by remember { mutableStateOf<AccountSessionSnapshot?>(null) }
     var confirmRevokeAll by remember { mutableStateOf(false) }
 
+    AccountFullScreen(
+        title = localized(TextKey.LoginDevicesTitle),
+        onBack = onDismiss,
+        tag = "account_sessions_screen"
+    ) {
+        A1OutlinedText(
+            localized(TextKey.LoginDevicesDescription),
+            style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
+            outlineWidth = 2.5.dp
+        )
+        if (isLoading && sessions.isEmpty()) {
+            Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = Color.White)
+            }
+        } else if (sessions.isEmpty()) {
+            Text(
+                localized(TextKey.NoActiveSessions),
+                modifier = Modifier.fillMaxWidth().a1Card().padding(18.dp),
+                color = A1Palette.Ink,
+                fontWeight = FontWeight.SemiBold
+            )
+        } else {
+            Column(Modifier.fillMaxWidth().a1Card()) {
+                // Thiết bị hiện tại luôn đứng đầu.
+                val ordered = sessions.sortedByDescending { it.isCurrent }
+                ordered.forEachIndexed { index, session ->
+                    SessionRow(
+                        session = session,
+                        showDivider = index < ordered.lastIndex,
+                        enabled = !isLoading,
+                        onRevoke = { sessionPendingRevoke = session }
+                    )
+                }
+            }
+        }
+        notice?.let { ShopNotice(it, isError = false) }
+        error?.let { ShopNotice(it, isError = true) }
+        ArcadeActionButton(
+            label = localized(TextKey.LogoutAllDevices),
+            onClick = { confirmRevokeAll = true },
+            enabled = !isLoading && sessions.isNotEmpty(),
+            icon = Icons.AutoMirrored.Rounded.Logout,
+            modifier = Modifier.fillMaxWidth().testTag("account_sessions_revoke_all"),
+            style = ArcadeActionStyle.DANGER
+        )
+    }
+
     sessionPendingRevoke?.let { session ->
         ArcadeDialog(
             title = localized(if (session.isCurrent) TextKey.RevokeCurrentDeviceTitle else TextKey.RevokeDeviceTitle),
@@ -1879,128 +1562,133 @@ private fun AccountSessionsDialog(
             } else {
                 localized(TextKey.RevokeOtherDeviceDescription, "device" to sessionDeviceLabel(session.devicePlatform))
             },
-            onDismissRequest = { sessionPendingRevoke = null }
+            onDismissRequest = { sessionPendingRevoke = null },
+            heroIcon = Icons.AutoMirrored.Rounded.Logout,
+            heroTone = A1HeroTone.RED
         ) {
-            ArcadeActionButton(
-                label = localized(TextKey.Logout),
-                onClick = {
-                    sessionPendingRevoke = null
-                    onRevokeSession(session.sessionId)
-                },
-                modifier = Modifier.fillMaxWidth(),
-                style = ArcadeActionStyle.DANGER
-            )
-            ArcadeActionButton(
-                label = localized(TextKey.Cancel),
-                onClick = { sessionPendingRevoke = null },
-                modifier = Modifier.fillMaxWidth(),
-                style = ArcadeActionStyle.OUTLINE
-            )
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                ArcadeActionButton(
+                    label = localized(TextKey.Logout),
+                    onClick = {
+                        sessionPendingRevoke = null
+                        onRevokeSession(session.sessionId)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    style = ArcadeActionStyle.DANGER
+                )
+                ArcadeActionButton(
+                    label = localized(TextKey.Cancel),
+                    onClick = { sessionPendingRevoke = null },
+                    modifier = Modifier.fillMaxWidth(),
+                    style = ArcadeActionStyle.OUTLINE
+                )
+            }
         }
     }
     if (confirmRevokeAll) {
         ArcadeDialog(
             title = localized(TextKey.LogoutAllDevicesTitle),
             subtitle = localized(TextKey.LogoutAllDevicesDescription),
-            onDismissRequest = { confirmRevokeAll = false }
+            onDismissRequest = { confirmRevokeAll = false },
+            heroIcon = Icons.AutoMirrored.Rounded.Logout,
+            heroTone = A1HeroTone.RED
         ) {
-            ArcadeActionButton(
-                label = localized(TextKey.LogoutAllDevices),
-                onClick = {
-                    confirmRevokeAll = false
-                    onRevokeAllSessions()
-                },
-                modifier = Modifier.fillMaxWidth(),
-                style = ArcadeActionStyle.DANGER
-            )
-            ArcadeActionButton(
-                label = localized(TextKey.Cancel),
-                onClick = { confirmRevokeAll = false },
-                modifier = Modifier.fillMaxWidth(),
-                style = ArcadeActionStyle.OUTLINE
-            )
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                ArcadeActionButton(
+                    label = localized(TextKey.LogoutAllDevices),
+                    onClick = {
+                        confirmRevokeAll = false
+                        onRevokeAllSessions()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    style = ArcadeActionStyle.DANGER
+                )
+                ArcadeActionButton(
+                    label = localized(TextKey.Cancel),
+                    onClick = { confirmRevokeAll = false },
+                    modifier = Modifier.fillMaxWidth(),
+                    style = ArcadeActionStyle.OUTLINE
+                )
+            }
         }
     }
+}
 
-    ArcadeDialog(
-        title = localized(TextKey.LoginDevicesTitle),
-        subtitle = localized(TextKey.LoginDevicesDescription),
-        onDismissRequest = onDismiss
-    ) {
-        Column(
-            modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-                Text(
-                    localized(TextKey.LoginDevicesDescription),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+/** Một phiên đăng nhập: ô icon theo nền tảng, tên + thời gian, nhãn "Hiện tại" hoặc nút Đăng xuất. */
+@Composable
+private fun SessionRow(session: AccountSessionSnapshot, showDivider: Boolean, enabled: Boolean, onRevoke: () -> Unit) {
+    val deviceLabel = sessionDeviceLabel(session.devicePlatform)
+    val (tileTop, tileBottom, tileEdge) = when {
+        session.isCurrent -> Triple(A1Palette.Green1, A1Palette.Green2, A1Palette.GreenDeep)
+        session.devicePlatform.equals("android", ignoreCase = true) -> Triple(A1Palette.Blue1, A1Palette.Blue2, A1Palette.BlueDeep)
+        else -> Triple(Color(0xFF24508A), A1Palette.Ink, A1Palette.BlueDeep)
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("account_session:${session.sessionId}")
+            .then(if (showDivider) Modifier.drawBehind {
+                val y = size.height - 1.dp.toPx()
+                drawLine(
+                    A1Palette.SurfaceAlt2, Offset(3.dp.toPx(), y), Offset(size.width - 3.dp.toPx(), y),
+                    strokeWidth = 2.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))
                 )
-                if (isLoading && sessions.isEmpty()) {
-                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
-                } else if (sessions.isEmpty()) {
-                    Text(localized(TextKey.NoActiveSessions))
-                } else {
-                    sessions.forEach { session ->
-                        val deviceLabel = sessionDeviceLabel(session.devicePlatform)
-                        val currentDeviceLabel = localized(TextKey.CurrentDevice)
-                        ArcadePanel(
-                            modifier = Modifier.fillMaxWidth(),
-                            accent = if (session.isCurrent) ArcadeSuccess else MaterialTheme.colorScheme.primary
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Icon(Icons.Default.Devices, contentDescription = null)
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(
-                                        buildString {
-                                            append(deviceLabel)
-                                            if (session.isCurrent) append(" • $currentDeviceLabel")
-                                        },
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (session.isCurrent) MaterialTheme.colorScheme.primary
-                                            else MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        localized(TextKey.ActivityTime, "time" to relativeSessionTime(session.lastSeenAtEpochMillis)),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        sessionExpiryLabel(session.expiresAtEpochMillis),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                TextButton(
-                                    onClick = { sessionPendingRevoke = session },
-                                    enabled = !isLoading
-                                ) { Text(localized(TextKey.Logout)) }
-                            }
-                        }
-                    }
-                }
-                notice?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            } else Modifier)
+            .padding(start = 16.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            Modifier
+                .size(40.dp)
+                .background(Brush.verticalGradient(listOf(tileTop, tileBottom)), RoundedCornerShape(12.dp))
+                .border(2.5.dp, tileEdge, RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                when (session.devicePlatform?.lowercase()) {
+                    "android", "ios" -> Icons.Rounded.Smartphone
+                    else -> Icons.Rounded.Computer
+                },
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(22.dp)
+            )
         }
-        ArcadeActionButton(
-            label = localized(TextKey.LogoutAllDevices),
-            onClick = { confirmRevokeAll = true },
-            enabled = !isLoading && sessions.isNotEmpty(),
-            modifier = Modifier.fillMaxWidth(),
-            style = ArcadeActionStyle.DANGER
-        )
-        ArcadeActionButton(
-            label = localized(TextKey.Close).uppercase(),
-            onClick = onDismiss,
-            enabled = !isLoading,
-            modifier = Modifier.fillMaxWidth().testTag("account_sessions_close"),
-            style = ArcadeActionStyle.PRIMARY
-        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                if (session.isCurrent) localized(TextKey.SessionThisDevice, "device" to deviceLabel) else deviceLabel,
+                style = MaterialTheme.typography.titleSmall.copy(fontSize = 16.sp),
+                color = A1Palette.Ink
+            )
+            Text(
+                localized(TextKey.ActivityTime, "time" to relativeSessionTime(session.lastSeenAtEpochMillis)),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = A1Palette.Muted
+            )
+        }
+        if (session.isCurrent) {
+            A1Tag(localized(TextKey.SessionCurrentTag), A1TagTone.GREEN)
+        } else {
+            ArcadeActionButton(
+                label = localized(TextKey.Logout),
+                onClick = onRevoke,
+                enabled = enabled,
+                style = ArcadeActionStyle.OUTLINE,
+                compact = true,
+                modifier = Modifier.widthIn(min = 96.dp, max = 124.dp).testTag("account_session_revoke:${session.sessionId}")
+            ) {
+                Text(
+                    localized(TextKey.Logout),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = A1Palette.RedText,
+                    maxLines = 1
+                )
+            }
+        }
     }
 }
 
@@ -2008,6 +1696,7 @@ private fun AccountSessionsDialog(
 private fun sessionDeviceLabel(platform: String?): String = when (platform?.lowercase()) {
     "android" -> "Android"
     "ios" -> "iPhone / iPad"
+    "web" -> localized(TextKey.WebBrowserDevice)
     else -> localized(TextKey.UnknownDevice)
 }
 
@@ -2026,19 +1715,13 @@ private fun relativeSessionTime(timestampMillis: Long): String {
 }
 
 @Composable
-private fun sessionExpiryLabel(expiresAtMillis: Long): String {
-    val remainingDays = ((expiresAtMillis - epochMillis()).coerceAtLeast(0L) / 86_400_000L) + 1L
-    return localized(TextKey.SessionExpiresInDays, "count" to remainingDays)
-}
-
-@Composable
 private fun SecurePasswordField(value: String, label: String, onValueChange: (String) -> Unit) {
     var isVisible by remember { mutableStateOf(false) }
     OutlinedTextField(
         value = value,
         onValueChange = { if (it.length <= MAX_ACCOUNT_PASSWORD_LENGTH) onValueChange(it) },
         label = label,
-        leadingIcon = { Icon(Icons.Default.Lock, null) },
+        leadingIcon = { Icon(Icons.Rounded.Lock, null, tint = A1Palette.Ink) },
         visualTransformation = if (isVisible) VisualTransformation.None else PasswordVisualTransformation(),
         trailingIcon = {
             IconButton(onClick = { isVisible = !isVisible }) {
@@ -2053,336 +1736,13 @@ private fun SecurePasswordField(value: String, label: String, onValueChange: (St
     )
 }
 
-private data class DailyCheckInMilestone(
-    val icon: ImageVector,
-    val title: String,
-    val reward: String,
-    val progress: Int,
-    val target: Int
-)
-
 @Composable
 internal fun DailyCheckInContent(
     checkIn: DailyCheckInSnapshot,
     isClaiming: Boolean,
     onClaim: () -> Unit,
     onOpenDetails: (String) -> Unit
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth().testTag("daily_check_in_card"),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        DailyCheckInCalendar(checkIn, onOpenDetails)
-        if (!checkIn.claimedToday) {
-            ArcadeActionButton(
-                label = if (isClaiming) localized(TextKey.Claiming) else localized(
-                    TextKey.ClaimDayReward,
-                    "day" to (checkIn.todayDate?.toProfileCalendarDate()?.day ?: checkIn.cycleDay)
-                ),
-                onClick = onClaim,
-                enabled = !isClaiming,
-                style = ArcadeActionStyle.GOLD,
-                modifier = Modifier.fillMaxWidth().testTag("daily_check_in_claim")
-            )
-        }
-    }
-}
-
-@Composable
-private fun DailyCheckInCalendar(checkIn: DailyCheckInSnapshot, onOpenDetails: (String) -> Unit) {
-    val today = checkIn.todayDate?.toProfileCalendarDate() ?: return
-    val currentMonth = ProfileCalendarMonth(today.year, today.month)
-    val earliestMonth = currentMonth.shift(-11)
-    var monthOffset by rememberSaveable(currentMonth.year, currentMonth.month) { mutableStateOf(0) }
-    val visibleMonth = currentMonth.shift(monthOffset)
-    val cells = profileCalendarCells(visibleMonth)
-    val monthlyRewards = remember(visibleMonth, checkIn) { monthlyCheckInRewards(visibleMonth, checkIn) }
-
-    ArcadePanel(
-        modifier = Modifier.fillMaxWidth().testTag("daily_check_in_calendar"),
-        accent = ArcadeGold
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    localized(TextKey.CheckInHistory),
-                    modifier = Modifier.align(Alignment.CenterVertically),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Black
-                )
-                Surface(
-                    modifier = Modifier.align(Alignment.CenterVertically),
-                    shape = RoundedCornerShape(999.dp),
-                    color = ArcadeGold.copy(alpha = 0.16f)
-                ) {
-                    Text(
-                        localized(TextKey.StreakDays, "count" to checkIn.currentStreak),
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        color = ArcadeGold,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Black
-                    )
-                }
-            }
-            Text(
-                localized(TextKey.CheckInCalendarDescription),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            CheckInMonthNavigation(
-                visibleMonth, earliestMonth, currentMonth,
-                onPrevious = { monthOffset-- },
-                onNext = { monthOffset++ }
-            )
-            Row(Modifier.fillMaxWidth()) {
-                localizedCalendarWeekdays().forEach { label ->
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        Text(
-                            label,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-            cells.chunked(7).forEach { week ->
-                Row(Modifier.fillMaxWidth()) {
-                    week.forEach { day ->
-                        Box(
-                            modifier = Modifier.weight(1f).height(42.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (day != null) {
-                                val entry = monthlyRewards[day - 1]
-                                val checked = entry.claimed
-                                val isToday = entry.isToday
-                                Surface(
-                                    modifier = Modifier.size(36.dp),
-                                    shape = CircleShape,
-                                    color = when {
-                                        checked -> MaterialTheme.colorScheme.primaryContainer
-                                        isToday -> MaterialTheme.colorScheme.secondaryContainer
-                                        else -> Color.Transparent
-                                    },
-                                    border = if (isToday) {
-                                        BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-                                    } else {
-                                        null
-                                    }
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Text(
-                                            day.toString(),
-                                            fontWeight = if (checked || isToday) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (checked) {
-                                                MaterialTheme.colorScheme.onPrimaryContainer
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurface
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                CheckInStatusLegend(
-                    label = localized(TextKey.CheckedIn),
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.weight(1f)
-                )
-                TextButton(
-                    onClick = { onOpenDetails(visibleMonth.routeMonth) },
-                    modifier = Modifier.testTag("daily_check_in_details")
-                ) {
-                    Text(localized(TextKey.CheckInDetails))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CheckInMonthNavigation(
-    month: ProfileCalendarMonth,
-    earliestMonth: ProfileCalendarMonth,
-    currentMonth: ProfileCalendarMonth,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
-    ) {
-        IconButton(onClick = onPrevious, enabled = month > earliestMonth) {
-            Icon(Icons.Default.ChevronLeft, localized(TextKey.PreviousMonth))
-        }
-        Text(
-            localized(TextKey.MonthYear, "month" to month.month, "year" to month.year),
-            fontWeight = FontWeight.Bold
-        )
-        IconButton(onClick = onNext, enabled = month < currentMonth) {
-            Icon(Icons.Default.ChevronRight, localized(TextKey.NextMonth))
-        }
-    }
-}
-
-@Composable
-private fun CheckInStatusLegend(label: String, color: Color, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(Modifier.size(8.dp).background(color, CircleShape))
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun DailyCheckInDetailsContent(checkIn: DailyCheckInSnapshot, initialMonth: String?) {
-    val date = checkIn.todayDate?.toProfileCalendarDate()
-    if (date != null) {
-        val currentMonth = ProfileCalendarMonth(date.year, date.month)
-        val earliestMonth = currentMonth.shift(-11)
-        val startMonth = initialMonth?.let { "$it-01".toProfileCalendarDate() }
-            ?.let { ProfileCalendarMonth(it.year, it.month).coerceIn(earliestMonth, currentMonth) }
-            ?: currentMonth
-        var monthOffset by rememberSaveable(startMonth.year, startMonth.month) { mutableStateOf(0) }
-        val month = startMonth.shift(monthOffset).coerceIn(earliestMonth, currentMonth)
-        val rewards = remember(month, checkIn) { monthlyCheckInRewards(month, checkIn) }
-        Column(
-            modifier = Modifier.fillMaxWidth().testTag("daily_check_in_month_rewards"),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                localized(TextKey.CheckInMonthlyRewards),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-            CheckInMonthNavigation(
-                month, earliestMonth, currentMonth,
-                onPrevious = { monthOffset-- },
-                onNext = { monthOffset++ }
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                CheckInStatusLegend(localized(TextKey.Claimed), ArcadePalette.Mint400)
-                CheckInStatusLegend(localized(TextKey.CheckInMissed), ArcadePalette.Coral400)
-            }
-            if (month == currentMonth && date.day < rewards.size) {
-                Text(
-                    localized(TextKey.CheckInForecast),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            MonthlyCheckInRewardGrid(rewards)
-        }
-    }
-    DailyCheckInMilestones(bestStreak = checkIn.bestStreak, totalCheckIns = checkIn.totalCheckIns)
-}
-
-@Composable
-private fun MonthlyCheckInRewardGrid(days: List<CheckInRewardDay>) {
-    Layout(
-        modifier = Modifier.fillMaxWidth(),
-        content = { days.forEach { CheckInRewardCard(it) } }
-    ) { cards, constraints ->
-        val width = constraints.maxWidth
-        val columns = (width.toDp() / (115.dp * fontScale.coerceAtLeast(1f))).toInt().coerceIn(2, 5)
-        val gap = 8.dp.roundToPx()
-        val cardWidth = ((width - gap * (columns - 1)) / columns).coerceAtLeast(0)
-        val minHeight = 72.dp.roundToPx()
-        // Choose one height for the whole month at the current column width and text scale.
-        val cardHeight = cards.fold(minHeight) { height, card ->
-            maxOf(height, card.minIntrinsicHeight(cardWidth))
-        }
-        val cardConstraints = Constraints.fixed(cardWidth, cardHeight)
-        val placedCards = cards.map { it.measure(cardConstraints) }
-        val rows = (cards.size + columns - 1) / columns
-        val height = rows * cardHeight + (rows - 1).coerceAtLeast(0) * gap
-        layout(width, constraints.constrainHeight(height)) {
-            placedCards.forEachIndexed { index, card ->
-                card.placeRelative(
-                    x = (index % columns) * (cardWidth + gap),
-                    y = (index / columns) * (cardHeight + gap)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun CheckInRewardCard(entry: CheckInRewardDay) {
-    val reward = entry.reward
-    val status = when {
-        entry.claimed -> TextKey.Claimed
-        reward == null && !entry.isToday -> TextKey.CheckInMissed
-        else -> null
-    }
-    val statusLabel = status?.let { localized(it) }
-    ArcadePanel(
-        modifier = Modifier.testTag("daily_check_in_reward:${entry.day}")
-            .semantics { if (statusLabel != null) stateDescription = statusLabel },
-        accent = if (entry.isToday) ArcadeGold else ArcadePalette.Blue700
-    ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    "${localized(TextKey.DayLabel)} ${entry.day}",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
-                )
-                if (entry.isToday && !entry.claimed) {
-                    Text(
-                        localized(TextKey.CheckInToday),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = ArcadeGold
-                    )
-                }
-                if (reward != null) {
-                    RewardAmount(localized(TextKey.RewardGoldDescription, "count" to reward.gold), RewardCurrency.GOLD)
-                    RewardAmount(localized(TextKey.RewardXpDescription, "count" to reward.xp), RewardCurrency.XP)
-                    if (reward.gems > 0) {
-                        RewardAmount(localized(TextKey.RewardGemsDescription, "count" to reward.gems), RewardCurrency.GEM)
-                    }
-                } else if (entry.claimed) {
-                    Text(
-                        localized(TextKey.CheckInRewardUnavailable),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
-            if (status != null) {
-                Box(
-                    Modifier.align(Alignment.TopEnd).padding(12.dp).size(8.dp)
-                        .background(if (entry.claimed) ArcadePalette.Mint400 else ArcadePalette.Coral400, CircleShape)
-                )
-            }
-        }
-    }
-}
+) = A1CheckInContent(checkIn, isClaiming, onClaim, onOpenDetails)
 
 internal data class ProfileCalendarDate(val year: Int, val month: Int, val day: Int)
 
@@ -2449,87 +1809,6 @@ private fun localizedCalendarWeekdays() = listOf(
 )
 
 @Composable
-private fun DailyCheckInMilestones(bestStreak: Int, totalCheckIns: Int) {
-    val milestones = listOf(
-        DailyCheckInMilestone(
-            icon = Icons.Default.EmojiEvents,
-            title = localized(TextKey.ConsecutiveDays, "count" to 7),
-            reward = localized(TextKey.SteadyStartAchievement),
-            progress = bestStreak,
-            target = DAILY_CHECK_IN_STREAK_ACHIEVEMENT_TARGET
-        ),
-        DailyCheckInMilestone(
-            icon = Icons.Default.MilitaryTech,
-            title = localized(TextKey.ConsecutiveDays, "count" to 30),
-            reward = localized(TextKey.DiligentTitle),
-            progress = bestStreak,
-            target = DAILY_CHECK_IN_TITLE_TARGET
-        ),
-        DailyCheckInMilestone(
-            icon = Icons.Default.Shield,
-            title = localized(TextKey.TotalCheckIns, "count" to 100),
-            reward = localized(TextKey.PersistentFrame),
-            progress = totalCheckIns,
-            target = DAILY_CHECK_IN_FRAME_TARGET
-        )
-    )
-    Column(
-        modifier = Modifier.fillMaxWidth().testTag("daily_check_in_milestones"),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text(localized(TextKey.CheckInMilestones), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text(
-            localized(TextKey.CheckInSummary, "best" to bestStreak, "total" to totalCheckIns),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodySmall
-        )
-        milestones.forEach { milestone ->
-            val progress = milestone.progress.coerceAtMost(milestone.target)
-            val unlocked = progress >= milestone.target
-            ArcadePanel(
-                modifier = Modifier.fillMaxWidth(),
-                accent = if (unlocked) ArcadeGold else MaterialTheme.colorScheme.primary
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = if (unlocked) MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surfaceContainerHighest,
-                        modifier = Modifier.size(44.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                milestone.icon,
-                                contentDescription = null,
-                                tint = if (unlocked) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(milestone.title, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            milestone.reward,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        LinearProgressIndicator(
-                            progress = { progress.toFloat() / milestone.target },
-                            modifier = Modifier.fillMaxWidth().height(6.dp)
-                        )
-                    }
-                    Text("$progress/${milestone.target}", fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun StatCard(label: String, value: Int, modifier: Modifier = Modifier) {
     StatCard(label, value.toString(), modifier)
 }
@@ -2568,54 +1847,7 @@ private fun StatCard(label: String, value: String, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun ModeStatisticsCard(statistics: GameModeStatisticsSnapshot) {
-    val winRate = if (statistics.totalMatches == 0) 0 else statistics.wins * 100 / statistics.totalMatches
-    ArcadePanel(
-        modifier = Modifier.fillMaxWidth().testTag("mode_statistics:${statistics.gameMode.name}"),
-        accent = MaterialTheme.colorScheme.primary
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(statistics.gameMode.localizedDisplayName(), fontWeight = FontWeight.Bold)
-                Text(
-                    localized(TextKey.ModeWinRate, "rate" to winRate),
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            Text(
-                localized(
-                    TextKey.ModeMatchSummary,
-                    "matches" to statistics.totalMatches,
-                    "wins" to statistics.wins,
-                    "losses" to statistics.losses,
-                    "draws" to statistics.draws
-                ),
-                style = MaterialTheme.typography.bodyMedium
-            )
-            LinearProgressIndicator(
-                progress = { winRate / 100f },
-                modifier = Modifier.fillMaxWidth().height(7.dp),
-                color = if (winRate >= 50) ArcadeSuccess else MaterialTheme.colorScheme.primary
-            )
-            Text(
-                localized(TextKey.ScoreAverage, "high" to statistics.highestScore, "average" to statistics.averageScore),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-private fun ProtocolGameMode.localizedDisplayName(): String = localized(when (this) {
+internal fun ProtocolGameMode.localizedDisplayName(): String = localized(when (this) {
     ProtocolGameMode.ORDER -> TextKey.ModeClassicTitle
     ProtocolGameMode.RANDOM_TARGET -> TextKey.ModeRandomTitle
     ProtocolGameMode.TIME_BONUS -> TextKey.ModeTimeBonusTitle
@@ -2627,202 +1859,29 @@ private fun ProtocolGameMode.localizedDisplayName(): String = localized(when (th
 })
 
 @Composable
-private fun TrendChart(title: String, values: List<Int>, valueLabel: (Int) -> String) {
-    if (values.isEmpty()) return
-    val lineColor = MaterialTheme.colorScheme.primary
-    val gridColor = MaterialTheme.colorScheme.outlineVariant
-    ArcadePanel(modifier = Modifier.fillMaxWidth(), accent = lineColor) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(title, fontWeight = FontWeight.Bold)
-                Text(valueLabel(values.last()), color = lineColor, fontWeight = FontWeight.Black)
-            }
-            Canvas(Modifier.fillMaxWidth().height(112.dp)) {
-                repeat(3) { index ->
-                    val y = size.height * index / 2f
-                    drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
-                }
-                val minValue = values.minOrNull() ?: 0
-                val maxValue = values.maxOrNull() ?: minValue
-                val range = (maxValue - minValue).coerceAtLeast(1)
-                val stepX = if (values.size == 1) 0f else size.width / (values.size - 1)
-                val points = values.mapIndexed { index, value ->
-                    Offset(
-                        x = if (values.size == 1) size.width / 2f else index * stepX,
-                        y = size.height - (value - minValue).toFloat() / range * size.height
-                    )
-                }
-                points.zipWithNext().forEach { (start, end) ->
-                    drawLine(lineColor, start, end, strokeWidth = 6f, cap = StrokeCap.Round)
-                }
-                points.forEach { drawCircle(lineColor, radius = 7f, center = it) }
-            }
-        }
-    }
-}
-
-private fun buildEloTrend(currentElo: Int, recentMatches: List<MatchHistorySnapshot>): List<Int> {
-    var rating = currentElo
-    val newestToOldest = mutableListOf(rating)
-    recentMatches.forEach { match ->
-        rating -= match.eloChange
-        newestToOldest += rating
-    }
-    return newestToOldest.asReversed()
-}
-
-@Composable
 private fun MatchDetailDialog(
     detail: MatchDetailSnapshot?,
     isLoading: Boolean,
     onDismiss: () -> Unit,
     onOpenRewardEvent: ((String) -> Unit)? = null
-) {
-    val events = detail?.events.orEmpty()
+) = MatchDetailSheet(detail, isLoading, onDismiss, onOpenRewardEvent)
 
-    ArcadeDialog(
-        onDismissRequest = onDismiss,
-        title = localized(if (isLoading) TextKey.LoadingMatch else TextKey.MatchDetails),
-        subtitle = detail?.let {
-            "${it.summary.gameMode.localizedDisplayName()} · ${localized(if (it.summary.matchType == MatchType.RANKED) TextKey.Ranked else TextKey.Casual)}"
-        }
-    ) {
-        if (isLoading || detail == null) {
-            Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-        } else {
-                val mine = events.filter { it.isCurrentPlayer }
-                val correct = mine.count { it.accepted }
-                val wrong = mine.size - correct
-                val accuracy = if (mine.isEmpty()) 0 else correct * 100 / mine.size
-                val acceptedTimes = mine.filter { it.accepted }
-                    .sortedBy { it.occurredAtEpochMillis }
-                    .map { it.occurredAtEpochMillis }
-                val reactionSamples = acceptedTimes.zipWithNext { previous, next ->
-                    (next - previous).coerceAtLeast(0L)
-                }
-                val averageReaction = if (reactionSamples.isEmpty()) {
-                    if (correct == 0) 0L else detail.durationMillis / correct
-                } else {
-                    reactionSamples.average().toLong()
-                }
-                Column(
-                    modifier = Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-
-                    MatchDetailScoreboard(detail.summary, Modifier.testTag("match_detail_scoreboard"))
-                    com.hienthai.fastowin.ui.components.RewardBreakdownCard(detail.summary.rewardBreakdown, persisted = true, onOpenEvent = onOpenRewardEvent)
-                    ArcadeStatGrid(
-                        modifier = Modifier.testTag("match_detail_metrics"),
-                        stats = listOf(
-                            localized(TextKey.ReactionLabel) to if (averageReaction > 0) "${averageReaction} ms" else "--",
-                            localized(TextKey.AccuracyLabel) to "$accuracy%",
-                            "Elo" to if (detail.summary.matchType == MatchType.RANKED) {
-                                if (detail.summary.eloChange >= 0) "+${detail.summary.eloChange}" else detail.summary.eloChange.toString()
-                            } else {
-                                localized(TextKey.NoEloChange)
-                            }
-                        )
-                    )
-                    Text(
-                        localized(
-                            TextKey.MatchTapSummary,
-                            "duration" to formatMatchDuration(detail.durationMillis),
-                            "correct" to correct,
-                            "wrong" to wrong
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (reactionSamples.isNotEmpty()) {
-                        ArcadePanel(modifier = Modifier.fillMaxWidth(), accent = ArcadePalette.Violet400) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(14.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(localized(TextKey.Fastest).uppercase(), style = MaterialTheme.typography.labelSmall, color = ArcadeSuccess)
-                                    Text("${reactionSamples.minOrNull()} ms", fontWeight = FontWeight.Black)
-                                }
-                                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(localized(TextKey.Slowest).uppercase(), style = MaterialTheme.typography.labelSmall, color = ArcadeOpponent)
-                                    Text("${reactionSamples.maxOrNull()} ms", fontWeight = FontWeight.Black)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        ArcadeActionButton(
-            label = localized(TextKey.Close).uppercase(),
-            onClick = onDismiss,
-            style = ArcadeActionStyle.GOLD,
-            modifier = Modifier.fillMaxWidth()
-        )
-    }
+/** Tên phần thưởng mùa (khung/danh hiệu) theo ngôn ngữ đang dùng, tra theo id trong danh mục tiến trình. */
+@Composable
+internal fun com.hienthai.fastowin.protocol.SeasonCosmeticRewardSnapshot.localizedName(): String {
+    val definition = (com.hienthai.fastowin.protocol.FRAME_CATALOG + com.hienthai.fastowin.protocol.TITLE_CATALOG)
+        .firstOrNull { it.id == id }
+    return (if (type == CosmeticType.FRAME) catalogAvatarFrameName(id) else null)
+        ?: definition?.let { localizedNetworkText(it.nameKey, emptyMap(), name) } ?: name
 }
 
 @Composable
-private fun MatchDetailScoreboard(summary: MatchHistorySnapshot, modifier: Modifier = Modifier) {
-    val outcomeAccent = when (summary.outcome) {
-        MatchHistoryOutcome.WIN -> ArcadeSuccess
-        MatchHistoryOutcome.LOSS -> ArcadeOpponent
-        MatchHistoryOutcome.DRAW -> ArcadeGold
-    }
-    ArcadePanel(modifier = modifier.fillMaxWidth(), accent = outcomeAccent) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
-                Text(
-                    summary.playerScore.toString(),
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(localized(TextKey.You).uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Black)
-            }
-            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-                Text(
-                    localized(TextKey.Versus),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                    fontWeight = FontWeight.Black
-                )
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
-                Text(
-                    summary.opponentScore.toString(),
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.Black,
-                    color = ArcadeOpponent
-                )
-                Text(
-                    summary.opponentName,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Black,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
-}
-
-private fun formatMatchDuration(millis: Long): String {
-    val totalSeconds = millis.coerceAtLeast(0L) / 1_000L
-    return "${totalSeconds / 60}:${(totalSeconds % 60).toString().padStart(2, '0')}"
-}
-
-@Composable
-private fun CosmeticSnapshot.localizedName(): String =
+internal fun CosmeticSnapshot.localizedName(): String =
     (if (type == CosmeticType.FRAME) catalogAvatarFrameName(id) else null)
         ?: localizedNetworkText(nameKey, emptyMap(), name)
 
 @Composable
-private fun CosmeticSnapshot.localizedUnlockRequirement(): String? =
+internal fun CosmeticSnapshot.localizedUnlockRequirement(): String? =
     unlockDescriptionKey?.let { localizedNetworkText(it, emptyMap(), "") }.takeUnless { it.isNullOrBlank() }
         ?: legacyUnlockRequirement()
 
@@ -2840,99 +1899,48 @@ private fun CosmeticSnapshot.legacyUnlockRequirement(): String? = when (id) {
     else -> null
 }
 
+/** Thẻ A1 khi chưa có hồ sơ: mất kết nối (chờ tự kết nối lại) hoặc tải lỗi, kèm nút Thử lại. */
 @Composable
-private fun MatchHistoryCard(match: MatchHistorySnapshot, onClick: (() -> Unit)?) {
-    val (result, accent) = when (match.outcome) {
-        MatchHistoryOutcome.WIN -> localized(TextKey.Win).uppercase() to ArcadeSuccess
-        MatchHistoryOutcome.LOSS -> localized(TextKey.Loss).uppercase() to ArcadeOpponent
-        MatchHistoryOutcome.DRAW -> localized(TextKey.Draw).uppercase() to ArcadeGold
-    }
-    Surface(
-        modifier = Modifier.fillMaxWidth().testTag("match_history:${match.matchId}").then(
-            if (onClick == null) Modifier else Modifier.clickable(onClick = onClick)
-        ),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.48f)),
-        shadowElevation = 2.dp
+private fun ProfileUnavailableCard(offline: Boolean, onRetry: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().a1Card().padding(20.dp).testTag("profile_unavailable"),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val compact = maxWidth < 390.dp
-            val eloText = if (match.eloChange >= 0) "+${match.eloChange}" else match.eloChange.toString()
-            val details: @Composable () -> Unit = {
-                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(
-                        "${localized(TextKey.Versus)} ${match.opponentName} · ${match.playerScore} – ${match.opponentScore}",
-                        fontWeight = FontWeight.Black,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        "${match.gameMode.localizedDisplayName()} · ${localized(if (match.matchType == MatchType.RANKED) TextKey.Ranked else TextKey.Casual)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    match.rewardBreakdown?.let { reward ->
-                        com.hienthai.fastowin.ui.components.RewardEventValues(reward.totalGold, reward.totalXp)
-                    }
-                }
-            }
-            val resultBadge: @Composable () -> Unit = {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = accent.copy(alpha = 0.16f),
-                    border = BorderStroke(1.dp, accent.copy(alpha = 0.48f))
-                ) {
-                    Text(
-                        result,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                        color = accent,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Black
-                    )
-                }
-            }
-            val elo: @Composable () -> Unit = {
-                Text(
-                    if (match.matchType == MatchType.RANKED) "$eloText Elo" else localized(TextKey.Casual),
-                    color = when {
-                        match.matchType != MatchType.RANKED -> MaterialTheme.colorScheme.onSurfaceVariant
-                        match.eloChange >= 0 -> ArcadeSuccess
-                        else -> ArcadeOpponent
-                    },
-                    fontWeight = FontWeight.Black,
-                    style = MaterialTheme.typography.labelMedium
-                )
-            }
-            if (compact) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        resultBadge()
-                        Box(modifier = Modifier.weight(1f)) { details() }
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { elo() }
-                }
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    resultBadge()
-                    Box(modifier = Modifier.weight(1f)) { details() }
-                    elo()
-                    if (onClick != null) {
-                        Icon(Icons.Default.ChevronRight, contentDescription = null)
-                    }
-                }
-            }
-        }
+        Icon(
+            if (offline) Icons.Rounded.WifiOff else Icons.Rounded.ErrorOutline,
+            contentDescription = null,
+            tint = A1Palette.Muted,
+            modifier = Modifier.size(40.dp)
+        )
+        Text(
+            localized(if (offline) TextKey.ProfileOfflineMessage else TextKey.ProfileLoadError),
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = A1Palette.Ink,
+            textAlign = TextAlign.Center
+        )
+        ArcadeActionButton(
+            label = localized(TextKey.Retry),
+            onClick = onRetry,
+            icon = Icons.Rounded.Refresh,
+            style = ArcadeActionStyle.OUTLINE,
+            modifier = Modifier.fillMaxWidth().testTag("profile_retry")
+        )
+    }
+}
+
+/** Ô số liệu A1 của hồ sơ người chơi: số to, nhãn nhỏ, nền xanh nhạt viền navy. */
+@Composable
+private fun ExternalStatTile(value: String, label: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier.background(A1Palette.SurfaceAlt, RoundedCornerShape(16.dp)).border(2.dp, A1Palette.Line, RoundedCornerShape(16.dp))
+            .padding(horizontal = 4.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
+    ) {
+        Text(value, style = MaterialTheme.typography.titleMedium, color = A1Palette.Ink, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = A1Palette.Muted,
+            textAlign = TextAlign.Center, maxLines = 2)
     }
 }

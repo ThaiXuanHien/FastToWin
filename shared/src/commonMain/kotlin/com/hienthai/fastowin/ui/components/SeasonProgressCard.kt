@@ -1,5 +1,6 @@
 package com.hienthai.fastowin.ui.components
 
+import com.hienthai.fastowin.ui.screens.localizedName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,9 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.MilitaryTech
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -181,9 +185,9 @@ fun SeasonProgressCard(
                                 Text(localized(TextKey.HeldReward), style = MaterialTheme.typography.labelMedium)
                                 reward.cosmetic?.let { cosmetic ->
                                     Text(
-                                        cosmetic.name,
+                                        cosmetic.localizedName(),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        color = com.hienthai.fastowin.ui.theme.A1Palette.Ink
                                     )
                                 }
                             }
@@ -252,7 +256,7 @@ private fun SeasonRewardRow(
                 )
                 reward.cosmetic?.let { cosmetic ->
                     Text(
-                        "${cosmetic.type.rewardTypeLabel()}: ${cosmetic.name}",
+                        "${cosmetic.type.rewardTypeLabel()}: ${cosmetic.localizedName()}",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.testTag("season_reward_cosmetic:${reward.tier.name}")
@@ -324,54 +328,96 @@ fun SeasonRewardReceiptCard(
     }
 }
 
+/**
+ * Hộp thoại "Tổng kết mùa" (thiết kế A1): ô huy chương vàng kim nhô lên, lời chúc mừng, ba dòng
+ * Bậc cao nhất (nhãn vàng) · Elo cao nhất · Phần thưởng (Vàng/Gem · vật phẩm mùa) và nút vàng TUYỆT VỜI.
+ */
 @Composable
 fun SeasonRewardSummaryDialog(
     receipt: SeasonRewardReceiptSnapshot,
     onAcknowledge: () -> Unit
 ) {
-    AlertDialog(
+    val seasonName = localizedNetworkText(receipt.seasonNameKey, receipt.seasonNameArgs, receipt.seasonName)
+    ArcadeDialog(
+        title = localized(TextKey.SeasonSummaryTitle),
+        subtitle = localized(TextKey.SeasonSummaryCongratulations),
         onDismissRequest = onAcknowledge,
-        modifier = Modifier
-            .widthIn(max = 420.dp)
-            .fillMaxWidth()
-            .testTag("season_reward_summary_dialog"),
-        icon = {
-            Icon(Icons.Default.EmojiEvents, contentDescription = null)
-        },
-        title = {
-            Text(localized(TextKey.SeasonSummaryTitle), fontWeight = FontWeight.Black)
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(
-                    localized(TextKey.SeasonSummaryCongratulations),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                SeasonRewardReceiptCard(receipt)
-            }
-        },
-        confirmButton = {
-            TextButton(
+        heroIcon = Icons.Default.WorkspacePremium,
+        heroTone = A1HeroTone.GOLD,
+        modifier = Modifier.testTag("season_reward_summary_dialog"),
+        fixedActions = {
+            ArcadeActionButton(
+                label = localized(TextKey.ShopAwesome),
                 onClick = onAcknowledge,
-                modifier = Modifier.testTag("acknowledge_season_reward")
-            ) {
-                Text(localized(TextKey.Great))
+                style = ArcadeActionStyle.GOLD,
+                large = true,
+                modifier = Modifier.fillMaxWidth().testTag("acknowledge_season_reward")
+            )
+        }
+    ) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                seasonName,
+                style = MaterialTheme.typography.titleMedium,
+                color = com.hienthai.fastowin.ui.theme.A1Palette.Ink,
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            )
+            SeasonSummaryRow(localized(TextKey.SeasonSummaryPeakTier)) {
+                A1Tag(localizedRankedTierName(receipt.tier), A1TagTone.YELLOW)
+            }
+            SeasonSummaryRow(localized(TextKey.SeasonSummaryPeakElo)) {
+                Text(
+                    text = receipt.peakRating.toString(),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = com.hienthai.fastowin.ui.theme.A1Palette.Ink
+                )
+            }
+            SeasonSummaryRow(localized(TextKey.SeasonRewardsLabel)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (receipt.gold > 0) {
+                        A1CoinIcon(size = 16.dp)
+                        Text(text = receipt.gold.toString(), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.ExtraBold, color = com.hienthai.fastowin.ui.theme.A1Palette.Ink)
+                    }
+                    if (receipt.gems > 0) {
+                        A1GemIcon(size = 16.dp)
+                        Text(text = receipt.gems.toString(), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.ExtraBold, color = com.hienthai.fastowin.ui.theme.A1Palette.Ink)
+                    }
+                    receipt.cosmetic?.let {
+                        Text(
+                            text = "· ${it.localizedName()}",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = com.hienthai.fastowin.ui.theme.A1Palette.Ink,
+                            modifier = Modifier.testTag("season_reward_receipt_cosmetic")
+                        )
+                    }
+                }
             }
         }
-    )
+    }
+}
+
+@Composable
+private fun SeasonSummaryRow(label: String, value: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
+            fontWeight = FontWeight.Bold,
+            color = com.hienthai.fastowin.ui.theme.A1Palette.Muted,
+            modifier = Modifier.weight(1f)
+        )
+        value()
+    }
 }
 
 @Composable
 internal fun SeasonCosmeticRewardCard(cosmetic: SeasonCosmeticRewardSnapshot) {
     Surface(
         modifier = Modifier.fillMaxWidth().testTag("season_reward_receipt_cosmetic"),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.primaryContainer
+        shape = RoundedCornerShape(16.dp),
+        color = com.hienthai.fastowin.ui.theme.A1Palette.Highlight,
+        border = androidx.compose.foundation.BorderStroke(2.dp, com.hienthai.fastowin.ui.theme.A1Palette.Line)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -390,24 +436,24 @@ internal fun SeasonCosmeticRewardCard(cosmetic: SeasonCosmeticRewardSnapshot) {
                     Icons.Default.MilitaryTech,
                     contentDescription = null,
                     modifier = Modifier.size(40.dp),
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                    tint = com.hienthai.fastowin.ui.theme.A1Palette.YellowDeep
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     cosmetic.type.rewardTypeLabel(),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                    color = com.hienthai.fastowin.ui.theme.A1Palette.Ink
                 )
                 Text(
-                    cosmetic.name,
+                    cosmetic.localizedName(),
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                    color = com.hienthai.fastowin.ui.theme.A1Palette.Ink
                 )
                 Text(
                     localized(TextKey.AddedToCollection),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                    color = com.hienthai.fastowin.ui.theme.A1Palette.Ink
                 )
             }
         }
@@ -451,7 +497,7 @@ internal fun seasonTimeRemaining(endsAtEpochMillis: Long, nowMillis: Long): Stri
 }
 
 @Composable
-private fun localizedSeasonTimeRemaining(endsAtEpochMillis: Long, nowMillis: Long): String {
+internal fun localizedSeasonTimeRemaining(endsAtEpochMillis: Long, nowMillis: Long): String {
     val remainingMillis = (endsAtEpochMillis - nowMillis).coerceAtLeast(0L)
     if (remainingMillis == 0L) return localized(TextKey.SeasonEnded)
     val totalMinutes = (remainingMillis + 59_999L) / 60_000L
@@ -467,4 +513,4 @@ private fun localizedSeasonTimeRemaining(endsAtEpochMillis: Long, nowMillis: Lon
     else localized(TextKey.MinutesRemaining, "minutes" to minutes)
 }
 
-private const val SEASON_TIMER_REFRESH_MILLIS = 60_000L
+internal const val SEASON_TIMER_REFRESH_MILLIS = 60_000L

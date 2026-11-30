@@ -1,7 +1,13 @@
 package com.hienthai.fastowin
 
+import com.hienthai.fastowin.ui.components.dismissKeyboardOnTapOutside
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.MoreVert
+import com.hienthai.fastowin.protocol.canModerateClan
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -48,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.hienthai.fastowin.state.waitingTournamentMatch
 import com.hienthai.fastowin.state.GameController
 import com.hienthai.fastowin.state.canOpenPushInbox
 import com.hienthai.fastowin.state.GiftMailboxController
@@ -99,8 +106,11 @@ import com.hienthai.fastowin.ui.screens.LobbyScreen
 import com.hienthai.fastowin.ui.screens.ProfileScreen
 import com.hienthai.fastowin.ui.screens.rememberProfileEditorState
 import com.hienthai.fastowin.ui.screens.ProfileSection
+import com.hienthai.fastowin.ui.screens.ACCOUNT_PAGE_DEVICES
+import com.hienthai.fastowin.ui.screens.ACCOUNT_PAGE_SECURITY
 import com.hienthai.fastowin.ui.screens.ProfileSectionScreen
 import com.hienthai.fastowin.ui.screens.LeaderboardScreen
+import com.hienthai.fastowin.ui.screens.LeaderboardSeasonTag
 import com.hienthai.fastowin.ui.screens.ResultScreen
 import com.hienthai.fastowin.ui.screens.SeasonHistoryScreen
 import com.hienthai.fastowin.ui.screens.FastToWinBottomBar
@@ -288,7 +298,8 @@ fun FastToWinApp(
     ProvideLocalization(resolvedLanguage) {
         FastToWinTheme(preferences = appPreferences) {
             Surface(
-                modifier = Modifier.fillMaxSize(),
+                // Chạm ra chỗ trống ở mọi màn: đóng bàn phím.
+                modifier = Modifier.fillMaxSize().then(Modifier.dismissKeyboardOnTapOutside()),
                 color = MaterialTheme.colorScheme.background,
                 contentColor = MaterialTheme.colorScheme.onBackground
             ) {
@@ -300,7 +311,15 @@ fun FastToWinApp(
                 reachable = serviceReachable == true,
                 serverClock = serviceObservation.serverClock
             ) {
-            if (serviceObservation.fullyClosed) {
+            // Màn khởi động A1 trong lúc chờ lần kiểm tra máy chủ đầu tiên (tối đa 2,5 giây).
+            var splashTimedOut by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                kotlinx.coroutines.delay(2_500)
+                splashTimedOut = true
+            }
+            if (serviceReachable == null && !splashTimedOut) {
+                com.hienthai.fastowin.ui.screens.SplashScreen()
+            } else if (serviceObservation.fullyClosed) {
                 ArcadeBackdrop(modifier = Modifier.fillMaxSize()) {
                     MaintenanceScreen(
                         message = serviceStatus?.localizedMaintenanceMessage(resolvedLanguage),
@@ -354,7 +373,9 @@ fun FastToWinApp(
                     onConfirmEmailVerification = authController::confirmEmailVerification,
                     onBack = authController::backToWelcome,
                     onCancelUpgrade = { cancelGuestUpgradeNavigation(navigationBridge, authController::cancelGuestUpgrade) },
-                    onCancelEmailVerification = authController::logout
+                    onCancelEmailVerification = authController::logout,
+                    languageCode = appPreferences.languageCode,
+                    onLanguageSelected = { code -> updatePreferences(appPreferences.copy(languageCode = code)) }
                 )
             } else {
                 GameContent(
@@ -543,6 +564,13 @@ private fun GameContent(
     var showPracticeModePicker by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showSeasonHistory by rememberSaveable { mutableStateOf(false) }
+    /** Trang con của tab Tôi đang mở: ACCOUNT_PAGE_DEVICES / ACCOUNT_PAGE_SECURITY. */
+    var accountPage by rememberSaveable { mutableStateOf<String?>(null) }
+    /** Bạn bè mở từ tab Tôi: Back quay về Tôi chứ không về Trang chủ. */
+    var friendsOpenedFromProfile by rememberSaveable { mutableStateOf(false) }
+    // Hộp quà / Cửa hàng mở từ tab Tôi: quay lại thì về Tôi chứ không về Trang chủ.
+    var giftOpenedFromProfile by rememberSaveable { mutableStateOf(false) }
+    var shopOpenedFromProfile by rememberSaveable { mutableStateOf(false) }
     var showGiftMailbox by rememberSaveable(accountUserId) { mutableStateOf(false) }
     LaunchedEffect(showGiftMailbox, mailboxController) {
         if (showGiftMailbox) mailboxController?.open()
@@ -610,6 +638,7 @@ private fun GameContent(
         clanMissions?.state?.collectAsState() ?: remember { mutableStateOf(com.hienthai.fastowin.state.MissionState()) }
     }
     var showClanRace by rememberSaveable(accountUserId) { mutableStateOf(false) }
+    var clanSettingsRequest by remember { mutableStateOf(0) }
     val currentRaceTokenProvider by rememberUpdatedState(accessTokenProvider)
     val raceController = remember(serverUrl, accountUserId, isGuest, authRequestConfigurator) {
         if (isGuest || accountUserId == null || accessTokenProvider == null) null else
@@ -678,6 +707,7 @@ private fun GameContent(
         savedPracticeRoute = null
     }
     val closeLocalScreens = {
+        accountPage = null
         showClanRace = false
         selectedAnnouncementId = null
         showAnnouncementUpdate = false
@@ -705,9 +735,11 @@ private fun GameContent(
         controller.closeClan()
     }
     val openShopTab: (ShopTab) -> Unit = { tab ->
+        val fromProfile = state.isProfileOpen
         navigateToAppRoute("/shop") {
             shopInitialTab = tab
             closeLocalScreens()
+            shopOpenedFromProfile = fromProfile
             controller.openHome()
             controller.openShop()
         }
@@ -934,9 +966,15 @@ private fun GameContent(
         !showTutorial && !showSettings && !showSeasonHistory && !showPracticeLauncher &&
         !showPracticeModePicker && practiceMode == null &&
         PushOptInPolicy.shouldPrompt(pushStatus, appPreferences, isSignedIn = true, nowMillis = epochMillis())
+    val waitingTournamentMatch = state.waitingTournamentMatch
+    var dismissedReadyPromptMatchId by remember { mutableStateOf<String?>(null) }
+    val inLiveMatch = state.currentRoomId != null && !state.isGameOver
+    val canShowTournamentReady = waitingTournamentMatch != null && state.player.id !in waitingTournamentMatch.readyPlayerIds &&
+        waitingTournamentMatch.matchId != dismissedReadyPromptMatchId && !state.isTournamentOpen && !inLiveMatch
     val globalPrompt = selectGlobalPrompt(
         hasPlayQuotaDialog = state.showPlayQuotaExhaustedDialog,
         hasPlayFlowRejection = state.playFlowRejection != null,
+        hasTournamentReady = canShowTournamentReady,
         hasPracticeModePicker = showPracticeModePicker,
         hasPracticeLauncher = showPracticeLauncher,
         hasRoomInvitation = state.roomInvitationPrompt != null,
@@ -976,6 +1014,28 @@ private fun GameContent(
             },
             onDismiss = { rewardedAdGateway.cancel(); controller.dismissPlayQuotaDialog() }
         )
+    }
+    GlobalPromptSlot(globalPrompt, GlobalPrompt.TOURNAMENT_READY) {
+        waitingTournamentMatch?.let { match ->
+            val tournament = state.tournamentHub.activeTournament
+            val opponentId = if (match.playerOneId == state.player.id) match.playerTwoId else match.playerOneId
+            val openBracket = {
+                dismissedReadyPromptMatchId = match.matchId
+                if (state.isTournamentMatch && state.isGameOver) controller.openTournamentAfterMatch()
+                else navigateToAppRoute("/tournament", controller::openTournament)
+            }
+            com.hienthai.fastowin.ui.screens.TournamentReadyPromptDialog(
+                opponentName = tournament?.players?.firstOrNull { it.playerId == opponentId }?.displayName ?: localized(TextKey.Player),
+                deadlineEpochMillis = checkNotNull(match.readyDeadlineEpochMillis),
+                serverClock = state.tournamentServerClock,
+                onReady = {
+                    controller.readyTournamentMatch(match.matchId)
+                    openBracket()
+                },
+                onViewBracket = openBracket,
+                onDismiss = { dismissedReadyPromptMatchId = match.matchId }
+            )
+        }
     }
     GlobalPromptSlot(globalPrompt, GlobalPrompt.PLAY_FLOW_REJECTION) {
         state.playFlowRejection?.let { rejection ->
@@ -1045,6 +1105,23 @@ private fun GameContent(
                 onDefer = controller::dismissRoomInvitationPrompt
             )
         }
+    }
+    // Thông báo nhanh dùng chung (thiết kế "Thông báo nhanh"): thay cho các dòng chữ chen trong trang.
+    com.hienthai.fastowin.ui.components.A1ToastHost(
+        message = state.socialNotice ?: state.tournamentNotice ?: state.clanNotice,
+        onShown = controller::consumeNotice
+    )
+    // Thông báo của hồ sơ (đã lưu, đã nhận thưởng) hiện riêng: trường này còn dùng để đóng trang chỉnh sửa nên không xoá.
+    com.hienthai.fastowin.ui.components.A1ToastHost(message = state.profileNotice, onShown = {})
+    state.importantNotice?.let { notice ->
+        com.hienthai.fastowin.ui.components.ImportantNoticeDialog(
+            notice = notice,
+            onPrimary = {
+                controller.dismissImportantNotice()
+                navigateToAppRoute("/clan") { controller.backToModeSelection(); controller.openClan() }
+            },
+            onDismiss = controller::dismissImportantNotice
+        )
     }
     GlobalPromptSlot(globalPrompt, GlobalPrompt.TOURNAMENT_INVITATION) {
         state.tournamentInvitationPrompt?.let { invitation ->
@@ -1144,6 +1221,19 @@ private fun GameContent(
     }
     GlobalPromptSlot(globalPrompt, GlobalPrompt.TOURNAMENT_REWARD) {
         pendingTournamentReward?.let { result ->
+            val rewardedTournament = state.tournamentHub.activeTournament?.takeIf { it.tournamentId == result.tournamentId }
+                ?: state.tournamentHub.recentTournaments.firstOrNull { it.tournamentId == result.tournamentId }
+            if (result.type == com.hienthai.fastowin.protocol.TournamentRewardType.PRIZE) {
+                // Thiết kế "Kết quả giải": màn VÔ ĐỊCH toàn màn hình thay cho popup nhận thưởng chung.
+                com.hienthai.fastowin.ui.screens.TournamentChampionScreen(
+                    tournamentName = rewardedTournament?.name ?: localized(TextKey.HomeTournament),
+                    rank = 1,
+                    maxPlayers = rewardedTournament?.maxPlayers ?: 4,
+                    prize = result.goldGranted.toLong(),
+                    onClaim = { controller.clearTournamentRewardResult(result.requestId) }
+                )
+                return@let
+            }
             val title = localized(
                 if (result.type == com.hienthai.fastowin.protocol.TournamentRewardType.PRIZE) {
                     TextKey.TournamentPrizeReceived
@@ -1184,9 +1274,12 @@ private fun GameContent(
     }
     val openFriendsTab = {
         if (isGuest) onUpgradeGuest() else {
+            val fromProfile = state.isProfileOpen
             navigateToAppRoute("/friends") {
                 profileSection = null
                 showSeasonHistory = false
+                accountPage = null
+                friendsOpenedFromProfile = fromProfile
                 controller.openFriends()
             }
         }
@@ -1196,6 +1289,7 @@ private fun GameContent(
             navigateToAppRoute("/account") {
                 profileSection = null
                 showSeasonHistory = false
+                accountPage = null
                 controller.backToModeSelection()
                 controller.openProfile()
             }
@@ -1224,9 +1318,12 @@ private fun GameContent(
         }
     }
     val openGiftMailbox = {
+        // Mở từ tab Tôi thì giữ tab Tôi bên dưới, để nút quay lại trở về Tôi thay vì Trang chủ.
+        val fromProfile = state.isProfileOpen
         navigateToAppRoute("/gifts") {
             closeLocalScreens()
             controller.openHome()
+            giftOpenedFromProfile = fromProfile
             showGiftMailbox = true
         }
     }
@@ -1294,6 +1391,12 @@ private fun GameContent(
     }
     val openPractice = {
         navigateToAppRoute("/practice") { showPracticeLauncher = true }
+    }
+    /** Tab Luyện tập của màn Chọn chế độ: vào thẳng ván luyện tập với chế độ đã chọn (thiết kế A1). */
+    val startPracticeMode: (com.hienthai.fastowin.navigation.GameMode) -> Unit = { mode ->
+        val now = epochMillis()
+        clearPracticeSession()
+        savedPracticeRoute = createPracticeChallenge(mode = mode, seed = (now xor (now ushr 32)).toInt()).code
     }
     val openSeasonHistory = {
         navigateToAppRoute("/season-history") { showSeasonHistory = true }
@@ -1482,7 +1585,15 @@ private fun GameContent(
             }
             route == "/account" -> {
                 closeLocalScreens()
+                accountPage = null
                 openRequestedAccount()
+            }
+            route == "/account/$ACCOUNT_PAGE_DEVICES" || route == "/account/$ACCOUNT_PAGE_SECURITY" -> {
+                closeLocalScreens()
+                if (isGuest) onUpgradeGuest() else {
+                    if (!state.isProfileOpen) openRequestedAccount()
+                    accountPage = route.substringAfter("/account/")
+                }
             }
             requestedHomeSection != null -> {
                 val canonicalRoute = checkNotNull(homeProfileSectionRoute(requestedHomeSection)) +
@@ -1716,6 +1827,7 @@ private fun GameContent(
         showSeasonHistory -> "/season-history"
         state.isFriendsOpen -> "/friends"
         state.isLeaderboardOpen -> "/leaderboard"
+        state.isProfileOpen && accountPage != null -> "/account/$accountPage"
         state.isProfileOpen -> "/account"
         state.isShopOpen -> "/shop"
         state.isClanOpen -> state.viewedLeaderboardClanId?.let { "/clan/$it" } ?: "/clan"
@@ -1830,7 +1942,14 @@ private fun GameContent(
                 showGiftMailbox -> GiftMailboxScreen(
                     state = mailboxState,
                     isGuest = isGuest,
-                    onBack = { navigateBack { showGiftMailbox = false; mailboxController?.reset() } },
+                    onBack = {
+                        navigateBack {
+                            showGiftMailbox = false
+                            mailboxController?.reset()
+                            if (giftOpenedFromProfile) controller.openProfile()
+                            giftOpenedFromProfile = false
+                        }
+                    },
                     onRefresh = { mailboxController?.let { mailboxScope.launch { it.refresh() } } },
                     onLoadMore = { mailboxController?.let { mailboxScope.launch { it.loadNextPage() } } },
                     onClaim = { id -> mailboxController?.let { mailboxScope.launch { it.claim(id) } } },
@@ -2010,7 +2129,8 @@ private fun GameContent(
                     onStart = controller::startTournament,
                     onLeave = controller::leaveTournament,
                     onOpenFriendProfile = openFriendProfile,
-                    onOpenNotifications = openNotifications
+                    onOpenNotifications = openNotifications,
+                    onReady = controller::readyTournamentMatch
                 )
 
                 showSeasonHistory -> SeasonHistoryScreen(
@@ -2018,7 +2138,8 @@ private fun GameContent(
                     onBack = {
                         navigateBack {
                             showSeasonHistory = false
-                            if (!state.isLeaderboardOpen) controller.openLeaderboard()
+                            // Mở từ tab Tôi thì quay về Tôi; còn lại về tab Xếp hạng.
+                            if (!state.isLeaderboardOpen && !state.isProfileOpen) controller.openLeaderboard()
                         }
                     },
                     onRefresh = controller::refreshProfile,
@@ -2027,7 +2148,14 @@ private fun GameContent(
 
                 state.isFriendsOpen -> FriendsScreen(
                     state = state,
-                    onBack = { navigateBack(controller::closeFriends) },
+                    onDismissError = controller::dismissError,
+                    onBack = {
+                        navigateBack {
+                            controller.closeFriends()
+                            if (friendsOpenedFromProfile) controller.openProfile()
+                            friendsOpenedFromProfile = false
+                        }
+                    },
                     onRefresh = controller::openFriends,
                     onSendRequest = controller::sendFriendRequest,
                     onRespondRequest = controller::respondFriendRequest,
@@ -2043,6 +2171,44 @@ private fun GameContent(
                     modifier = Modifier.fillMaxSize()
                 )
 
+                // Cửa hàng phủ lên các tab (mở từ mục "Cửa hàng" ở tab Tôi thì Back quay lại Tôi).
+                state.isShopOpen -> ShopScreen(
+                    progression = state.profile?.progression,
+                    gemPackages = state.gemStorePackages,
+                    billingState = storeBillingState.copy(isReady = storeBillingState.isReady && newCheckoutAllowed),
+                    isCatalogLoading = state.isGemStoreCatalogLoading,
+                    isAccount = !isGuest,
+                    onBuyGems = { productId ->
+                        if (newCheckoutAllowed) storeBillingGateway.purchase(productId, accountUserId)
+                    },
+                    onExchangeGold = { offerId -> controller.exchangeGemsForGold(offerId) },
+                    quota = state.playQuota,
+                    onExchangePlays = giftClient?.takeIf { newCheckoutAllowed }?.let { client ->
+                        { offerId, requestId ->
+                            client.exchangePlays(offerId, requestId)
+                            controller.refreshProfileAfterGiftClaim()
+                            controller.requestPlayQuota()
+                        }
+                    },
+                    isGoldExchangePending = state.exchangingGoldRequestId != null,
+                    exchangeNotice = state.profileNotice,
+                    goldExchangeResult = state.goldExchangeResult,
+                    onDismissGoldExchangeResult = controller::clearGoldExchangeResult,
+                    storePurchaseResult = state.storePurchaseResult,
+                    onDismissStorePurchaseResult = { requestId -> controller.clearStorePurchaseResult(requestId) },
+                    onClose = {
+                        navigateBack {
+                            controller.closeShop()
+                            if (shopOpenedFromProfile) controller.openProfile()
+                            shopOpenedFromProfile = false
+                        }
+                    },
+                    unreadNotifications = state.unreadNotificationCount,
+                    onNotifications = openNotifications,
+                    initialTab = shopInitialTab,
+                    onOpenPurchaseHistory = if (isGuest) null else ({ openOwnProfileSection(ProfileSection.WALLET) })
+                )
+
                 state.isLeaderboardOpen -> TopLevelTabIfNeeded(
                     enabled = showTopLevelNavigation,
                     state = state,
@@ -2056,7 +2222,8 @@ private fun GameContent(
                     onAccount = openAccountTab,
                     onNotifications = openNotifications,
                     isRefreshing = state.isLeaderboardLoading,
-                    onRefresh = controller::openLeaderboard
+                    onRefresh = controller::openLeaderboard,
+                    headerActions = { LeaderboardSeasonTag(state, openSeasonHistory) }
                 ) { contentModifier -> LeaderboardScreen(
                     state = state,
                     onBack = {
@@ -2089,10 +2256,17 @@ private fun GameContent(
                     onAccount = controller::openProfile,
                     onNotifications = openNotifications,
                     isRefreshing = state.isProfileLoading,
-                    onRefresh = controller::openProfile
+                    onRefresh = controller::openProfile,
+                    showHeaderNotifications = false
                 ) { contentModifier -> ProfileScreen(
                     serverUrl = serverUrl,
                     state = state,
+                    onOpenFriends = if (isGuest) null else openFriendsTab,
+                    friendBadgeCount = state.pendingSocialInvitationCount,
+                    onOpenSeasonHistory = openSeasonHistory,
+                    onOpenGifts = openGiftMailbox,
+                    giftBadgeCount = mailboxState.availableCount,
+                    onOpenShop = openShop,
                     onBack = {
                         navigateBack(if (showTopLevelNavigation) openHome else controller::closeProfile)
                     },
@@ -2122,39 +2296,14 @@ private fun GameContent(
                     onOpenSection = openOwnProfileSection,
                     showBackButton = !showTopLevelNavigation,
                     modifier = contentModifier,
-                    profileEditState = profileEditor
+                    profileEditState = profileEditor,
+                    accountPage = accountPage,
+                    onAccountPageChange = { page ->
+                        if (page == null) navigateBack { accountPage = null }
+                        else navigateToAppRoute("/account/$page") { accountPage = page }
+                    }
                 ) }
                 
-                state.isShopOpen -> ShopScreen(
-                    progression = state.profile?.progression,
-                    gemPackages = state.gemStorePackages,
-                    billingState = storeBillingState.copy(isReady = storeBillingState.isReady && newCheckoutAllowed),
-                    isCatalogLoading = state.isGemStoreCatalogLoading,
-                    isAccount = !isGuest,
-                    onBuyGems = { productId ->
-                        if (newCheckoutAllowed) storeBillingGateway.purchase(productId, accountUserId)
-                    },
-                    onExchangeGold = { offerId -> controller.exchangeGemsForGold(offerId) },
-                    quota = state.playQuota,
-                    onExchangePlays = giftClient?.takeIf { newCheckoutAllowed }?.let { client ->
-                        { offerId, requestId ->
-                            client.exchangePlays(offerId, requestId)
-                            controller.refreshProfileAfterGiftClaim()
-                            controller.requestPlayQuota()
-                        }
-                    },
-                    isGoldExchangePending = state.exchangingGoldRequestId != null,
-                    exchangeNotice = state.profileNotice,
-                    goldExchangeResult = state.goldExchangeResult,
-                    onDismissGoldExchangeResult = controller::clearGoldExchangeResult,
-                    storePurchaseResult = state.storePurchaseResult,
-                    onDismissStorePurchaseResult = { requestId -> controller.clearStorePurchaseResult(requestId) },
-                    onClose = { navigateBack(controller::closeShop) },
-                    unreadNotifications = state.unreadNotificationCount,
-                    onNotifications = openNotifications,
-                    initialTab = shopInitialTab
-                )
-
                 state.isClanOpen -> TopLevelTabIfNeeded(
                     enabled = showTopLevelNavigation && state.viewedLeaderboardClanId == null,
                     state = state,
@@ -2166,7 +2315,23 @@ private fun GameContent(
                     onLeaderboard = openLeaderboardTab,
                     onClan = controller::openClan,
                     onAccount = openAccountTab,
-                    onNotifications = openNotifications
+                    onNotifications = openNotifications,
+                    // Thiết kế A1: tab Bang chỉ có tiêu đề (không tiền tệ, chuông) và nút bánh răng cho bang chủ/phó bang.
+                    headerActions = {
+                        val clan = state.currentClan
+                        val userId = state.profile?.userId
+                        val isOwnClan = clan != null && clan.id == state.profile?.clanId && userId != null
+                        // Menu ⋮ của bang (thiết kế "Menu bang"): đổi logo, báo cáo, rời bang — mục hiện theo quyền.
+                        if (isOwnClan) {
+                            com.hienthai.fastowin.ui.components.ArcadeHeaderIconButton(
+                                onClick = { clanSettingsRequest += 1 },
+                                modifier = Modifier.testTag("clan_settings")
+                            ) {
+                                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.MoreVert, contentDescription = localized(TextKey.ClanMenu),
+                                    tint = com.hienthai.fastowin.ui.theme.A1Palette.Ink)
+                            }
+                        }
+                    }
                 ) { contentModifier -> ClanScreen(
                      serverUrl = serverUrl,
                      currentUserId = state.profile?.userId,
@@ -2175,17 +2340,18 @@ private fun GameContent(
                      pendingJoinClanIds = state.pendingClanJoinIds,
                      currentClan = state.currentClan,
                      viewedClanId = state.viewedLeaderboardClanId,
-                     notice = state.clanNotice ?: state.error,
+                     notice = state.error,
                     loadError = state.clanLoadError,
                     social = state.social,
                     isSocialLoading = state.isFriendsLoading,
-                    socialNotice = state.socialNotice,
+                    socialNotice = null,
                     socialError = state.error,
                     onSendFriendRequest = controller::sendFriendRequest,
                     onRespondFriendRequest = controller::respondFriendRequest,
                     isSocialReady = state.isClanSocialReady,
                     onRefreshSocial = controller::refreshClanSocial,
                     onCreateClan = controller::createClan,
+                    onCreateClanWithLogo = { name, desc, logoId -> controller.createClan(name, desc, logoId) },
                     onJoinClan = controller::joinClan,
                     onLeaveClan = controller::leaveClan,
                     onSearch = controller::searchClan,
@@ -2214,6 +2380,9 @@ private fun GameContent(
                     onRefreshMissions = { missionScope.launch { clanMissions?.refresh() } },
                     onClaimMissionInstance = { id -> missionScope.launch { clanMissions?.claim(id) } },
                     onDismissMissionReward = { clanMissions?.clearLastClaimedReward() },
+                    settingsRequest = clanSettingsRequest,
+                    clanRank = state.leaderboard?.let { it.currentLevelClan ?: it.currentClan }
+                        ?.takeIf { it.clanId == state.profile?.clanId }?.rank,
                     onOpenRace = if (state.viewedLeaderboardClanId == null && !isGuest) {
                         { navigateToAppRoute("/clan/race") { showClanRace = true } }
                     } else null,
@@ -2248,6 +2417,17 @@ private fun GameContent(
                     onOpenFriendProfile = openFriendProfile,
                     onOpenTournament = controller::openTournamentAfterMatch,
                     onOpenRewardEvent = openRewardEvent,
+                    onPlayAgain = {
+                        // Rời phòng vừa đấu rồi tìm trận mới cùng chế độ và loại trận.
+                        val mode = state.gameMode
+                        val matchType = state.matchType
+                        controller.leaveRoom()
+                        controller.startMatchmaking(mode, matchType)
+                    },
+                    onPractice = {
+                        controller.leaveRoom()
+                        openPractice()
+                    },
                     preferences = appPreferences
                 )
 
@@ -2309,6 +2489,7 @@ private fun GameContent(
                     onRefreshRewardEvents = { rewardEventScope.launch { rewardEventController.refresh() } },
                     onOpenClan = openClanTab,
                     onOpenPractice = openPractice,
+                    onStartPractice = startPracticeMode,
                     onOpenTournament = openTournament,
                     onOpenShop = openShop,
                     onShareRoom = { roomId, roomName ->
@@ -2320,10 +2501,13 @@ private fun GameContent(
                                 deepLink = deepLink ?: buildRoomDeepLink(roomId),
                                 localization = localization
                             ),
-                            localization.text(TextKey.ShareRoom)
+                            localization.text(TextKey.ShareRoom),
+                            localization.text(TextKey.RoomInviteCopiedNotice)
                         )
                     },
                     onResolveRoomLink = controller::resolvePendingRoomLink,
+                    onInviteFriend = if (isGuest) null else controller::inviteFriend,
+                    onRefreshFriends = controller::refreshClanSocial,
                     onClaimDailyCheckIn = controller::claimDailyCheckIn,
                     onDismissDailyCheckInReward = controller::clearDailyCheckInResult,
                     onPlayQuotaExhausted = controller::showPlayQuotaDialog
@@ -2347,10 +2531,10 @@ private fun GameContent(
                                 controller.openHome()
                                 navigateToAppRoute("/practice") { showPracticeLauncher = true }
                             },
+                            // Thanh trạng thái kết nối nổi ở đáy màn, ngay trên thanh điều hướng (cao hơn khi chữ lớn).
                             modifier = Modifier.align(Alignment.BottomCenter)
                                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-                                // Sit just above the 56 dp bottom bar (taller with large fonts), 8 dp clear of it.
-                                .padding(start = 16.dp, end = 16.dp, bottom = 64.dp +
+                                .padding(start = 14.dp, end = 14.dp, bottom = 96.dp +
                                     40.dp * (androidx.compose.ui.platform.LocalDensity.current.fontScale - 1f).coerceAtLeast(0f))
                         )
                     }
@@ -2455,9 +2639,11 @@ internal fun PlayFlowRejectionDialog(
 ) {
     val canOpenTournament = code == "TOURNAMENT_ACTIVE" || code == "TOURNAMENT_ALREADY_ACTIVE"
     ArcadeDialog(
-        title = localized(TextKey.PlayActionBlockedTitle).uppercase(),
+        title = localized(TextKey.PlayActionBlockedTitle),
         subtitle = message,
         onDismissRequest = onDismiss,
+        heroIcon = androidx.compose.material.icons.Icons.Rounded.Info,
+        heroTone = com.hienthai.fastowin.ui.components.A1HeroTone.BLUE,
         modifier = Modifier.testTag("play_flow_rejection_dialog")
     ) {
         Column(
@@ -2485,6 +2671,7 @@ internal fun PlayFlowRejectionDialog(
 internal enum class GlobalPrompt {
     PLAY_QUOTA,
     PLAY_FLOW_REJECTION,
+    TOURNAMENT_READY,
     PRACTICE_MODE_PICKER,
     PRACTICE_LAUNCHER,
     ROOM_INVITATION,
@@ -2505,6 +2692,7 @@ internal enum class GlobalPrompt {
 internal fun selectGlobalPrompt(
     hasPlayQuotaDialog: Boolean = false,
     hasPlayFlowRejection: Boolean = false,
+    hasTournamentReady: Boolean = false,
     hasPracticeModePicker: Boolean = false,
     hasPracticeLauncher: Boolean = false,
     hasRoomInvitation: Boolean,
@@ -2523,6 +2711,7 @@ internal fun selectGlobalPrompt(
 ): GlobalPrompt? = when {
     hasPlayQuotaDialog -> GlobalPrompt.PLAY_QUOTA
     hasPlayFlowRejection -> GlobalPrompt.PLAY_FLOW_REJECTION
+    hasTournamentReady -> GlobalPrompt.TOURNAMENT_READY
     hasPracticeModePicker -> GlobalPrompt.PRACTICE_MODE_PICKER
     hasPracticeLauncher -> GlobalPrompt.PRACTICE_LAUNCHER
     hasRoomInvitation -> GlobalPrompt.ROOM_INVITATION
@@ -2604,6 +2793,10 @@ internal fun TopLevelTabIfNeeded(
     onNotifications: () -> Unit,
     isRefreshing: Boolean = false,
     onRefresh: (() -> Unit)? = null,
+    /** Nội dung riêng bên phải tiêu đề (vd. nhãn mùa ở tab Xếp hạng); khi có thì ẩn tiền tệ và chuông như thiết kế. */
+    headerActions: (@Composable RowScope.() -> Unit)? = null,
+    /** Tab Tôi trong thiết kế A1 chỉ có tiêu đề và tiền tệ, không có chuông. */
+    showHeaderNotifications: Boolean = true,
     content: @Composable (Modifier) -> Unit
 ) {
     if (!enabled) {
@@ -2627,17 +2820,17 @@ internal fun TopLevelTabIfNeeded(
                     MainTab.ROOMS -> localized(TextKey.Rooms)
                     MainTab.LEADERBOARD -> localized(TextKey.Leaderboard)
                     MainTab.CLAN -> localized(TextKey.Clan)
-                    MainTab.ACCOUNT -> localized(TextKey.Account)
+                    MainTab.ACCOUNT -> localized(TextKey.TabMe)
                 },
                 gold = state.profile?.progression?.gold ?: 0,
                 gems = state.profile?.progression?.gems ?: 0,
                 unreadNotifications = state.unreadNotificationCount,
                 onNotifications = onNotifications,
                 onBack = null,
-                actions = {
-                    onRefresh?.let { refresh ->
-                        HeaderRefreshAction(isRefreshing = isRefreshing, onRefresh = refresh)
-                    }
+                showBalances = headerActions == null,
+                showNotifications = headerActions == null && showHeaderNotifications,
+                actions = headerActions ?: {
+                    if (onRefresh != null) HeaderRefreshAction(isRefreshing = isRefreshing, onRefresh = onRefresh)
                 }
             )
             content(Modifier.weight(1f))
@@ -2645,6 +2838,9 @@ internal fun TopLevelTabIfNeeded(
                 selected = selected,
                 friendNotificationCount = friendNotificationCount,
                 unclaimedGiftCount = unclaimedGiftCount,
+                clanJoinRequestCount = state.currentClan
+                    ?.takeIf { it.id == state.profile?.clanId && it.ownerId == state.player.id }
+                    ?.joinRequests?.size ?: 0,
                 onHome = onHome,
                 onRooms = onRooms,
                 onLeaderboard = onLeaderboard,

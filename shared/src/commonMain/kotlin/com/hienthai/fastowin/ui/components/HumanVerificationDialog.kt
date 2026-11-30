@@ -1,6 +1,21 @@
 package com.hienthai.fastowin.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import com.hienthai.fastowin.ui.theme.A1Palette
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,7 +33,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -32,9 +46,9 @@ import com.hienthai.fastowin.state.HumanVerificationRequest
 internal val HumanVerificationWidgetWidth = 300.dp
 internal val HumanVerificationWidgetHeight = 72.dp
 
-/** Mobile WebView page for [request], themed to match the dark arcade dialog. */
+/** Mobile WebView page for [request], themed to match the light A1 dialog. */
 internal fun HumanVerificationRequest.mobilePageUrl(): String =
-    "$challengePageUrl?action=${action.wireName}&theme=dark&lang=${if (languageTag.startsWith("vi")) "vi" else "en"}"
+    "$challengePageUrl?action=${action.wireName}&theme=light&lang=${if (languageTag.startsWith("vi")) "vi" else "en"}"
 
 /**
  * Renders the Cloudflare Turnstile widget. Implementations call [onReady] once the widget is on
@@ -60,20 +74,36 @@ fun HumanVerificationDialog(
     var attempt by remember(request.id) { mutableIntStateOf(0) }
     var ready by remember(request.id, attempt) { mutableStateOf(false) }
     var failed by remember(request.id, attempt) { mutableStateOf(false) }
+    // Thiết kế A1: ô khiên xanh lá nhô lên, "Xác minh nhanh", khung nét đứt chứa Turnstile, nút Huỷ trắng.
     ArcadeDialog(
         title = localized(TextKey.HumanVerificationTitle),
         subtitle = localized(TextKey.HumanVerificationDescription),
         onDismissRequest = onCancel,
-        showCloseButton = true,
+        heroIcon = Icons.Rounded.VerifiedUser,
+        heroTone = A1HeroTone.GREEN,
         modifier = Modifier.testTag("human_verification_dialog")
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Box(
-                modifier = Modifier.fillMaxWidth().heightIn(min = HumanVerificationWidgetHeight),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 76.dp)
+                    .background(A1Palette.SurfaceAlt, RoundedCornerShape(18.dp))
+                    .drawBehind {
+                        val stroke = 2.dp.toPx()
+                        drawRoundRect(
+                            A1Palette.Line,
+                            topLeft = Offset(stroke / 2, stroke / 2),
+                            size = Size(size.width - stroke, size.height - stroke),
+                            cornerRadius = CornerRadius(18.dp.toPx()),
+                            style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())))
+                        )
+                    }
+                    .padding(vertical = 2.dp),
                 contentAlignment = Alignment.Center
             ) {
                 if (!failed) {
@@ -94,38 +124,44 @@ fun HumanVerificationDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = Color(0xFF8FB4FF))
+                        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 3.dp, color = A1Palette.Blue2)
                         Text(
                             localized(TextKey.HumanVerificationLoading),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color(0xFFD5E0F7)
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
+                            fontWeight = FontWeight.Bold,
+                            color = A1Palette.Muted
                         )
                     }
                 }
                 if (failed) {
                     Text(
                         localized(TextKey.HumanVerificationFailed),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFFFFB4AB),
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
+                        fontWeight = FontWeight.SemiBold,
+                        color = A1Palette.RedText,
+                        textAlign = TextAlign.Center,
                         modifier = Modifier
+                            .padding(horizontal = 12.dp)
                             .semantics { liveRegion = LiveRegionMode.Polite }
                             .testTag("human_verification_error")
                     )
                 }
             }
-            if (failed) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (failed) {
+                    ArcadeActionButton(
+                        label = localized(TextKey.Retry),
+                        onClick = { attempt++ },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("human_verification_retry")
+                    )
+                }
                 ArcadeActionButton(
-                    label = localized(TextKey.Retry),
-                    onClick = { attempt++ },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("human_verification_retry")
+                    label = localized(TextKey.Cancel),
+                    onClick = onCancel,
+                    style = ArcadeActionStyle.OUTLINE,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("human_verification_cancel")
                 )
             }
-            ArcadeActionButton(
-                label = localized(TextKey.Cancel),
-                onClick = onCancel,
-                style = ArcadeActionStyle.OUTLINE,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("human_verification_cancel")
-            )
         }
     }
 }

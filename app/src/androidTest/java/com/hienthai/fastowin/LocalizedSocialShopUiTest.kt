@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import com.hienthai.fastowin.localization.AppLanguage
 import com.hienthai.fastowin.localization.ProvideLocalization
@@ -41,7 +42,7 @@ class LocalizedSocialShopUiTest {
             )
         }
         composeRule.onNodeWithText("Bạn bè").assertIsDisplayed()
-        composeRule.onNodeWithText("Biệt đội của bạn").assertIsDisplayed()
+        composeRule.onNodeWithText("Danh sách bạn bè").assertIsDisplayed()
     }
 
     @Test
@@ -68,7 +69,7 @@ class LocalizedSocialShopUiTest {
             )
         }
         composeRule.onNodeWithText("Xếp hạng").assertIsDisplayed()
-        composeRule.onNodeWithText("Đường đua danh vọng").assertIsDisplayed()
+        composeRule.onNodeWithText("Người chơi").assertIsDisplayed()
     }
 
     @Test
@@ -80,8 +81,8 @@ class LocalizedSocialShopUiTest {
                 onOpenFriendProfile = {}
             )
         }
-        composeRule.onNodeWithText("Đấu giải").assertIsDisplayed()
-        composeRule.onNodeWithText("Đấu trường loại trực tiếp").assertIsDisplayed()
+        composeRule.onNodeWithText("Giải đấu").assertIsDisplayed()
+        composeRule.onNodeWithText("Giải công khai").assertIsDisplayed()
     }
 
     @Test
@@ -103,7 +104,8 @@ class LocalizedSocialShopUiTest {
             )
         }
         composeRule.onNodeWithText("Thông báo").assertIsDisplayed()
-        composeRule.onNodeWithText("Tin mới dành cho bạn").assertIsDisplayed()
+        composeRule.onNodeWithText("Đọc hết").assertIsDisplayed()
+        composeRule.onNodeWithText("Hệ thống").assertIsDisplayed()
     }
 
     @Test
@@ -112,7 +114,7 @@ class LocalizedSocialShopUiTest {
             ShopScreen(progression = null, onClose = {})
         }
         composeRule.onNodeWithText("Cửa hàng").assertIsDisplayed()
-        composeRule.onNodeWithText("Kho Gem").assertIsDisplayed()
+        composeRule.onNodeWithText("Giá hiển thị theo Google Play của bạn.").assertIsDisplayed()
     }
 
     @Test
@@ -125,11 +127,11 @@ class LocalizedSocialShopUiTest {
         }
 
         composeRule.onNodeWithText("Vàng").performClick()
-        composeRule.onNodeWithText("Túi Vàng").assertIsDisplayed()
-        composeRule.onNodeWithText("Rương Vàng").assertIsDisplayed()
-        composeRule.onNodeWithTag("gold_exchange_list")
-            .performScrollToNode(hasText("Kho Báu Vàng"))
-        composeRule.onNodeWithText("Kho Báu Vàng").assertIsDisplayed()
+        composeRule.onNodeWithText("Đổi Gem lấy Vàng").assertIsDisplayed()
+        composeRule.onNodeWithText("1.000 Vàng").assertIsDisplayed()
+        composeRule.onNodeWithText("5.000 Vàng").assertIsDisplayed()
+        composeRule.onNodeWithText("+11% thêm").assertIsDisplayed()
+        composeRule.onNodeWithText("10.000 Vàng").performScrollTo().assertIsDisplayed()
     }
 
     @Test

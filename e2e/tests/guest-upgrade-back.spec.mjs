@@ -1,10 +1,10 @@
-import { test, expect, tag, click, login } from '../support/game.mjs';
+import { test, expect, tag, click, login, openRoomBrowser } from '../support/game.mjs';
 
 async function logOutToWelcome(page) {
   await click(page, tag(page, 'profile_logout'));
   await click(page, tag(page, 'confirm_logout'));
-  await click(page, page.getByRole('button', { name: 'Quay lại', exact: true }));
-  await expect(tag(page, 'auth_open_login')).toBeAttached();
+  // A1 logs out straight to the sign-in form (no separate welcome step).
+  await expect(tag(page, 'auth_login_submit')).toBeAttached();
 }
 
 async function expectUpgrade(page) {
@@ -26,7 +26,7 @@ test('guest upgrade cancellation escapes the account route without adding histor
 
   await click(page, page.getByRole('button', { name: 'Quay lại', exact: true }));
 
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/play$/);
   await expect(tag(page, 'home_screen')).toBeAttached();
   await expect(page.getByRole('button', { name: 'LƯU VÀ TẠO TÀI KHOẢN', exact: true })).not.toBeAttached();
   expect(await page.evaluate(() => history.length)).toBe(historyLength);
@@ -35,7 +35,7 @@ test('guest upgrade cancellation escapes the account route without adding histor
   await player.navigate(() => page.reload());
   await click(page, page.getByRole('button', { name: 'Chơi với tư cách khách', exact: true }));
   await expect(tag(page, 'home_screen')).toBeAttached();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/play$/);
 });
 
 test('guest upgrade cancellation preserves Rooms when opened from Rooms', async ({ page }, testInfo) => {
@@ -63,7 +63,7 @@ test('guest upgrade cancellation respects browser Back while the form is open', 
   await login(player);
   await player.navigate(() => page.goto('/account'));
   await expect(tag(page, 'profile_settings')).toBeAttached();
-  await click(page, tag(page, 'bottom_tab:rooms'));
+  await openRoomBrowser(page);
   await expect(tag(page, 'room_list')).toBeAttached();
   await click(page, tag(page, 'bottom_tab:account'));
   await expect(tag(page, 'profile_settings')).toBeAttached();

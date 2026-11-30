@@ -31,10 +31,9 @@ fun main() {
         val resumeTokenStore = remember { WebResumeTokenStore() }
         val authSessionStore = remember { WebAuthSessionStore() }
         val preferencesStore = remember { WebAppPreferencesStore() }
-        ArcadeBackdrop(
-            modifier = Modifier.fillMaxSize(),
-            darkBackdrop = true
-        ) {
+        // Ứng dụng đã vẽ khung đầu tiên: ẩn màn chờ tải HTML.
+        androidx.compose.runtime.LaunchedEffect(Unit) { hideWebLoadingScreen() }
+        ArcadeBackdrop(modifier = Modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -170,3 +169,5 @@ private val WebCookieAuthRequestConfigurator = AuthRequestConfigurator { request
         credentials = "include".toJsString()
     }
 }
+
+private fun hideWebLoadingScreen(): Unit = js("window.fastToWinHideLoading && window.fastToWinHideLoading()")
