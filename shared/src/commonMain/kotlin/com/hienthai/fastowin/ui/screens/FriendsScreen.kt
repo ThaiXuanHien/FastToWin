@@ -117,7 +117,9 @@ fun FriendsScreen(
     onOpenFriendProfile: (String) -> Unit,
     onOpenNotifications: () -> Unit = {},
     showBackButton: Boolean = true,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Lỗi đã hiện bằng thông báo nhanh thì xoá khỏi trạng thái. */
+    onDismissError: (String) -> Unit = {}
 ) {
     SystemBackHandler(enabled = showBackButton, onBack = onBack)
     var playerCode by remember { mutableStateOf("") }
@@ -242,8 +244,9 @@ fun FriendsScreen(
                             enabled = playerCode.isNotBlank() && !state.isFriendsLoading
                         )
                     }
-                    state.error?.let { error ->
-                        item { NoticePanel(error, isError = true) }
+                    // Lỗi kết bạn (đã là bạn, đã gửi lời mời…) hiện bằng thông báo nhanh, không chen khung chữ đỏ vào trang.
+                    item(key = "friends_error_toast") {
+                        com.hienthai.fastowin.ui.components.A1ToastHost(message = state.error, onShown = onDismissError, isError = true)
                     }
 
                     if (isInitialLoading) {
@@ -626,22 +629,6 @@ private fun SquareActionButton(icon: ImageVector, description: String, style: Ar
     }
 }
 
-@Composable
-private fun NoticePanel(message: String, isError: Boolean) {
-    Text(
-        message,
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(if (isError) Color(0xFFFFE0E0) else Color(0xFFDFF8D0), RoundedCornerShape(14.dp))
-            .border(2.dp, if (isError) Color(0xFFF08A8A) else Color(0xFF6CC24A), RoundedCornerShape(14.dp))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        style = MaterialTheme.typography.bodyMedium,
-        fontWeight = FontWeight.SemiBold,
-        color = if (isError) A1Palette.RedDeep else A1Palette.GreenDeep
-    )
-}
-
-/** Dòng bạn bè: avatar có chấm trạng thái, tên, trạng thái màu, nút Mời / nhãn Trong trận, menu ba chấm. */
 @Composable
 private fun FriendCard(
     friend: FriendSnapshot,

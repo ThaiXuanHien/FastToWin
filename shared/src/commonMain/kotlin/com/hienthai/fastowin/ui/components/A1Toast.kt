@@ -1,5 +1,6 @@
 package com.hienthai.fastowin.ui.components
 
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -62,7 +63,7 @@ const val A1_TOAST_DURATION_MILLIS = 2_500L
  * [onShown] được gọi khi đã hiện xong để bên giữ trạng thái xoá câu đó (lần sau cùng câu vẫn hiện lại).
  */
 @Composable
-fun A1ToastHost(message: String?, onShown: (String) -> Unit) {
+fun A1ToastHost(message: String?, onShown: (String) -> Unit, isError: Boolean = false) {
     var current by remember { mutableStateOf<String?>(null) }
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(message) {
@@ -99,7 +100,9 @@ fun A1ToastHost(message: String?, onShown: (String) -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = A1Palette.Green2, modifier = Modifier.size(28.dp))
+                // Báo lỗi nhẹ (vd. "Hai người đã là bạn bè.") dùng cùng thẻ nhưng biểu tượng cảnh báo màu cam.
+                Icon(if (isError) Icons.Rounded.Info else Icons.Rounded.CheckCircle, contentDescription = null,
+                    tint = if (isError) A1Palette.Yellow3 else A1Palette.Green2, modifier = Modifier.size(28.dp))
                 Text(text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = A1Palette.Ink)
             }
         }

@@ -2148,6 +2148,7 @@ private fun GameContent(
 
                 state.isFriendsOpen -> FriendsScreen(
                     state = state,
+                    onDismissError = controller::dismissError,
                     onBack = {
                         navigateBack {
                             controller.closeFriends()

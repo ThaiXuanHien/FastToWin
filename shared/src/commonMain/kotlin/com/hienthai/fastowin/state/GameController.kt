@@ -931,6 +931,11 @@ class GameController private constructor(
         scope.launch { sendMessage(ClientMessage.CheckInTournament(tournament.tournamentId)) }
     }
 
+    /** Lỗi đã hiện bằng thông báo nhanh: xoá đúng câu đó (lỗi mới đến sau vẫn giữ). */
+    fun dismissError(message: String) {
+        _uiState.update { if (it.error == message) it.copy(error = null) else it }
+    }
+
     /** Bấm SẴN SÀNG cho trận giải đang chờ; hiện ngay trên giao diện, server xác nhận bằng TournamentUpdated. */
     fun readyTournamentMatch(matchId: String) {
         val state = _uiState.value
