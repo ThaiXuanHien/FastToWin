@@ -116,7 +116,8 @@ fun main() {
             presenceStore = presenceStore,
             productionPresenceFailClosed = environment == "prod",
             clanChatRepository = database?.clanChatRepository ?: InMemoryClanChatRepository(),
-            clanLogoService = clanLogoService ?: com.hienthai.fastowin.server.avatars.inMemoryClanLogoService(clanRepository)
+            clanLogoService = clanLogoService ?: com.hienthai.fastowin.server.avatars.inMemoryClanLogoService(clanRepository),
+            tournamentReadyWindowMillis = TOURNAMENT_READY_WINDOW_MILLIS
         )
         runBlocking {
             seasonLifecycleRepository.maintain()

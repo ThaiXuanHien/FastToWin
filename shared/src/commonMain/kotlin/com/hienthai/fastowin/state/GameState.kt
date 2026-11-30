@@ -278,6 +278,15 @@ internal val GameState.canOpenPushInbox: Boolean
     get() = isSessionRestored && connectionStatus == ConnectionStatus.CONNECTED && currentRoomId == null &&
         !isMatchStarted && !isGameOver && !isMatchmaking
 
+/** Trận giải của người chơi đang chờ SẴN SÀNG: đã ghép cặp, chưa có phòng, có hạn tự bắt đầu. */
+internal val GameState.waitingTournamentMatch: com.hienthai.fastowin.protocol.TournamentMatchSnapshot?
+    get() = tournamentHub.activeTournament
+        ?.takeIf { it.phase == com.hienthai.fastowin.protocol.TournamentPhase.RUNNING }
+        ?.matches?.firstOrNull {
+            it.phase == com.hienthai.fastowin.protocol.TournamentMatchPhase.PENDING && it.readyDeadlineEpochMillis != null &&
+                (it.playerOneId == player.id || it.playerTwoId == player.id)
+        }
+
 internal val GameState.matchTypeLabelKey: TextKey
     get() = when {
         isBotMatch -> TextKey.BotMatch

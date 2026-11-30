@@ -81,6 +81,7 @@ import com.hienthai.fastowin.protocol.TournamentSnapshot
 import com.hienthai.fastowin.protocol.TournamentScheduleSnapshot
 import com.hienthai.fastowin.protocol.PROTOCOL_VERSION
 import com.hienthai.fastowin.protocol.TOURNAMENT_REWARD_PROTOCOL_VERSION
+import com.hienthai.fastowin.protocol.TOURNAMENT_READY_PROTOCOL_VERSION
 import com.hienthai.fastowin.protocol.TITLE_CATALOG
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -108,6 +109,9 @@ data class ConnectedPlayer(
 
 class InvalidResumeTokenException : RuntimeException()
 
+/** SẴN SÀNG window before a tournament match after round 1 (design: "Bắt đầu sau 0:45"). */
+internal const val TOURNAMENT_READY_WINDOW_MILLIS = 45_000L
+
 class GameEngine(
     private val identityRepository: GuestIdentityRepository = InMemoryGuestIdentityRepository(),
     private val matchResultRepository: MatchResultRepository = NoOpMatchResultRepository,
@@ -126,6 +130,8 @@ class GameEngine(
     private val storeSandboxEnabled: Boolean = false,
     private val timeAttackMillis: Long = DEFAULT_TIME_ATTACK_MILLIS,
     private val rematchTimeoutMillis: Long = DEFAULT_REMATCH_TIMEOUT_MILLIS,
+    /** SẴN SÀNG window before tournament matches after round 1; 0 starts them at once (engine tests of round flow). */
+    private val tournamentReadyWindowMillis: Long = 0L,
     val storePurchaseService: StorePurchaseService = StorePurchaseService(playerProfileRepository, storePurchaseVerifier),
     private val nowMillis: () -> Long = System::currentTimeMillis,
     private val eventRewardSource: com.hienthai.fastowin.server.events.EventRewardSource = com.hienthai.fastowin.server.events.NoRewardEventSource,
@@ -769,6 +775,7 @@ class GameEngine(
         }
         if (message is ClientMessage.StartTournament) return startTournament(playerId, message.tournamentId)
         if (message is ClientMessage.CheckInTournament) return checkInTournament(playerId, message.tournamentId)
+        if (message is ClientMessage.ReadyTournamentMatch) return readyTournamentMatch(playerId, message.tournamentId, message.matchId)
         if (message is ClientMessage.LeaveTournament) return leaveTournament(playerId, message.tournamentId)
         if (message is ClientMessage.SyncNotifications) return syncNotifications(playerId, message.notifications)
         if (message is ClientMessage.MarkNotificationsRead) {
@@ -902,6 +909,7 @@ class GameEngine(
                 is ClientMessage.RespondTournamentInvitation -> HandleResult(emptyList())
                 is ClientMessage.StartTournament -> HandleResult(emptyList())
                 is ClientMessage.CheckInTournament -> HandleResult(emptyList())
+                is ClientMessage.ReadyTournamentMatch -> HandleResult(emptyList())
                 is ClientMessage.LeaveTournament -> HandleResult(emptyList())
                 is ClientMessage.SyncNotifications -> HandleResult(emptyList())
                 is ClientMessage.MarkNotificationsRead -> HandleResult(emptyList())
@@ -1478,8 +1486,30 @@ class GameEngine(
             players = if (schedule == null) snapshot.players else (snapshot.players + snapshot.recordedPlayers).distinctBy { it.playerId })
     }
 
-    /** Scheduler and request mutations share serialization; no catch-up starts before complete restoration. */
+    /** Runs every second: starts scheduled tournaments and tournament matches whose SẴN SÀNG window ran out. */
     suspend fun advanceScheduledTournaments(): List<Delivery> {
+        val readyStarts = try {
+            startExpiredReadyMatches()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            org.slf4j.LoggerFactory.getLogger("ScheduledTournaments").error("Tournament ready-window start failed; will retry", failure)
+            emptyList()
+        }
+        val scheduled = try {
+            advanceScheduledTournamentStarts()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            if (readyStarts.isEmpty()) throw failure
+            org.slf4j.LoggerFactory.getLogger("ScheduledTournaments").error("Scheduled tournament tick failed; will retry", failure)
+            emptyList()
+        }
+        return readyStarts + scheduled
+    }
+
+    /** Scheduler and request mutations share serialization; no catch-up starts before complete restoration. */
+    private suspend fun advanceScheduledTournamentStarts(): List<Delivery> {
         restoreActiveRooms()
         return persistenceMutex.withLock {
             val ids = mutex.withLock {
@@ -3951,10 +3981,87 @@ class GameEngine(
         if (publish) rooms[room.id] = room
         match.roomId = room.id
         match.phase = TournamentMatchPhase.PLAYING
+        match.readyDeadlineAtMillis = null
+        match.readyPlayerIds.clear()
         return room
     }
 
-    private data class StagedProgression(var batch: TournamentProgression, val paused: TournamentSnapshot, val rooms: List<Room>)
+    /** Both players' apps know the SẴN SÀNG step (an offline player counts as current; the window still ends by itself). */
+    private fun supportsReadyStep(match: TournamentMatch): Boolean = listOfNotNull(match.playerOneId, match.playerTwoId).all { playerId ->
+        (sessionsByPlayerId[playerId]?.protocolVersion ?: TOURNAMENT_READY_PROTOCOL_VERSION) >= TOURNAMENT_READY_PROTOCOL_VERSION
+    }
+
+    private suspend fun readyTournamentMatch(playerId: String, tournamentId: String, matchId: String): List<Delivery> {
+        if (!isAccountSession(playerId)) return listOf(accountRequired(playerId))
+        return persistenceMutex.withLock {
+            val outcome = mutex.withLock {
+                val tournament = tournaments[tournamentId]?.takeIf { it.phase == TournamentPhase.RUNNING && playerId in it.playerIds() }
+                val match = tournament?.matches?.firstOrNull {
+                    it.id == matchId && it.phase == TournamentMatchPhase.PENDING && it.readyDeadlineAtMillis != null &&
+                        (it.playerOneId == playerId || it.playerTwoId == playerId)
+                }
+                if (tournament == null || match == null) {
+                    return@withLock Result.failure<Boolean>(IllegalStateException())
+                }
+                match.readyPlayerIds += playerId
+                Result.success(match.readyPlayerIds.containsAll(listOfNotNull(match.playerOneId, match.playerTwoId)))
+            }
+            if (outcome.isFailure) {
+                return@withLock listOf(error(playerId, "TOURNAMENT_MATCH_NOT_WAITING", legacyFallback("Trận này không còn chờ sẵn sàng.")))
+            }
+            if (outcome.getOrThrow()) {
+                startTournamentMatchesLocked(tournamentId, setOf(matchId))
+            } else mutex.withLock {
+                val tournament = checkNotNull(tournaments[tournamentId])
+                listOf(Delivery(ServerMessage.TournamentUpdated(tournament.snapshot()), tournament.playerIds()))
+            }
+        }
+    }
+
+    /** Scheduler: matches whose SẴN SÀNG window has ended start even if a player did not tap the button. */
+    private suspend fun startExpiredReadyMatches(): List<Delivery> {
+        restoreActiveRooms()
+        val now = nowMillis()
+        val due = mutex.withLock {
+            if (maintenancePolicy.blocksNewIntent) emptyMap() else tournaments.values
+                .filter { it.phase == TournamentPhase.RUNNING }
+                .associate { tournament ->
+                    tournament.id to tournament.matches.filter {
+                        it.phase == TournamentMatchPhase.PENDING && (it.readyDeadlineAtMillis ?: Long.MAX_VALUE) <= now
+                    }.map { it.id }.toSet()
+                }
+                .filterValues { it.isNotEmpty() }
+        }
+        if (due.isEmpty()) return emptyList()
+        return persistenceMutex.withLock {
+            due.flatMap { (tournamentId, matchIds) -> startTournamentMatchesLocked(tournamentId, matchIds) }
+        }
+    }
+
+    /** Requires persistenceMutex. Creates the rooms of ready matches through the same durable progression as a round. */
+    private suspend fun startTournamentMatchesLocked(tournamentId: String, matchIds: Set<String>): List<Delivery> {
+        val staged = mutex.withLock {
+            if (maintenancePolicy.blocksNewIntent || pendingTournamentProgressions[tournamentId] != null) return@withLock null
+            val tournament = tournaments[tournamentId]?.takeIf { it.phase == TournamentPhase.RUNNING } ?: return@withLock null
+            val candidate = tournament.snapshot().toTournament()
+            val generated = candidate.matches.filter {
+                it.id in matchIds && it.phase == TournamentMatchPhase.PENDING && it.roomId == null &&
+                    it.playerOneId != null && it.playerTwoId != null
+            }.map { createTournamentRoom(candidate, it, publish = false) }
+            if (generated.isEmpty()) return@withLock null
+            StagedProgression(TournamentProgression(candidate.snapshot(), generated.map { it.toStoredRoom() }), tournament.snapshot(), generated)
+                .also { pendingTournamentProgressions[tournamentId] = it }
+        } ?: return emptyList()
+        return withContext(NonCancellable) { commitStagedProgression(tournamentId, staged) }
+    }
+
+    private data class StagedProgression(
+        var batch: TournamentProgression,
+        val paused: TournamentSnapshot,
+        val rooms: List<Room>,
+        /** True when the bracket changed even without new rooms (a SẴN SÀNG window opened). */
+        val changed: Boolean = rooms.isNotEmpty()
+    )
     private val pendingTournamentProgressions = mutableMapOf<String, StagedProgression>()
 
     /** One pairing implementation for ordinary completion and reopening. Called under engine mutex. */
@@ -3973,20 +4080,36 @@ class GameEngine(
         }
         val paused = candidate.snapshot()
         val generated = mutableListOf<Room>()
+        var readyWindowsOpened = false
         if (!maintenancePolicy.blocksNewIntent && candidate.phase == TournamentPhase.RUNNING) {
-            val next = candidate.matches.filter { it.phase == TournamentMatchPhase.PENDING }.minByOrNull { it.round }
+            val next = candidate.matches.filter { it.phase == TournamentMatchPhase.PENDING && it.playerOneId == null }.minByOrNull { it.round }
             if (next != null && next.round > 1) {
                 val previous = candidate.matches.filter { it.round == next.round - 1 }.sortedBy { it.position }
                 if (previous.isNotEmpty() && previous.all { it.phase == TournamentMatchPhase.FINISHED && it.winnerPlayerId != null }) {
                     val winners = previous.map { checkNotNull(it.winnerPlayerId) }
                     candidate.matches.filter { it.round == next.round }.sortedBy { it.position }.forEachIndexed { index, match ->
                         match.playerOneId = winners[index * 2]; match.playerTwoId = winners[index * 2 + 1]
-                        generated += createTournamentRoom(candidate, match, publish = false)
                     }
                 }
             }
+            // Paired matches without a room (just paired, or returned to PENDING by maintenance) either open a SẴN SÀNG
+            // window or, when a player's app predates that step, start at once as before.
+            val readyDeadline = nowMillis() + tournamentReadyWindowMillis
+            candidate.matches.filter {
+                it.phase == TournamentMatchPhase.PENDING && it.playerOneId != null && it.playerTwoId != null &&
+                    it.roomId == null && it.readyDeadlineAtMillis == null
+            }.forEach { match ->
+                if (tournamentReadyWindowMillis > 0 && supportsReadyStep(match)) {
+                    match.readyDeadlineAtMillis = readyDeadline
+                    match.readyPlayerIds.clear()
+                    readyWindowsOpened = true
+                } else {
+                    generated += createTournamentRoom(candidate, match, publish = false)
+                }
+            }
         }
-        return StagedProgression(TournamentProgression(candidate.snapshot(), generated.map { it.toStoredRoom() }, completedRoom?.id), paused, generated)
+        return StagedProgression(TournamentProgression(candidate.snapshot(), generated.map { it.toStoredRoom() }, completedRoom?.id), paused, generated,
+            changed = generated.isNotEmpty() || readyWindowsOpened)
     }
 
     /** Requires persistenceMutex. No staged room/bracket is observable before repository acknowledgment. */
@@ -4100,7 +4223,7 @@ class GameEngine(
         val stages = mutex.withLock {
             tournaments.values.filter { it.phase == TournamentPhase.RUNNING }.mapNotNull { tournament ->
                 val staged = pendingTournamentProgressions[tournament.id] ?: stageProgression(tournament, null)
-                if (staged.rooms.isEmpty()) null else (tournament.id to staged).also { pendingTournamentProgressions[tournament.id] = staged }
+                if (!staged.changed) null else (tournament.id to staged).also { pendingTournamentProgressions[tournament.id] = staged }
             }
         }
         stages.flatMap { (id, staged) -> commitStagedProgression(id, staged) }
@@ -4140,7 +4263,9 @@ class GameEngine(
                 playerTwoId = match.playerTwoId,
                 winnerPlayerId = match.winnerPlayerId,
                 roomId = match.roomId,
-                phase = match.phase
+                phase = match.phase,
+                readyDeadlineEpochMillis = match.readyDeadlineAtMillis,
+                readyPlayerIds = match.readyPlayerIds.toList()
             )
         },
         championPlayerId = championPlayerId,
@@ -4173,7 +4298,9 @@ class GameEngine(
                 playerTwoId = match.playerTwoId,
                 winnerPlayerId = match.winnerPlayerId,
                 roomId = match.roomId,
-                phase = match.phase
+                phase = match.phase,
+                readyDeadlineAtMillis = match.readyDeadlineEpochMillis,
+                readyPlayerIds = match.readyPlayerIds.toMutableSet()
             )
         },
         phase = phase,
@@ -4851,7 +4978,9 @@ class GameEngine(
         var playerTwoId: String? = null,
         var winnerPlayerId: String? = null,
         var roomId: String? = null,
-        var phase: TournamentMatchPhase = TournamentMatchPhase.PENDING
+        var phase: TournamentMatchPhase = TournamentMatchPhase.PENDING,
+        var readyDeadlineAtMillis: Long? = null,
+        val readyPlayerIds: MutableSet<String> = mutableSetOf()
     )
 
     private data class Tournament(

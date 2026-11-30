@@ -4,9 +4,11 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-const val PROTOCOL_VERSION = 46
+const val PROTOCOL_VERSION = 47
 const val MIN_COMPATIBLE_PROTOCOL_VERSION = 38
 const val TOURNAMENT_REWARD_PROTOCOL_VERSION = 45
+/** From this version clients show the SẴN SÀNG step before tournament matches after round 1. */
+const val TOURNAMENT_READY_PROTOCOL_VERSION = 47
 
 fun isCompatibleProtocolVersion(version: Int): Boolean =
     version in MIN_COMPATIBLE_PROTOCOL_VERSION..PROTOCOL_VERSION
@@ -157,7 +159,10 @@ data class TournamentMatchSnapshot(
     val playerTwoId: String? = null,
     val winnerPlayerId: String? = null,
     val roomId: String? = null,
-    val phase: TournamentMatchPhase = TournamentMatchPhase.PENDING
+    val phase: TournamentMatchPhase = TournamentMatchPhase.PENDING,
+    /** Set while a paired match waits for both players to tap SẴN SÀNG; it starts by itself at this time. */
+    val readyDeadlineEpochMillis: Long? = null,
+    val readyPlayerIds: List<String> = emptyList()
 )
 
 @Serializable
@@ -989,6 +994,10 @@ sealed class ClientMessage {
     @Serializable
     @SerialName("check_in_tournament")
     data class CheckInTournament(val tournamentId: String) : ClientMessage()
+
+    @Serializable
+    @SerialName("ready_tournament_match")
+    data class ReadyTournamentMatch(val tournamentId: String, val matchId: String) : ClientMessage()
 
     @Serializable
     @SerialName("leave_tournament")

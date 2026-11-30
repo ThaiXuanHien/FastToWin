@@ -109,3 +109,39 @@ fun tournamentChampionA1() {
         }
     }
 }
+
+/** Thiết kế "Giải đang diễn ra": bán kết HienTX – Bảo chờ SẴN SÀNG (còn 0:45, Bảo đã sẵn sàng ở biến thể thứ hai). */
+private fun designReady(opponentReady: Boolean, meReady: Boolean = false): TournamentSnapshot = designRunning().let { running ->
+    running.copy(matches = running.matches.map {
+        if (it.matchId == "r2-0") it.copy(readyDeadlineEpochMillis = T_NOW + 45_000,
+            readyPlayerIds = listOfNotNull("p3".takeIf { opponentReady }, "player-1".takeIf { meReady })) else it
+    })
+}
+
+@PreviewTest
+@Preview(name = "design_390", widthDp = 390, heightDp = 1100)
+@Preview(name = "small_large_text", widthDp = 360, heightDp = 1400, fontScale = 1.6f)
+@Composable
+fun tournamentReadyA1() = TournamentFrame(baseState().copy(tournamentHub = TournamentHubSnapshot(activeTournament = designReady(opponentReady = true))))
+
+@PreviewTest
+@Preview(name = "design_390", widthDp = 390, heightDp = 1100)
+@Composable
+fun tournamentReadyDoneA1() = TournamentFrame(baseState().copy(tournamentHub = TournamentHubSnapshot(activeTournament = designReady(opponentReady = false, meReady = true))))
+
+@PreviewTest
+@Preview(name = "design_390", widthDp = 390, heightDp = 844)
+@Composable
+fun tournamentReadyPromptA1() {
+    ProvideLocalization(AppLanguage.VIETNAMESE) {
+        FastToWinTheme {
+            A1SkyBackdrop(Modifier.fillMaxSize(), showHills = true) {
+                com.hienthai.fastowin.ui.screens.TournamentReadyPromptDialog(
+                    opponentName = "Bảo", deadlineEpochMillis = T_NOW + 45_000,
+                    serverClock = com.hienthai.fastowin.state.ServerClock(T_NOW),
+                    onReady = {}, onViewBracket = {}, onDismiss = {}, nowEpochMillis = T_NOW
+                )
+            }
+        }
+    }
+}

@@ -679,6 +679,45 @@ class TournamentScreenTest {
         composeRule.onNodeWithText("TRẬN CHUNG KẾT").performScrollTo().assertIsDisplayed()
     }
 
+    @Test
+    fun readyCardCountsDownAndSendsReadyOnceForTheWaitingFinal() {
+        val now = 1_900_000_000_000L
+        var tournament by mutableStateOf(readyFinal(deadline = now + 45_000, ready = emptyList()))
+        val readyCalls = mutableListOf<String>()
+        composeRule.setContent { FastToWinTheme { TournamentScreen(
+            state = GameState(player = PlayerState("Hiền", id = "p1"), connectionStatus = ConnectionStatus.CONNECTED,
+                tournamentHub = TournamentHubSnapshot(activeTournament = tournament)),
+            onBack = {}, onCreate = { _, _, _, _, _ -> }, onInvite = {}, onRespondInvitation = { _, _ -> },
+            onStart = {}, onLeave = {}, onOpenFriendProfile = {}, nowEpochMillis = now, onReady = { readyCalls += it }
+        ) } }
+        composeRule.onNodeWithText("Trận tiếp theo: vs Bảo").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Bắt đầu sau 0:45").assertIsDisplayed()
+        composeRule.onNodeWithTag("tournament_ready").performScrollTo().assertIsEnabled().performClick()
+        composeRule.runOnIdle { assertEquals(listOf("final"), readyCalls) }
+
+        tournament = readyFinal(deadline = now + 45_000, ready = listOf("p1"))
+        composeRule.onNodeWithTag("tournament_ready").performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithText("Chờ Bảo sẵn sàng · bắt đầu sau 0:45").assertIsDisplayed()
+
+        tournament = readyFinal(deadline = now + 45_000, ready = listOf("p2"))
+        composeRule.onNodeWithText("Bảo đã sẵn sàng · bắt đầu sau 0:45").performScrollTo().assertIsDisplayed()
+    }
+
+    private fun readyFinal(deadline: Long, ready: List<String>): TournamentSnapshot {
+        val players = listOf("p1" to "Hiền", "p2" to "Bảo", "p3" to "An", "p4" to "Lan").map { (id, name) ->
+            TournamentPlayerSnapshot(id, name, isHost = id == "p1", isOnline = true)
+        }
+        return TournamentSnapshot(
+            tournamentId = "t-ready", name = "Cúp sẵn sàng", hostPlayerId = "p1", gameMode = ProtocolGameMode.ORDER,
+            phase = TournamentPhase.RUNNING, maxPlayers = 4, players = players, createdAtEpochMillis = 1L,
+            matches = listOf(
+                TournamentMatchSnapshot("s1", 1, 0, "p1", "p4", "p1", phase = com.hienthai.fastowin.protocol.TournamentMatchPhase.FINISHED),
+                TournamentMatchSnapshot("s2", 1, 1, "p2", "p3", "p2", phase = com.hienthai.fastowin.protocol.TournamentMatchPhase.FINISHED),
+                TournamentMatchSnapshot("final", 2, 0, "p1", "p2", readyDeadlineEpochMillis = deadline, readyPlayerIds = ready)
+            )
+        )
+    }
+
     private fun tournamentLobbyState(playerCount: Int, maxPlayers: Int = 4): GameState {
         val playerIds = listOf("player-hien") + (2..maxPlayers).map { "player-$it" }
         val players = playerIds.take(playerCount).mapIndexed { index, id ->

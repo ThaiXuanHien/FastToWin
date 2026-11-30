@@ -3568,6 +3568,127 @@ class GameEngineTest {
         assertEquals(null, history.activeTournament)
     }
 
+    /** Plays both semifinals of a started 4-player fixture (the lower seed of each match loses) and returns the last messages. */
+    private suspend fun finishSemifinals(fixture: StartedTournamentFixture): List<ServerMessage> {
+        val seed = fixture.playerIds.withIndex().associate { (index, id) -> id to index }
+        var messages = emptyList<ServerMessage>()
+        fixture.games.forEachIndexed { index, game ->
+            messages = loseSurvivalTournamentMatch(fixture.engine, game, game.players.maxBy { seed.getValue(it.id) }.id, "ready-semi-$index")
+        }
+        return messages
+    }
+
+    @Test
+    fun `final waits until both finalists tap ready before its room starts`() = runTest {
+        var now = 1_000_000L
+        val fixture = createStartedTournamentFixture(maxPlayers = 4, nowMillis = { now }, tournamentReadyWindowMillis = 45_000L)
+        val afterSemis = finishSemifinals(fixture)
+        assertTrue(afterSemis.filterIsInstance<ServerMessage.GameStarted>().isEmpty())
+        val waiting = afterSemis.filterIsInstance<ServerMessage.TournamentUpdated>().last().tournament
+        val final = waiting.matches.single { it.round == 2 }
+        val finalists = listOf(fixture.playerIds[0], fixture.playerIds[1])
+        assertEquals(finalists.toSet(), setOf(final.playerOneId, final.playerTwoId))
+        assertEquals(com.hienthai.fastowin.protocol.TournamentMatchPhase.PENDING, final.phase)
+        assertEquals(now + 45_000L, final.readyDeadlineEpochMillis)
+        assertEquals(null, final.roomId)
+
+        val firstReady = fixture.engine.handle(finalists[0], ClientMessage.ReadyTournamentMatch(fixture.tournamentId, final.matchId))
+            .map(Delivery::message)
+        assertTrue(firstReady.filterIsInstance<ServerMessage.GameStarted>().isEmpty())
+        assertEquals(listOf(finalists[0]),
+            firstReady.filterIsInstance<ServerMessage.TournamentUpdated>().single().tournament.matches.single { it.round == 2 }.readyPlayerIds)
+
+        now += 5_000L
+        val secondReady = fixture.engine.handle(finalists[1], ClientMessage.ReadyTournamentMatch(fixture.tournamentId, final.matchId))
+            .map(Delivery::message)
+        val finalGame = secondReady.filterIsInstance<ServerMessage.GameStarted>().single().game
+        assertEquals(2, finalGame.tournamentRound)
+        assertEquals(finalists.toSet(), finalGame.players.map { it.id }.toSet())
+        val started = secondReady.filterIsInstance<ServerMessage.TournamentUpdated>().last().tournament.matches.single { it.round == 2 }
+        assertEquals(com.hienthai.fastowin.protocol.TournamentMatchPhase.PLAYING, started.phase)
+        assertEquals(null, started.readyDeadlineEpochMillis)
+        assertEquals(finalGame.roomId, started.roomId)
+
+        val champion = loseSurvivalTournamentMatch(fixture.engine, finalGame, finalists[1], "ready-final")
+            .filterIsInstance<ServerMessage.TournamentUpdated>().last().tournament
+        assertEquals(com.hienthai.fastowin.protocol.TournamentPhase.FINISHED, champion.phase)
+        assertEquals(finalists[0], champion.championPlayerId)
+    }
+
+    @Test
+    fun `final starts by itself when the ready window ends`() = runTest {
+        var now = 2_000_000L
+        val fixture = createStartedTournamentFixture(maxPlayers = 4, nowMillis = { now }, tournamentReadyWindowMillis = 45_000L)
+        finishSemifinals(fixture)
+        now += 44_000L
+        assertTrue(fixture.engine.advanceScheduledTournaments().map(Delivery::message).filterIsInstance<ServerMessage.GameStarted>().isEmpty())
+        now += 1_000L
+        val finalGame = fixture.engine.advanceScheduledTournaments().map(Delivery::message)
+            .filterIsInstance<ServerMessage.GameStarted>().single().game
+        assertEquals(setOf(fixture.playerIds[0], fixture.playerIds[1]), finalGame.players.map { it.id }.toSet())
+        assertTrue(fixture.engine.advanceScheduledTournaments().map(Delivery::message).filterIsInstance<ServerMessage.GameStarted>().isEmpty())
+    }
+
+    @Test
+    fun `only finalists can tap ready and only while the match waits`() = runTest {
+        var now = 3_000_000L
+        val fixture = createStartedTournamentFixture(maxPlayers = 4, nowMillis = { now }, tournamentReadyWindowMillis = 45_000L)
+        val semifinalMatchId = fixture.engine.handle(fixture.playerIds[0], ClientMessage.GetTournamentHub).map(Delivery::message)
+            .filterIsInstance<ServerMessage.TournamentHubData>().single().hub.activeTournament!!.matches.first { it.round == 1 }.matchId
+        val tooEarly = fixture.engine.handle(fixture.playerIds[0], ClientMessage.ReadyTournamentMatch(fixture.tournamentId, semifinalMatchId))
+            .map(Delivery::message)
+        assertEquals("TOURNAMENT_MATCH_NOT_WAITING", tooEarly.filterIsInstance<ServerMessage.Error>().single().code)
+
+        val final = finishSemifinals(fixture).filterIsInstance<ServerMessage.TournamentUpdated>().last().tournament.matches.single { it.round == 2 }
+        val eliminated = fixture.engine.handle(fixture.playerIds[3], ClientMessage.ReadyTournamentMatch(fixture.tournamentId, final.matchId))
+            .map(Delivery::message)
+        assertEquals("TOURNAMENT_MATCH_NOT_WAITING", eliminated.filterIsInstance<ServerMessage.Error>().single().code)
+        assertTrue(eliminated.filterIsInstance<ServerMessage.GameStarted>().isEmpty())
+    }
+
+    @Test
+    fun `a finalist on an app without the ready step starts the final at once`() = runTest {
+        val fixture = createStartedTournamentFixture(maxPlayers = 4, tournamentReadyWindowMillis = 45_000L,
+            protocolVersionFor = { index -> if (index == 1) com.hienthai.fastowin.protocol.TOURNAMENT_READY_PROTOCOL_VERSION - 1
+                else com.hienthai.fastowin.protocol.PROTOCOL_VERSION })
+        val finalGame = finishSemifinals(fixture).filterIsInstance<ServerMessage.GameStarted>().single().game
+        assertEquals(2, finalGame.tournamentRound)
+    }
+
+    @Test
+    fun `eight player semifinals each start when their own pair is ready`() = runTest {
+        var now = 4_000_000L
+        val fixture = createStartedTournamentFixture(maxPlayers = 8, nowMillis = { now }, tournamentReadyWindowMillis = 45_000L)
+        val seed = fixture.playerIds.withIndex().associate { (index, id) -> id to index }
+        var messages = emptyList<ServerMessage>()
+        fixture.games.forEachIndexed { index, game ->
+            messages = loseSurvivalTournamentMatch(fixture.engine, game, game.players.maxBy { seed.getValue(it.id) }.id, "ready8-q-$index")
+        }
+        val semis = messages.filterIsInstance<ServerMessage.TournamentUpdated>().last().tournament.matches.filter { it.round == 2 }
+        assertEquals(2, semis.size)
+        assertTrue(semis.all { it.readyDeadlineEpochMillis != null && it.roomId == null })
+        val first = semis.first()
+        fixture.engine.handle(checkNotNull(first.playerOneId), ClientMessage.ReadyTournamentMatch(fixture.tournamentId, first.matchId))
+        val started = fixture.engine.handle(checkNotNull(first.playerTwoId), ClientMessage.ReadyTournamentMatch(fixture.tournamentId, first.matchId))
+            .map(Delivery::message)
+        val semiGame = started.filterIsInstance<ServerMessage.GameStarted>().single().game
+        val bracket = started.filterIsInstance<ServerMessage.TournamentUpdated>().last().tournament.matches.filter { it.round == 2 }
+        assertEquals(semiGame.roomId, bracket.single { it.matchId == first.matchId }.roomId)
+        assertEquals(null, bracket.single { it.matchId != first.matchId }.roomId)
+
+        // Finishing the first semifinal must not re-pair or restart the other, still-waiting semifinal.
+        val afterSemi = loseSurvivalTournamentMatch(fixture.engine, semiGame, semiGame.players.maxBy { seed.getValue(it.id) }.id, "ready8-s")
+        assertTrue(afterSemi.filterIsInstance<ServerMessage.GameStarted>().isEmpty())
+        val other = afterSemi.filterIsInstance<ServerMessage.TournamentUpdated>().last().tournament.matches.single { it.round == 2 && it.matchId != first.matchId }
+        assertEquals(com.hienthai.fastowin.protocol.TournamentMatchPhase.PENDING, other.phase)
+        assertEquals(semis.single { it.matchId != first.matchId }.readyDeadlineEpochMillis, other.readyDeadlineEpochMillis)
+
+        now += 45_000L
+        val otherGame = fixture.engine.advanceScheduledTournaments().map(Delivery::message)
+            .filterIsInstance<ServerMessage.GameStarted>().single().game
+        assertEquals(setOf(other.playerOneId, other.playerTwoId), otherGame.players.map { it.id }.toSet())
+    }
+
     @Test
     fun `tournament player reconnects within grace period and keeps match state`() = runTest {
         val fixture = createStartedTournamentFixture(maxPlayers = 4)
@@ -3848,7 +3969,9 @@ class GameEngineTest {
         playQuotaRepository: PlayQuotaRepository = InMemoryPlayQuotaRepository(),
         nowMillis: () -> Long = System::currentTimeMillis,
         walletMutation: suspend (String, String, String, Int) -> WalletMutationStatus =
-            { _, _, _, _ -> WalletMutationStatus.APPLIED }
+            { _, _, _, _ -> WalletMutationStatus.APPLIED },
+        tournamentReadyWindowMillis: Long = 0L,
+        protocolVersionFor: (index: Int) -> Int = { com.hienthai.fastowin.protocol.PROTOCOL_VERSION }
     ): StartedTournamentFixture {
         val playerIds = List(maxPlayers) { UUID.randomUUID().toString() }
         val names = playerIds.mapIndexed { index, playerId -> playerId to "Đấu thủ ${index + 1}" }.toMap()
@@ -3901,10 +4024,12 @@ class GameEngineTest {
             activeRoomRepository = activeRoomRepository,
             tournamentRepository = tournamentRepository,
             playQuotaRepository = playQuotaRepository,
-            nowMillis = nowMillis
+            nowMillis = nowMillis,
+            tournamentReadyWindowMillis = tournamentReadyWindowMillis
         )
-        playerIds.forEach { playerId ->
-            engine.connectAccount(AuthenticatedAccount(UUID.fromString(playerId), names.getValue(playerId)))
+        playerIds.forEachIndexed { index, playerId ->
+            engine.connectAccount(AuthenticatedAccount(UUID.fromString(playerId), names.getValue(playerId)),
+                protocolVersion = protocolVersionFor(index))
         }
         val tournament = engine.handle(
             playerIds.first(),

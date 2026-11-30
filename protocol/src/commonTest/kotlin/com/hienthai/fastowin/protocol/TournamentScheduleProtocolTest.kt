@@ -30,7 +30,8 @@ class TournamentScheduleProtocolTest {
         assertTrue(isCompatibleProtocolVersion(44))
         assertTrue(isCompatibleProtocolVersion(45))
         assertTrue(isCompatibleProtocolVersion(46))
-        assertFalse(isCompatibleProtocolVersion(47))
+        assertTrue(isCompatibleProtocolVersion(47))
+        assertFalse(isCompatibleProtocolVersion(48))
     }
 
     @Test

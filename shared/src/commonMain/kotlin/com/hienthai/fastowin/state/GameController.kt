@@ -931,6 +931,19 @@ class GameController private constructor(
         scope.launch { sendMessage(ClientMessage.CheckInTournament(tournament.tournamentId)) }
     }
 
+    /** Bấm SẴN SÀNG cho trận giải đang chờ; hiện ngay trên giao diện, server xác nhận bằng TournamentUpdated. */
+    fun readyTournamentMatch(matchId: String) {
+        val state = _uiState.value
+        val tournament = state.tournamentHub.activeTournament ?: return
+        val myId = state.player.id ?: return
+        _uiState.update { current ->
+            current.copy(tournamentHub = current.tournamentHub.copy(activeTournament = tournament.copy(matches = tournament.matches.map {
+                if (it.matchId == matchId && myId !in it.readyPlayerIds) it.copy(readyPlayerIds = it.readyPlayerIds + myId) else it
+            })))
+        }
+        scope.launch { sendMessage(ClientMessage.ReadyTournamentMatch(tournament.tournamentId, matchId)) }
+    }
+
     /** Giải mà chính người chơi này (chủ giải) vừa huỷ: không cần popup "Giải đấu đã huỷ" báo lại cho họ. */
     private var selfCancelledTournamentId: String? = null
 

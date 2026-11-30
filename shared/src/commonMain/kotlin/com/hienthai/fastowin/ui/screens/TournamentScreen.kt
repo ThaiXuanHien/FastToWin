@@ -191,7 +191,8 @@ fun TournamentScreen(
     onOpenNotifications: () -> Unit = {},
     modifier: Modifier = Modifier,
     onCheckIn: () -> Unit = {},
-    nowEpochMillis: Long? = null
+    nowEpochMillis: Long? = null,
+    onReady: (String) -> Unit = {}
 ) {
     SystemBackHandler(onBack = onBack)
 
@@ -282,7 +283,8 @@ fun TournamentScreen(
                         onLeave = onLeave,
                         onOpenFriendProfile = onOpenFriendProfile,
                         onCheckIn = onCheckIn,
-                        now = now
+                        now = now,
+                        onReady = onReady
                     )
                 }
             }
@@ -962,7 +964,8 @@ private fun ActiveTournamentContent(
     onLeave: () -> Unit,
     onOpenFriendProfile: (String) -> Unit,
     onCheckIn: () -> Unit,
-    now: Long
+    now: Long,
+    onReady: (String) -> Unit = {}
 ) {
     val myId = state.player.id
     val isHost = tournament.hostPlayerId == myId
@@ -1014,6 +1017,17 @@ private fun ActiveTournamentContent(
         val current = myMatches.filter { it.phase != TournamentMatchPhase.FINISHED }.minByOrNull { it.round }
         val lastFinished = myMatches.filter { it.phase == TournamentMatchPhase.FINISHED }.maxByOrNull { it.round }
         when {
+            current != null && current.readyDeadlineEpochMillis != null -> {
+                val opponentId = if (current.playerOneId == myId) current.playerTwoId else current.playerOneId
+                TournamentReadyCard(
+                    opponentName = opponentId?.let { names[it] } ?: localized(TextKey.Player),
+                    remainingMillis = checkNotNull(current.readyDeadlineEpochMillis) - now,
+                    iAmReady = myId in current.readyPlayerIds,
+                    opponentReady = opponentId != null && opponentId in current.readyPlayerIds,
+                    enabled = state.connectionStatus == ConnectionStatus.CONNECTED,
+                    onReady = { onReady(current.matchId) }
+                )
+            }
             current != null -> {
                 val opponentId = if (current.playerOneId == myId) current.playerTwoId else current.playerOneId
                 TournamentStatusCard(
@@ -1175,6 +1189,83 @@ private fun TournamentStatusCard(title: String, subtitle: String, live: Boolean,
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
                 fontWeight = FontWeight.SemiBold,
                 color = if (live) A1Palette.RedText else A1Palette.Muted
+            )
+        }
+    }
+}
+
+/** "m:ss" còn lại trước khi trận giải tự bắt đầu. */
+private fun readyCountdown(remainingMillis: Long): String {
+    val seconds = ((remainingMillis.coerceAtLeast(0L) + 999L) / 1_000L)
+    return "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
+}
+
+/** Thiết kế "Giải đang diễn ra": thẻ "Trận tiếp theo: vs X · Bắt đầu sau 0:45" và nút vàng SẴN SÀNG. */
+@Composable
+private fun TournamentReadyCard(
+    opponentName: String,
+    remainingMillis: Long,
+    iAmReady: Boolean,
+    opponentReady: Boolean,
+    enabled: Boolean,
+    onReady: () -> Unit
+) {
+    val time = readyCountdown(remainingMillis)
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        TournamentStatusCard(
+            title = localized(TextKey.TournamentNextMatch, "name" to opponentName),
+            subtitle = when {
+                iAmReady -> localized(TextKey.TournamentWaitingOpponentReady, "name" to opponentName, "time" to time)
+                opponentReady -> localized(TextKey.TournamentOpponentReadyStarts, "name" to opponentName, "time" to time)
+                else -> localized(TextKey.TournamentStartsIn, "time" to time)
+            },
+            live = false
+        )
+        ArcadeActionButton(
+            label = localized(if (iAmReady) TextKey.TournamentReadyDoneCaps else TextKey.TournamentReadyCaps),
+            onClick = onReady,
+            enabled = enabled && !iAmReady,
+            icon = if (iAmReady) Icons.Rounded.CheckCircle else null,
+            style = ArcadeActionStyle.GOLD,
+            large = true,
+            modifier = Modifier.fillMaxWidth().testTag("tournament_ready")
+        )
+    }
+}
+
+/** Nhắc khi trận giải chờ SẴN SÀNG mà người chơi đang ở màn khác (kết quả trận, sảnh…). */
+@Composable
+fun TournamentReadyPromptDialog(
+    opponentName: String,
+    deadlineEpochMillis: Long,
+    serverClock: com.hienthai.fastowin.state.ServerClock?,
+    onReady: () -> Unit,
+    onViewBracket: () -> Unit,
+    onDismiss: () -> Unit,
+    nowEpochMillis: Long? = null
+) {
+    val now = rememberClockMillis(serverClock, nowEpochMillis, deadlineMillis = deadlineEpochMillis)
+    com.hienthai.fastowin.ui.components.ArcadeDialog(
+        title = localized(TextKey.TournamentReadyPromptTitle),
+        subtitle = localized(TextKey.TournamentReadyPromptBody, "name" to opponentName, "time" to readyCountdown(deadlineEpochMillis - now)),
+        onDismissRequest = onDismiss,
+        heroIcon = Icons.Rounded.SportsEsports,
+        heroTone = com.hienthai.fastowin.ui.components.A1HeroTone.BLUE,
+        modifier = Modifier.testTag("tournament_ready_prompt")
+    ) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            ArcadeActionButton(
+                label = localized(TextKey.TournamentReadyCaps),
+                onClick = onReady,
+                style = ArcadeActionStyle.GOLD,
+                large = true,
+                modifier = Modifier.fillMaxWidth().testTag("tournament_ready_prompt_ready")
+            )
+            ArcadeActionButton(
+                label = localized(TextKey.ViewBracket),
+                onClick = onViewBracket,
+                style = ArcadeActionStyle.OUTLINE,
+                modifier = Modifier.fillMaxWidth().testTag("tournament_ready_prompt_bracket")
             )
         }
     }

@@ -53,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.hienthai.fastowin.state.waitingTournamentMatch
 import com.hienthai.fastowin.state.GameController
 import com.hienthai.fastowin.state.canOpenPushInbox
 import com.hienthai.fastowin.state.GiftMailboxController
@@ -958,9 +959,15 @@ private fun GameContent(
         !showTutorial && !showSettings && !showSeasonHistory && !showPracticeLauncher &&
         !showPracticeModePicker && practiceMode == null &&
         PushOptInPolicy.shouldPrompt(pushStatus, appPreferences, isSignedIn = true, nowMillis = epochMillis())
+    val waitingTournamentMatch = state.waitingTournamentMatch
+    var dismissedReadyPromptMatchId by remember { mutableStateOf<String?>(null) }
+    val inLiveMatch = state.currentRoomId != null && !state.isGameOver
+    val canShowTournamentReady = waitingTournamentMatch != null && state.player.id !in waitingTournamentMatch.readyPlayerIds &&
+        waitingTournamentMatch.matchId != dismissedReadyPromptMatchId && !state.isTournamentOpen && !inLiveMatch
     val globalPrompt = selectGlobalPrompt(
         hasPlayQuotaDialog = state.showPlayQuotaExhaustedDialog,
         hasPlayFlowRejection = state.playFlowRejection != null,
+        hasTournamentReady = canShowTournamentReady,
         hasPracticeModePicker = showPracticeModePicker,
         hasPracticeLauncher = showPracticeLauncher,
         hasRoomInvitation = state.roomInvitationPrompt != null,
@@ -1000,6 +1007,28 @@ private fun GameContent(
             },
             onDismiss = { rewardedAdGateway.cancel(); controller.dismissPlayQuotaDialog() }
         )
+    }
+    GlobalPromptSlot(globalPrompt, GlobalPrompt.TOURNAMENT_READY) {
+        waitingTournamentMatch?.let { match ->
+            val tournament = state.tournamentHub.activeTournament
+            val opponentId = if (match.playerOneId == state.player.id) match.playerTwoId else match.playerOneId
+            val openBracket = {
+                dismissedReadyPromptMatchId = match.matchId
+                if (state.isTournamentMatch && state.isGameOver) controller.openTournamentAfterMatch()
+                else navigateToAppRoute("/tournament", controller::openTournament)
+            }
+            com.hienthai.fastowin.ui.screens.TournamentReadyPromptDialog(
+                opponentName = tournament?.players?.firstOrNull { it.playerId == opponentId }?.displayName ?: localized(TextKey.Player),
+                deadlineEpochMillis = checkNotNull(match.readyDeadlineEpochMillis),
+                serverClock = state.tournamentServerClock,
+                onReady = {
+                    controller.readyTournamentMatch(match.matchId)
+                    openBracket()
+                },
+                onViewBracket = openBracket,
+                onDismiss = { dismissedReadyPromptMatchId = match.matchId }
+            )
+        }
     }
     GlobalPromptSlot(globalPrompt, GlobalPrompt.PLAY_FLOW_REJECTION) {
         state.playFlowRejection?.let { rejection ->
@@ -2085,7 +2114,8 @@ private fun GameContent(
                     onStart = controller::startTournament,
                     onLeave = controller::leaveTournament,
                     onOpenFriendProfile = openFriendProfile,
-                    onOpenNotifications = openNotifications
+                    onOpenNotifications = openNotifications,
+                    onReady = controller::readyTournamentMatch
                 )
 
                 showSeasonHistory -> SeasonHistoryScreen(
@@ -2618,6 +2648,7 @@ internal fun PlayFlowRejectionDialog(
 internal enum class GlobalPrompt {
     PLAY_QUOTA,
     PLAY_FLOW_REJECTION,
+    TOURNAMENT_READY,
     PRACTICE_MODE_PICKER,
     PRACTICE_LAUNCHER,
     ROOM_INVITATION,
@@ -2638,6 +2669,7 @@ internal enum class GlobalPrompt {
 internal fun selectGlobalPrompt(
     hasPlayQuotaDialog: Boolean = false,
     hasPlayFlowRejection: Boolean = false,
+    hasTournamentReady: Boolean = false,
     hasPracticeModePicker: Boolean = false,
     hasPracticeLauncher: Boolean = false,
     hasRoomInvitation: Boolean,
@@ -2656,6 +2688,7 @@ internal fun selectGlobalPrompt(
 ): GlobalPrompt? = when {
     hasPlayQuotaDialog -> GlobalPrompt.PLAY_QUOTA
     hasPlayFlowRejection -> GlobalPrompt.PLAY_FLOW_REJECTION
+    hasTournamentReady -> GlobalPrompt.TOURNAMENT_READY
     hasPracticeModePicker -> GlobalPrompt.PRACTICE_MODE_PICKER
     hasPracticeLauncher -> GlobalPrompt.PRACTICE_LAUNCHER
     hasRoomInvitation -> GlobalPrompt.ROOM_INVITATION

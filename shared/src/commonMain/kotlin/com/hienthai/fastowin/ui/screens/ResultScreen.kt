@@ -325,11 +325,14 @@ fun ResultScreen(
             .testTag("result_screen")
     ) {
         ResultBackdrop(outcome = outcome, animate = true)
+        // Mỗi trận mới mở kết quả từ đầu trang (giải đấu: bán kết rồi chung kết dùng lại cùng màn này).
+        val resultScroll = rememberScrollState()
+        LaunchedEffect(state.currentMatchId) { resultScroll.scrollTo(0) }
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(resultScroll)
                 .padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
