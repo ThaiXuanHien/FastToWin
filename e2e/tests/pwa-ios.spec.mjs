@@ -297,7 +297,12 @@ for (const { width, height, dismissal, statusBarExcluded = false } of [
     }, safeTop);
     await expect.poll(async () => (await tag(page, 'app_header').boundingBox())?.y ?? -1)
       .toBeCloseTo(safeTop, 0);
-    const headerBounds = await tag(page, 'app_header').boundingBox();
+    // A slow runner can briefly republish the header semantics without bounds; wait for real ones.
+    let headerBounds = null;
+    await expect.poll(async () => {
+      headerBounds = await tag(page, 'app_header').boundingBox();
+      return headerBounds?.width ?? 0;
+    }).toBeGreaterThan(0);
     const backBounds = await page.getByRole('button', { name: 'Quay lại', exact: true }).first().boundingBox();
     expect(backBounds?.width).toBeGreaterThan(0);
     expect(backBounds?.height).toBeGreaterThan(0);
