@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.hienthai.fastowin.localization.localized
 import com.android.tools.screenshot.PreviewTest
 import com.hienthai.fastowin.localization.AppLanguage
 import com.hienthai.fastowin.localization.ProvideLocalization
@@ -23,7 +24,6 @@ import com.hienthai.fastowin.ui.screens.ClanDetailView
 import com.hienthai.fastowin.ui.screens.ClanLogoDialog
 import com.hienthai.fastowin.ui.screens.ClanMemberProfileDialog
 import com.hienthai.fastowin.ui.screens.ClanMemberRoleAction
-import com.hienthai.fastowin.ui.screens.ClanChatMessageActionsDialog
 import com.hienthai.fastowin.ui.components.ProvideUgcReportActions
 import com.hienthai.fastowin.ui.components.UgcReportDialog
 import com.hienthai.fastowin.state.UgcReportDraft
@@ -135,18 +135,6 @@ fun clanMemberAppointCoLeader() = ArcadeScreenshotFrame {
 }
 
 @PreviewTest
-@Preview(name = "message_actions_vi_phone", widthDp = 375, heightDp = 812)
-@Preview(name = "message_actions_vi_desktop", widthDp = 1024, heightDp = 768)
-@Composable
-fun clanChatMessageActions() = ArcadeScreenshotFrame {
-    ProvideUgcReportActions("player-1", onReport = {}) {
-        ChatDetail(chatState)
-        ClanChatMessageActionsDialog(chatState.messages[2], chatClan.members[2], ClanRole.LEADER, "player-1",
-            mutedUntil = null, actions = ClanChatActions(), onDismiss = {})
-    }
-}
-
-@PreviewTest
 @Preview(name = "message_report_vi_phone", widthDp = 375, heightDp = 812)
 @Preview(name = "message_report_vi_desktop", widthDp = 1024, heightDp = 768)
 @Composable
@@ -161,8 +149,11 @@ fun clanChatReportDialog() = ArcadeScreenshotFrame {
 @Composable
 fun clanChatBlockConfirmation() = ArcadeScreenshotFrame {
     ChatDetail(chatState)
-    ClanChatMessageActionsDialog(chatState.messages[2], chatClan.members[2], ClanRole.MEMBER, "player-4",
-        mutedUntil = null, actions = ClanChatActions(), onDismiss = {}, initialBlockConfirmation = true)
+    val name = chatClan.members[2].displayName
+    com.hienthai.fastowin.ui.components.A1BlockConfirmDialog(
+        title = localized(com.hienthai.fastowin.localization.TextKey.BlockPlayerTitle, "player" to name),
+        description = localized(com.hienthai.fastowin.localization.TextKey.ClanChatBlockDescription, "player" to name),
+        onBlock = {}, onDismiss = {})
 }
 
 @PreviewTest

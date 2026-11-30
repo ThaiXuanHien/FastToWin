@@ -42,7 +42,9 @@ private fun designRunning(finished: Boolean = false): TournamentSnapshot {
     val ids = designPlayers.map { it.playerId }
     val r1 = listOf(0 to 1, 2 to 3, 4 to 5, 6 to 7).mapIndexed { pos, (a, b) ->
         val winner = if (pos == 0 || pos == 3) ids[a] else ids[b]
-        TournamentMatchSnapshot("r1-$pos", 1, pos, ids[a], ids[b], winner, phase = TournamentMatchPhase.FINISHED)
+        val (scoreA, scoreB) = listOf(380 to 240, 310 to 330, 290 to 300, 400 to 200)[pos]
+        TournamentMatchSnapshot("r1-$pos", 1, pos, ids[a], ids[b], winner, phase = TournamentMatchPhase.FINISHED,
+            playerOneScore = scoreA, playerTwoScore = scoreB)
     }
     val r2 = listOf(
         TournamentMatchSnapshot("r2-0", 2, 0, ids[0], ids[3], if (finished) ids[0] else null, phase = if (finished) TournamentMatchPhase.FINISHED else TournamentMatchPhase.PENDING),

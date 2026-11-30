@@ -162,7 +162,10 @@ data class TournamentMatchSnapshot(
     val phase: TournamentMatchPhase = TournamentMatchPhase.PENDING,
     /** Set while a paired match waits for both players to tap SẴN SÀNG; it starts by itself at this time. */
     val readyDeadlineEpochMillis: Long? = null,
-    val readyPlayerIds: List<String> = emptyList()
+    val readyPlayerIds: List<String> = emptyList(),
+    /** Final scores of a finished match (bracket design shows them next to each name). */
+    val playerOneScore: Int? = null,
+    val playerTwoScore: Int? = null
 )
 
 @Serializable

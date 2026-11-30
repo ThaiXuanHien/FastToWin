@@ -4071,6 +4071,8 @@ class GameEngine(
             val match = candidate.matches.single { it.roomId == completedRoom.id }
             completedRoom.snapshot()
             match.winnerPlayerId = checkNotNull(completedRoom.winnerId())
+            match.playerOneScore = match.playerOneId?.let { completedRoom.scores[it] }
+            match.playerTwoScore = match.playerTwoId?.let { completedRoom.scores[it] }
             match.phase = TournamentMatchPhase.FINISHED
             if (match.round == candidate.matches.maxOf { it.round }) {
                 candidate.phase = TournamentPhase.FINISHED
@@ -4265,7 +4267,9 @@ class GameEngine(
                 roomId = match.roomId,
                 phase = match.phase,
                 readyDeadlineEpochMillis = match.readyDeadlineAtMillis,
-                readyPlayerIds = match.readyPlayerIds.toList()
+                readyPlayerIds = match.readyPlayerIds.toList(),
+                playerOneScore = match.playerOneScore,
+                playerTwoScore = match.playerTwoScore
             )
         },
         championPlayerId = championPlayerId,
@@ -4300,7 +4304,9 @@ class GameEngine(
                 roomId = match.roomId,
                 phase = match.phase,
                 readyDeadlineAtMillis = match.readyDeadlineEpochMillis,
-                readyPlayerIds = match.readyPlayerIds.toMutableSet()
+                readyPlayerIds = match.readyPlayerIds.toMutableSet(),
+                playerOneScore = match.playerOneScore,
+                playerTwoScore = match.playerTwoScore
             )
         },
         phase = phase,
@@ -4980,7 +4986,9 @@ class GameEngine(
         var roomId: String? = null,
         var phase: TournamentMatchPhase = TournamentMatchPhase.PENDING,
         var readyDeadlineAtMillis: Long? = null,
-        val readyPlayerIds: MutableSet<String> = mutableSetOf()
+        val readyPlayerIds: MutableSet<String> = mutableSetOf(),
+        var playerOneScore: Int? = null,
+        var playerTwoScore: Int? = null
     )
 
     private data class Tournament(

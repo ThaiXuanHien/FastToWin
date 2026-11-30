@@ -3613,6 +3613,7 @@ class GameEngineTest {
             .filterIsInstance<ServerMessage.TournamentUpdated>().last().tournament
         assertEquals(com.hienthai.fastowin.protocol.TournamentPhase.FINISHED, champion.phase)
         assertEquals(finalists[0], champion.championPlayerId)
+        assertTrue(champion.matches.all { it.playerOneScore != null && it.playerTwoScore != null })
     }
 
     @Test

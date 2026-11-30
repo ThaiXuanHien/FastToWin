@@ -1419,7 +1419,8 @@ private fun TournamentMatchCard(tournament: TournamentSnapshot, match: Tournamen
                 playerId ?: feeder?.winnerPlayerId,
                 match.winnerPlayerId,
                 names,
-                placeholder = feeder?.let { tournamentSlotName(it, names) }
+                placeholder = feeder?.let { tournamentSlotName(it, names) },
+                score = if (slot == 0) match.playerOneScore else match.playerTwoScore
             )
         }
         Text(
@@ -1440,7 +1441,14 @@ private fun TournamentMatchCard(tournament: TournamentSnapshot, match: Tournamen
 }
 
 @Composable
-private fun TournamentPlayerLine(playerId: String?, winnerId: String?, names: Map<String, String>, placeholder: String? = null) {
+private fun TournamentPlayerLine(
+    playerId: String?,
+    winnerId: String?,
+    names: Map<String, String>,
+    placeholder: String? = null,
+    /** Điểm cuối trận (thiết kế "Giải đang diễn ra": tên bên trái, điểm bên phải, người thắng chữ đậm). */
+    score: Int? = null
+) {
     val isWinner = playerId != null && playerId == winnerId
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
@@ -1452,7 +1460,16 @@ private fun TournamentPlayerLine(playerId: String?, winnerId: String?, names: Ma
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        if (isWinner) Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = A1Palette.Gold, modifier = Modifier.size(16.dp))
+        if (score != null) {
+            Text(
+                score.toString(),
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                fontWeight = if (isWinner) FontWeight.ExtraBold else FontWeight.SemiBold,
+                color = A1Palette.Ink
+            )
+        } else if (isWinner) {
+            Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = A1Palette.Gold, modifier = Modifier.size(16.dp))
+        }
     }
 }
 
