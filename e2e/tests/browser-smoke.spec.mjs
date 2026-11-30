@@ -34,7 +34,8 @@ test('language selection persists across reload and updates html lang', async ({
   await expect(page).toHaveURL(/\/settings$/);
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(tag(page, 'app_header').getByText('Settings', { exact: true })).toBeAttached();
-  await page.waitForLoadState('networkidle');
+  // No trailing networkidle wait: the signed-in app keeps periodic requests going, so the page
+  // can stay "busy" past the timeout even though every assertion above has already passed.
 });
 
 for (const legacy of [
