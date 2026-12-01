@@ -34,7 +34,6 @@ import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.MilitaryTech
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -264,7 +263,6 @@ private fun ChooseModePage() {
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         OnSkyTitle(localized(TextKey.TutorialChooseModeTitle), fontSize = 30)
-        ModeOption(Icons.Rounded.SportsEsports, A1Palette.Green2, TextKey.TutorialModePracticeTitle, TextKey.TutorialModePracticeDescription)
         ModeOption(CrossedSwordsIcon, A1Palette.Blue2, TextKey.TutorialModeCasualTitle, TextKey.TutorialModeCasualDescription)
         ModeOption(Icons.Rounded.MilitaryTech, A1Palette.Purple2, TextKey.TutorialModeRankedTitle, TextKey.TutorialModeRankedDescription)
         Row(

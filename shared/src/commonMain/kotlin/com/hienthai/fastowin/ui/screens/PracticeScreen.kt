@@ -107,7 +107,6 @@ fun PracticeScreen(
     modifier: Modifier = Modifier
 ) {
     val localization = LocalLocalization.current
-    SystemBackHandler(onBack = onBack)
     var currentChallengeCode by rememberSaveable(mode.name, challenge?.code) {
         mutableStateOf(
             (challenge?.takeIf { it.mode == mode } ?: createPracticeChallenge(mode, challengeSeed())).code
@@ -129,6 +128,14 @@ fun PracticeScreen(
     var wrongFeedbackToken by remember(mode, currentChallenge.code) { mutableIntStateOf(0) }
     var accessibilityFeedback by remember(mode, currentChallenge.code) { mutableStateOf<String?>(null) }
     val hapticFeedback = LocalHapticFeedback.current
+    // Kết thúc giữa chừng (nút "Kết thúc", nút quay lại trên tiêu đề hay nút Back của máy):
+    // đã chọn ít nhất một số thì dừng và hiện màn kết quả; chưa chơi hoặc đã ở màn kết quả thì thoát.
+    val endOrExit: () -> Unit = {
+        if (!game.isComplete && game.correctSelections + game.wrongSelections > 0) {
+            game = game.tick(epochMillis()).copy(isComplete = true)
+        } else onBack()
+    }
+    SystemBackHandler(onBack = endOrExit)
 
     LaunchedEffect(currentChallenge.code, currentChallengeCode) {
         if (currentChallengeCode != currentChallenge.code) {
@@ -167,7 +174,7 @@ fun PracticeScreen(
                 gems = 0,
                 unreadNotifications = 0,
                 onNotifications = {},
-                onBack = onBack,
+                onBack = endOrExit,
                 showBalances = false,
                 showNotifications = false
             )
@@ -175,11 +182,7 @@ fun PracticeScreen(
         bottomBar = {
             if (!game.isComplete && !compactLandscape) {
                 // "Kết thúc" giữa chừng: đã chọn ít nhất một số thì dừng và xem kết quả (KẾT THÚC!), chưa chơi thì thoát.
-                PracticeExitBar(onBack = {
-                    if (game.correctSelections + game.wrongSelections > 0) {
-                        game = game.tick(epochMillis()).copy(isComplete = true)
-                    } else onBack()
-                })
+                PracticeExitBar(onBack = endOrExit)
             }
         }
     ) { paddingValues ->
