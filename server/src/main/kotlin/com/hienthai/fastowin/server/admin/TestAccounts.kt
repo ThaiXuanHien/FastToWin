@@ -4,6 +4,7 @@ import com.hienthai.fastowin.protocol.FRAME_CATALOG
 import com.hienthai.fastowin.protocol.ProtocolGameMode
 import com.hienthai.fastowin.protocol.TITLE_CATALOG
 import com.hienthai.fastowin.server.PlayerProgression
+import com.hienthai.fastowin.server.legacyFallback
 import java.sql.Connection
 import java.sql.Timestamp
 import java.util.UUID
@@ -62,7 +63,7 @@ internal fun Connection.grantTestAccountPack(id: String, requestId: String, now:
         s.setObject(1, userId)
         s.executeQuery().use { if (it.next()) it.getBoolean(1) else null }
     } ?: missing()
-    if (!flagged) throw AdminException(409, "NOT_TEST_ACCOUNT", "Chỉ cấp gói full cho tài khoản test nội bộ.")
+    if (!flagged) throw AdminException(409, "NOT_TEST_ACCOUNT", legacyFallback("Chỉ cấp gói full cho tài khoản test nội bộ."))
     val replay = prepareStatement("SELECT 1 FROM wallet_transactions WHERE user_id=? AND source_type=? AND source_id=?").use { s ->
         s.setObject(1, userId); s.setString(2, TestAccountPack.WALLET_SOURCE); s.setString(3, requestId)
         s.executeQuery().use { it.next() }

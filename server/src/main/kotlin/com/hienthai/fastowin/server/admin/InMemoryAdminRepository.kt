@@ -2,6 +2,7 @@ package com.hienthai.fastowin.server.admin
 
 import com.hienthai.fastowin.server.gifts.*
 import com.hienthai.fastowin.server.PlayerProgression
+import com.hienthai.fastowin.server.legacyFallback
 import com.hienthai.fastowin.server.avatars.StoredAvatarFrame
 import java.util.UUID
 import kotlinx.coroutines.sync.Mutex
@@ -153,7 +154,7 @@ class InMemoryAdminRepository : AdminRepository {
             }
             override fun grantTestPack(id: String, requestId: String, now: Long): TestPackGrant? {
                 available(); val user = next.users[id]?.takeIf { it.status != "DELETED" } ?: missing()
-                if (!user.testAccount) throw AdminException(409, "NOT_TEST_ACCOUNT", "Chỉ cấp gói full cho tài khoản test nội bộ.")
+                if (!user.testAccount) throw AdminException(409, "NOT_TEST_ACCOUNT", legacyFallback("Chỉ cấp gói full cho tài khoản test nội bộ."))
                 val history = next.wallet[id].orEmpty()
                 if (history.any { it.sourceType == TestAccountPack.WALLET_SOURCE && it.sourceId == requestId }) return null
                 val grant = TestPackGrant(maxOf(0, TestAccountPack.GOLD - user.gold), maxOf(0, TestAccountPack.GEMS - user.gems),
