@@ -646,17 +646,6 @@ private fun AnnouncementConsentRows(
     }
     if (state.error != null) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                localized(
-                    when {
-                        state.error == "CONFLICT" -> TextKey.AnnouncementConflict
-                        state.preferenceIntent != null -> TextKey.AnnouncementUncertain
-                        else -> TextKey.AnnouncementError
-                    }
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = A1Palette.RedText
-            )
             AnnouncementActionButton(
                 localized(TextKey.AnnouncementRetry), onRetry, enabled = !state.pending && !state.loading,
                 outline = true, modifier = Modifier.fillMaxWidth()

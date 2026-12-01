@@ -1825,6 +1825,20 @@ class GameStateTest {
     }
 
     @Test
+    fun `session setup errors from a reconnect show no screen text`() = runTest {
+        val fixture = publicTournamentFixture()
+        try {
+            fixture.session.server(ServerMessage.SessionReady("player-1"))
+            runCurrent()
+            for (code in listOf("AUTH_REQUIRED", "INVALID_NAME", "INVALID_ACCESS_TOKEN", "INVALID_RESUME_TOKEN")) {
+                fixture.session.server(ServerMessage.Error(code, "Setup failed"))
+                runCurrent()
+                assertEquals(null, fixture.controller.uiState.value.error, code)
+            }
+        } finally { fixture.controller.close() }
+    }
+
+    @Test
     fun `unavailable leaderboard stops loading while reload keeps the screen retryable`() = runTest {
         val fixture = publicTournamentFixture()
         try {

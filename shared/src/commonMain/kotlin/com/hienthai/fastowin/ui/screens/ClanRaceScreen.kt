@@ -74,14 +74,7 @@ fun ClanRaceScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (state.isLoading) Text(localized(TextKey.Loading), color = A1Palette.Muted,
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                        state.loadError?.let {
-                            Text(localized(when (it) {
-                                "UNAUTHORIZED" -> TextKey.GiftErrorUnauthorized
-                                "FORBIDDEN" -> TextKey.ClanRaceForbidden
-                                "CONFLICT" -> TextKey.ClanRaceConflict
-                                else -> TextKey.ClanRaceError
-                            }), color = A1Palette.RedText, fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("race_error"))
+                        if (state.loadError != null) {
                             ArcadeActionButton(
                                 label = localized(TextKey.ClanRaceRefresh),
                                 onClick = onRefresh,

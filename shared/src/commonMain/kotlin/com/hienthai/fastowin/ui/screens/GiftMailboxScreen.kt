@@ -51,7 +51,6 @@ import androidx.compose.ui.unit.sp
 import com.hienthai.fastowin.localization.AppLanguage
 import com.hienthai.fastowin.localization.LocalLocalization
 import com.hienthai.fastowin.localization.TextKey
-import com.hienthai.fastowin.localization.giftErrorTextKey
 import com.hienthai.fastowin.localization.localized
 import com.hienthai.fastowin.platform.epochMillis
 import com.hienthai.fastowin.protocol.GiftState
@@ -189,11 +188,6 @@ fun GiftMailboxScreen(
                             modifier = Modifier.testTag("gift_tabs"),
                             itemTestTag = { if (it == 0) "gift_tab_unclaimed" else "gift_tab_claimed" }
                         )
-                    }
-                    state.loadError?.let { code ->
-                        item(key = "gift_load_error") {
-                            Text(localized(giftErrorTextKey(code)), color = A1Palette.RedText, fontWeight = FontWeight.SemiBold)
-                        }
                     }
                     if (shown.isEmpty() && !state.isLoading && state.loadError == null) {
                         item(key = "gift_empty") {
@@ -334,7 +328,6 @@ private fun GiftCard(
             } else {
                 GiftRewardAmounts(gift.gold, gift.xp, gift.gems, gift.plays)
             }
-            errorCode?.let { Text(localized(giftErrorTextKey(it)), color = A1Palette.RedText, fontWeight = FontWeight.SemiBold) }
         }
         when (displayState) {
             GiftState.CLAIMED -> ArcadeActionButton(

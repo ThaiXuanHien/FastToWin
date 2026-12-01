@@ -546,7 +546,18 @@ internal fun ServerMessage.Error.usesServiceRecovery(): Boolean =
         com.hienthai.fastowin.localization.protocolTextKeyForCode(code) == com.hienthai.fastowin.localization.TextKey.ServerUnavailable
 
 internal fun globalErrorMessage(error: ServerMessage.Error, localizedMessage: String): String? =
-    localizedMessage.takeUnless { error.code in REMATCH_CONNECTION_ERROR_CODES || error.usesServiceRecovery() }
+    localizedMessage.takeUnless {
+        error.code in REMATCH_CONNECTION_ERROR_CODES || error.code in SESSION_SETUP_ERROR_CODES || error.usesServiceRecovery()
+    }
+
+/**
+ * Errors from (re)opening the game session: a request that raced the session handshake, or the
+ * handshake itself failing. The connection notice already covers these, so screens show no text.
+ * INVALID_NAME is the server's fallback when session start fails for any other reason.
+ */
+private val SESSION_SETUP_ERROR_CODES = setOf(
+    "AUTH_REQUIRED", "INVALID_NAME", "INVALID_ACCESS_TOKEN", "INVALID_RESUME_TOKEN"
+)
 
 private val REMATCH_ACTION_ERROR_CODES = REMATCH_CONNECTION_ERROR_CODES + setOf(
     "RATE_LIMITED", "NOT_IN_ROOM", "OPPONENT_LEFT", "TOURNAMENT_REMATCH_DISABLED",

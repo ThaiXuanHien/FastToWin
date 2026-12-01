@@ -191,7 +191,10 @@ fun LobbyScreen(
     modifier: Modifier = Modifier,
     onOpenMissions: () -> Unit = {},
     claimableMissionCount: Int = 0,
-    onOpenCheckInDetails: (String) -> Unit = {}
+    onOpenCheckInDetails: (String) -> Unit = {},
+    /** True asks the lobby to open Mode select on its Practice tab once (offline practice entry). */
+    openPracticeModeSelect: Boolean = false,
+    onPracticeModeSelectOpened: () -> Unit = {}
 ) {
     val hasBottomNavigation = state.lobbyStage == LobbyStage.SELECT_MODE ||
         state.lobbyStage == LobbyStage.ROOM_BROWSER
@@ -202,6 +205,14 @@ fun LobbyScreen(
     // Tạo/Vào phòng ở Trang chủ: mở danh sách phòng rồi bật luôn bảng tạo phòng hoặc ô nhập mã.
     var pendingRoomAction by rememberSaveable { mutableStateOf<RoomBrowserAction?>(null) }
     val modeSelectVisible = showModeSelect && state.lobbyStage == LobbyStage.SELECT_MODE
+    LaunchedEffect(openPracticeModeSelect, state.lobbyStage) {
+        if (openPracticeModeSelect && state.lobbyStage == LobbyStage.SELECT_MODE) {
+            requestedPlayKind = PlayKind.PRACTICE.name
+            practiceTabRequest++
+            showModeSelect = true
+            onPracticeModeSelectOpened()
+        }
+    }
     val displayName = (state.profile?.displayName ?: state.player.name).ifBlank { localized(TextKey.Player) }
     val localization = LocalLocalization.current
     var isRoomListRefreshing by remember { mutableStateOf(false) }

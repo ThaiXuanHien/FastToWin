@@ -1543,7 +1543,6 @@ private fun AccountSessionsDialog(
             }
         }
         notice?.let { ShopNotice(it, isError = false) }
-        error?.let { ShopNotice(it, isError = true) }
         ArcadeActionButton(
             label = localized(TextKey.LogoutAllDevices),
             onClick = { confirmRevokeAll = true },
