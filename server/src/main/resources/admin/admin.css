@@ -1323,6 +1323,29 @@ p {
   color: #ffffff;
   border-color: transparent;
 }
+/* Internal test account: amber so it stands apart from status badges (white on #b45309 is 5.0:1). */
+.badge-test {
+  background: #b45309;
+  color: #ffffff;
+  border-color: transparent;
+}
+.test-account-panel {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.test-account-panel p { margin: 0; }
+.test-account-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.test-account-heading h2 { margin: 0; font-size: 1.125rem; }
+.test-account-panel .toolbar { margin: 0; justify-content: flex-start; }
 
 /* Pagination */
 .pagination {

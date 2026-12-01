@@ -9,20 +9,26 @@ import com.hienthai.fastowin.server.legacyFallback
 @Serializable data class AdminLoginRequest(val email: String, val password: String)
 @Serializable data class CreateAdminRequest(val email: String, val password: String, val role: AdminRole, val reason: String, val requestId: String)
 @Serializable data class CreatePlayerRequest(val email: String, val displayName: String, val password: String, val reason: String, val requestId: String)
+/** Owner-only: turns the internal test-account flag on or off for one player. */
+@Serializable data class SetTestAccountRequest(val enabled: Boolean, val reason: String, val requestId: String)
+/** Owner-only: tops a flagged test account up to the full test pack (see [TestAccountPack]). */
+@Serializable data class GrantTestPackRequest(val reason: String, val requestId: String)
 data class PlayerCreationReceipt(val fingerprint: String, val userId: String)
 @Serializable data class ChangeAdminAccessRequest(val role: AdminRole, val active: Boolean, val reason: String, val requestId: String)
 @Serializable data class AdminError(val code: String, val message: String)
 @Serializable data class AdminOk(val ok: Boolean = true)
 @Serializable data class AdminPage<T>(val items: List<T>, val page: Int, val pageSize: Int, val total: Long)
-@Serializable data class UserSummary(val id: String, val displayName: String, val email: String?, val accountType: String, val status: String, val createdAtEpochMillis: Long, val playerCode: String = "", val level: Int? = null)
+@Serializable data class UserSummary(val id: String, val displayName: String, val email: String?, val accountType: String, val status: String, val createdAtEpochMillis: Long, val playerCode: String = "", val level: Int? = null, val testAccount: Boolean = false)
 @Serializable data class UserDetail(
     val id: String, val displayName: String, val email: String?, val accountType: String, val status: String,
     val createdAtEpochMillis: Long, val level: Int, val xp: Int, val gold: Int, val gems: Int, val elo: Int,
     val clanId: String?, val clanName: String?, val lastActivityAtEpochMillis: Long?, val playerCode: String = "",
     val totalMatches: Int? = null, val wins: Int? = null, val losses: Int? = null, val draws: Int? = null,
-    val emailVerified: Boolean = false, val supportEmailVerificationExempt: Boolean = false
+    val emailVerified: Boolean = false, val supportEmailVerificationExempt: Boolean = false,
+    /** Internal test account: excluded from metrics and public rankings, matched only with other test accounts. */
+    val testAccount: Boolean = false
 ) {
-    fun summary() = UserSummary(id, displayName, email, accountType, status, createdAtEpochMillis, playerCode, level)
+    fun summary() = UserSummary(id, displayName, email, accountType, status, createdAtEpochMillis, playerCode, level, testAccount)
 }
 /** Profile population matches the directory, including DELETED accounts. Counts are decimal strings;
  * null means the storage cannot supply that metric. Matches are unique completed persisted matches.

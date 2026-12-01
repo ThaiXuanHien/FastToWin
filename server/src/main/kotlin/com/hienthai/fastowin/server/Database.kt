@@ -69,6 +69,8 @@ class DatabaseRuntime private constructor(
 ) : AutoCloseable {
     override fun close() = dataSource.close()
 
+    val testAccountDirectory: TestAccountDirectory = PostgresTestAccountDirectory(dataSource)
+
     /**
      * SCL-04: pool saturation for alerting. Sustained `pending > 0` means requests wait for a
      * connection: raise DATABASE_POOL_SIZE carefully or add PgBouncer, never per WebSocket.

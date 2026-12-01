@@ -1,5 +1,6 @@
 package com.hienthai.fastowin.server
 
+import com.hienthai.fastowin.server.admin.TestAccountPack
 import com.hienthai.fastowin.server.analytics.AnalyticsFacts
 import com.hienthai.fastowin.server.avatars.builtInAvatarFrames
 import com.hienthai.fastowin.server.avatars.loadAvatarFrameDefinitions
@@ -640,6 +641,8 @@ class PostgresPlayerProfileRepository(
                 progressionRow.totalDailyCheckIns
             ).toMutableSet().apply {
                 addAll(FRAME_CATALOG.filter { ownedCosmetics[it.id] == CosmeticType.FRAME }.map { it.id })
+                // Normally earned by progress; an owned receipt (internal test pack) also unlocks them.
+                addAll(TestAccountPack.LEGACY_FRAMES.filter { ownedCosmetics[it] == CosmeticType.FRAME })
                 addAll(seasonCosmetics.filter { it.type == CosmeticType.FRAME }.map { it.id })
                 addAll(customFrames.map { it.id })
             }
@@ -649,6 +652,7 @@ class PostgresPlayerProfileRepository(
                 progressionRow.bestDailyCheckInStreak
             ).toMutableSet().apply {
                 addAll(TITLE_CATALOG.filter { ownedCosmetics[it.id] == CosmeticType.TITLE }.map { it.id })
+                addAll(TestAccountPack.LEGACY_TITLES.filter { ownedCosmetics[it] == CosmeticType.TITLE })
                 addAll(seasonCosmetics.filter { it.type == CosmeticType.TITLE }.map { it.id })
             }
             val unlockedAvatars = unlockedAvatarIds(progressionRow.totalDailyCheckIns)

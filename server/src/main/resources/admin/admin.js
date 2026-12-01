@@ -26,6 +26,7 @@ const labels = {
   ADMIN_LIST: 'Xem tài khoản quản trị', AUDIT_READ: 'Xem nhật ký kiểm toán', USER_SEARCH: 'Tra cứu người chơi',
   PLAYER_OVERVIEW: 'Xem tổng quan người chơi', USER_DETAIL: 'Xem hồ sơ người chơi', USER_MATCHES: 'Xem lịch sử trận', USER_WALLET: 'Xem lịch sử ví', USER_GIFTS: 'Xem nguồn quà',
   PLAYER_SUPPORT_CREATE: 'Tạo tài khoản người chơi để hỗ trợ',
+  PLAYER_TEST_ACCOUNT: 'Đổi cờ tài khoản test', PLAYER_TEST_PACK: 'Cấp gói full cho tài khoản test', ADMIN_TEST_PACK: 'Gói full tài khoản test',
   ADMIN_MFA_ENROLL: 'Bật xác thực hai lớp', ADMIN_MFA_FAILED: 'Mã xác thực sai', ADMIN_MFA_RESET: 'Đặt lại xác thực hai lớp',
   ADMIN_MFA_RECOVERY_CODE_USED: 'Đăng nhập bằng mã khôi phục', ADMIN_OFFLINE_RECOVERY: 'Khôi phục tài khoản ngoại tuyến',
   PUBLISH_APPROVAL_REQUESTED: 'Yêu cầu duyệt công bố vượt trần', PUBLISH_APPROVAL_GRANTED: 'Duyệt công bố vượt trần',
@@ -959,6 +960,7 @@ function directory(creationNotice = '') {
           node('span', label(user.status), { class: 'badge badge-' + (user.status === 'ACTIVE' ? 'active' : 'inactive') }),
           node('span', label(user.accountType), { class: 'badge badge-account' })
         );
+        if (user.testAccount) metadata.append(node('span', 'Tài khoản test', { class: 'badge badge-test' }));
         const level = node('span', countLabel(user.level), { class: 'row-level' });
         const actions = node('div', null, { class: 'row-actions' });
         const viewBtn = button('View', () => detail(user.id), { class: 'btn-view', 'aria-label': 'Xem người chơi' });
@@ -995,6 +997,7 @@ function detail(id) {
       notices.status.textContent = ''; main.querySelector('h1').textContent = user.displayName;
       append(content, node('p', user.email ?? 'Không có email'), node('p', `Mã người chơi: ${user.playerCode || '—'}`, { class: 'mono' }), node('p', `UUID: ${user.id}`, { class: 'mono muted' }));
       if (user.accountType === 'REGISTERED' && typeof user.emailVerified === 'boolean') content.append(node('p', user.emailVerified ? 'Email đã xác minh' : `Chưa xác minh email${user.supportEmailVerificationExempt ? ' · Được hỗ trợ đăng nhập và chơi' : ''}`, { class: 'muted' }));
+      content.append(testAccountPanel(user, load));
       const metrics = node('dl', null, { class: 'metrics' });
       const formatMetric = v => v == null ? '—' : typeof v === 'number' ? amount(v) : String(v);
       for (const [label, value] of [
@@ -1007,6 +1010,43 @@ function detail(id) {
     } catch (error) { if (task.current() && error.name !== 'AbortError') notices.fail(error); }
   }
   load();
+}
+// Owner-only controls; other roles only see whether the account is an internal test account.
+function testAccountPanel(user, reload) {
+  const panel = node('section', null, { class: 'test-account-panel', 'aria-label': 'Tài khoản test nội bộ' });
+  const heading = append(node('div', null, { class: 'test-account-heading' }), node('h2', 'Tài khoản test nội bộ'),
+    node('span', user.testAccount ? 'Đang bật' : 'Đang tắt', { class: 'badge ' + (user.testAccount ? 'badge-test' : 'badge-account') }));
+  panel.append(heading, node('p', user.testAccount
+    ? 'Không tính vào số liệu trang quản trị, không hiện trên bảng xếp hạng công khai, chỉ ghép trận ngẫu nhiên với tài khoản test khác hoặc bot, không giới hạn lượt chơi. Phòng riêng và lời mời bạn bè vẫn dùng được.'
+    : 'Bật cờ để tài khoản này test trên production mà không làm sai số liệu thật.', { class: 'muted' }));
+  if (session?.admin.role !== 'OWNER' || user.status === 'DELETED') return panel;
+  const actions = node('div', null, { class: 'toolbar' }); panel.append(actions);
+  // The primary action comes first: the pack while the flag is on, otherwise turning it on.
+  if (user.testAccount) actions.append(button('Cấp gói full', () => pack(), { class: 'primary' }));
+  actions.append(button(user.testAccount ? 'Tắt tài khoản test' : 'Bật tài khoản test', () => toggle(), { class: user.testAccount ? 'text-button' : 'primary' }));
+  function reasonModal(title, intro, path, payload, submitLabel, done) {
+    const surface = modal(title);
+    const form = node('form', null, { class: 'stack modal-form' }); surface.dialog.append(form);
+    form.append(node('p', intro, { class: 'muted' }));
+    const reason = field(form, 'Lý do', 'test-account-reason', 'textarea', { required: '', maxlength: '500' });
+    const notices = feedback(form), submit = node('button', submitLabel, { type: 'submit', class: 'primary' });
+    form.append(append(node('div', null, { class: 'modal-actions' }), surface.cancel, submit));
+    mutationForm(form, submit, notices, path, () => ({ ...payload, reason: reason.value.trim() }), () => { surface.finish(); done(); }, value => surface.pending(value));
+    surface.show(reason);
+  }
+  const path = suffix => `/users/${encodeURIComponent(user.id)}/${suffix}`;
+  function toggle() {
+    const enabling = !user.testAccount;
+    reasonModal(enabling ? 'Bật tài khoản test nội bộ' : 'Tắt tài khoản test nội bộ',
+      enabling ? `${user.displayName} sẽ bị loại khỏi số liệu, bảng xếp hạng công khai và chỉ ghép trận ngẫu nhiên với tài khoản test. Thao tác được ghi nhật ký kiểm toán.`
+        : `${user.displayName} sẽ được tính lại vào số liệu và bảng xếp hạng như người chơi thường, gồm cả hoạt động khi đang là tài khoản test. Thao tác được ghi nhật ký kiểm toán.`,
+      path('test-account'), { enabled: enabling }, enabling ? 'Bật tài khoản test' : 'Tắt tài khoản test', reload);
+  }
+  function pack() {
+    reasonModal('Cấp gói full', 'Nâng Vàng lên 1.000.000, Gem lên 100.000, cấp độ lên 30 và mở toàn bộ khung avatar, danh hiệu. Không tạo lịch sử trận, thành tích, điểm danh hay dữ liệu mùa. Có thể cấp lại khi số dư đã giảm.',
+      path('test-pack'), {}, 'Cấp gói full', reload);
+  }
+  return panel;
 }
 function histories(parent, id) {
   const section = node('section', null, { class: 'stack', 'aria-label': 'Lịch sử người chơi' });

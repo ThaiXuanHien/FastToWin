@@ -33,7 +33,7 @@ class JdbcActivityReader(private val connection: Connection) {
         val effectiveFrom = maxOf(from, now - ACTIVITY_RETENTION_MILLIS)
         val effectiveUntil = minOf(until, now)
         if (effectiveFrom >= effectiveUntil) return 0
-        return connection.prepareStatement("SELECT count(DISTINCT a.subject_key) FROM activity_connection_observations a WHERE $overlap").use { s ->
+        return connection.prepareStatement("SELECT count(DISTINCT a.subject_key) FROM activity_connection_observations a WHERE ($overlap) AND $notTest").use { s ->
             bindOverlap(s, effectiveFrom, effectiveUntil)
             s.executeQuery().use { r -> check(r.next()); r.getLong(1) }
         }
@@ -95,6 +95,8 @@ class JdbcActivityReader(private val connection: Connection) {
     }
 
     private companion object {
+        // Internal test accounts are excluded from activity counts.
+        val notTest = com.hienthai.fastowin.server.admin.notTestSubject("a.subject_key")
         const val overlap = "(a.started_at < ? AND a.observed_until > ?) OR (a.started_at = a.observed_until AND a.started_at >= ? AND a.started_at < ?)"
     }
 }

@@ -95,6 +95,7 @@ class PostgresSeasonLifecycleRepository(
                     WHERE sr.season_id = ?
                       AND sr.placement_matches >= 5
                       AND u.status = 'ACTIVE'
+                      AND NOT u.is_test_account
                 ) ranked
                 ON CONFLICT (season_id, user_id) DO NOTHING
                 """.trimIndent()

@@ -52,6 +52,7 @@ class PostgresLeaderboardRepository(
                         JOIN users u ON u.id = s.user_id
                         WHERE s.total_matches > 0
                           AND u.status = 'ACTIVE'
+                          AND NOT u.is_test_account
                           AND EXISTS (
                               SELECT 1 FROM rating_history rh WHERE rh.user_id = s.user_id
                           )
@@ -108,7 +109,7 @@ class PostgresLeaderboardRepository(
                                     JOIN profiles p ON p.user_id = sr.user_id
                                     JOIN player_stats ps ON ps.user_id = sr.user_id
                                     JOIN users u ON u.id = sr.user_id
-                                    WHERE sr.season_id = ? AND sr.placement_matches >= 5 AND u.status = 'ACTIVE'
+                                    WHERE sr.season_id = ? AND sr.placement_matches >= 5 AND u.status = 'ACTIVE' AND NOT u.is_test_account
                                 )
                                 SELECT * FROM ranked WHERE rank <= ? OR user_id = ? ORDER BY rank
                                 """.trimIndent()
@@ -153,6 +154,7 @@ class PostgresLeaderboardRepository(
                                        rating AS elo_rating
                                 FROM season_leaderboard_archive
                                 WHERE season_id = ? AND (final_rank <= ? OR user_id = ?)
+                                  AND ${com.hienthai.fastowin.server.admin.notTestAccount("season_leaderboard_archive.user_id")}
                                 ORDER BY final_rank
                                 """.trimIndent()
                             ).use { archiveStatement ->
@@ -336,7 +338,7 @@ class PostgresLeaderboardRepository(
                 FROM player_stats s
                 JOIN profiles p ON p.user_id = s.user_id
                 JOIN users u ON u.id = s.user_id
-                WHERE ${metric.valueColumn} > 0 AND u.status = 'ACTIVE'
+                WHERE ${metric.valueColumn} > 0 AND u.status = 'ACTIVE' AND NOT u.is_test_account
             )
             SELECT * FROM ranked WHERE rank <= ? OR user_id = ? ORDER BY rank
             """.trimIndent()

@@ -57,6 +57,10 @@ interface AdminTransaction {
     fun playerPasswordHash(id: String): String?
     fun createSupportPlayer(id: String, email: String, displayName: String, passwordHash: String, now: Long): UserDetail
     fun user(id: String): UserDetail?
+    /** Sets the flag on a non-deleted player; returns the previous value, or null when no such player exists. */
+    fun setTestAccount(id: String, enabled: Boolean): Boolean?
+    /** Applies [TestAccountPack] to a flagged player. Idempotent per [requestId]; null when nothing changed. */
+    fun grantTestPack(id: String, requestId: String, now: Long): TestPackGrant?
     fun giftRecipient(reference: String): UserSummary?
     fun matches(id: String, page: PageRequest): AdminPage<MatchEntry>
     fun wallet(id: String, giftsOnly: Boolean, page: PageRequest): AdminPage<WalletEntry>

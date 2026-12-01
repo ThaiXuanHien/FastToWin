@@ -126,7 +126,7 @@ class InMemoryAdminRepository : AdminRepository {
             override fun createSupportPlayer(id: String, email: String, displayName: String, passwordHash: String, now: Long): UserDetail = unavailable()
             override fun playerOverview(todayFrom: Long, todayUntil: Long): PlayerOverviewStats {
                 available()
-                val users = next.users.values
+                val users = next.users.values.filterNot { it.testAccount }
                 fun total(value: (UserDetail) -> Int?): String? {
                     if (users.any { value(it) == null }) return null
                     return users.fold(java.math.BigInteger.ZERO) { sum, user -> sum + java.math.BigInteger.valueOf(value(user)!!.toLong()) }.toString()
@@ -147,6 +147,23 @@ class InMemoryAdminRepository : AdminRepository {
                 return paginate(items, page)
             }
             override fun user(id: String): UserDetail? { available(); return next.users[id] }
+            override fun setTestAccount(id: String, enabled: Boolean): Boolean? {
+                available(); val user = next.users[id]?.takeIf { it.status != "DELETED" } ?: return null
+                next.users[id] = user.copy(testAccount = enabled); return user.testAccount
+            }
+            override fun grantTestPack(id: String, requestId: String, now: Long): TestPackGrant? {
+                available(); val user = next.users[id]?.takeIf { it.status != "DELETED" } ?: missing()
+                if (!user.testAccount) throw AdminException(409, "NOT_TEST_ACCOUNT", "Chỉ cấp gói full cho tài khoản test nội bộ.")
+                val history = next.wallet[id].orEmpty()
+                if (history.any { it.sourceType == TestAccountPack.WALLET_SOURCE && it.sourceId == requestId }) return null
+                val grant = TestPackGrant(maxOf(0, TestAccountPack.GOLD - user.gold), maxOf(0, TestAccountPack.GEMS - user.gems),
+                    maxOf(0, TestAccountPack.EXPERIENCE - user.xp), 0)
+                val xp = user.xp + grant.xpDelta
+                next.users[id] = user.copy(gold = user.gold + grant.goldDelta, gems = user.gems + grant.gemsDelta, xp = xp, level = PlayerProgression.levelForExperience(xp))
+                if (grant.goldDelta != 0 || grant.gemsDelta != 0 || grant.xpDelta != 0) next.wallet[id] = history +
+                    WalletEntry(UUID.randomUUID().toString(), TestAccountPack.WALLET_SOURCE, requestId, grant.goldDelta, grant.gemsDelta, grant.xpDelta, now)
+                return grant
+            }
             override fun giftRecipient(reference: String): UserSummary? {
                 available()
                 return next.users.values.filter { it.accountType == "REGISTERED" && it.status != "DELETED" &&

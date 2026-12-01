@@ -184,17 +184,17 @@ internal class JdbcAdminTransaction(private val connection: Connection) : AdminT
             else -> { condition="(UPPER(p.player_code)=UPPER(?) OR p.display_name ILIKE ? ESCAPE '!')"; values=listOf(query,pattern) }
         }
         val from = "FROM users u JOIN profiles p ON p.user_id=u.id WHERE $condition"
-        val items = rows("SELECT u.id,p.display_name,p.player_code,u.email_normalized,u.account_type,u.status,u.created_at,COALESCE((SELECT ps.experience_points FROM player_stats ps WHERE ps.user_id=u.id),0) AS xp $from ORDER BY u.created_at DESC,u.id LIMIT ? OFFSET ?", values + listOf(page.pageSize,page.offset)) {
-            UserSummary(it.getString("id"),it.getString("display_name"),it.getString("email_normalized"),it.getString("account_type"),it.getString("status"),it.getTimestamp("created_at").time,it.getString("player_code"),PlayerProgression.levelForExperience(it.getInt("xp")))
+        val items = rows("SELECT u.id,p.display_name,p.player_code,u.email_normalized,u.account_type,u.status,u.created_at,u.is_test_account,COALESCE((SELECT ps.experience_points FROM player_stats ps WHERE ps.user_id=u.id),0) AS xp $from ORDER BY u.created_at DESC,u.id LIMIT ? OFFSET ?", values + listOf(page.pageSize,page.offset)) {
+            UserSummary(it.getString("id"),it.getString("display_name"),it.getString("email_normalized"),it.getString("account_type"),it.getString("status"),it.getTimestamp("created_at").time,it.getString("player_code"),PlayerProgression.levelForExperience(it.getInt("xp")),it.getBoolean("is_test_account"))
         }
         return page.result(items,count("SELECT count(*) $from",values))
     }
     override fun playerCommerce(from: Long, until: Long): PlayerCommerceOverview = rows("""
-        SELECT (SELECT count(*)::text FROM store_purchases WHERE verified_at>=? AND verified_at<?) AS purchases,
-            (SELECT count(DISTINCT user_id)::text FROM store_purchases WHERE verified_at>=? AND verified_at<?) AS buyers,
-            (SELECT count(*)::text FROM rewarded_ad_grants WHERE verified_at>=? AND verified_at<?) AS ads,
-            (SELECT max(verified_at) FROM (SELECT verified_at FROM store_purchases WHERE verified_at<?
-                UNION ALL SELECT verified_at FROM rewarded_ad_grants WHERE verified_at<?) recorded) AS freshness
+        SELECT (SELECT count(*)::text FROM store_purchases sp WHERE verified_at>=? AND verified_at<? AND ${notTestAccount("sp.user_id")}) AS purchases,
+            (SELECT count(DISTINCT user_id)::text FROM store_purchases sp WHERE verified_at>=? AND verified_at<? AND ${notTestAccount("sp.user_id")}) AS buyers,
+            (SELECT count(*)::text FROM rewarded_ad_grants ag WHERE verified_at>=? AND verified_at<? AND ${notTestAccount("ag.user_id")}) AS ads,
+            (SELECT max(verified_at) FROM (SELECT verified_at FROM store_purchases sp WHERE verified_at<? AND ${notTestAccount("sp.user_id")}
+                UNION ALL SELECT verified_at FROM rewarded_ad_grants ag WHERE verified_at<? AND ${notTestAccount("ag.user_id")}) recorded) AS freshness
         """, listOf(Timestamp(from),Timestamp(until),Timestamp(from),Timestamp(until),Timestamp(from),Timestamp(until),Timestamp(until),Timestamp(until))) {
         PlayerCommerceOverview(from,until,it.getString("purchases"),it.getString("buyers"),it.getString("ads"),freshness=it.getTimestamp("freshness")?.time)
     }.single()
@@ -223,12 +223,14 @@ internal class JdbcAdminTransaction(private val connection: Connection) : AdminT
                 COALESCE(ps.wins,0) AS wins,COALESCE(ps.losses,0) AS losses,COALESCE(ps.draws,0) AS draws,
                 COALESCE(ps.elo_rating,1000) AS elo
             FROM users u JOIN profiles p ON p.user_id=u.id LEFT JOIN player_stats ps ON ps.user_id=u.id
+            WHERE NOT u.is_test_account
         )
         SELECT count(*)::text AS total_players,
             (count(*) FILTER (WHERE account_type='REGISTERED'))::text AS registered_players,
             (count(*) FILTER (WHERE account_type='GUEST'))::text AS guest_players,
             (count(*) FILTER (WHERE status='ACTIVE'))::text AS playable_accounts,
-            (SELECT count(*)::text FROM matches WHERE ended_at>=? AND ended_at<?) AS matches_today,
+            (SELECT count(*)::text FROM matches m WHERE ended_at>=? AND ended_at<? AND NOT EXISTS (
+                SELECT 1 FROM match_players tmp JOIN users tu ON tu.id=tmp.user_id WHERE tmp.match_id=m.id AND tu.is_test_account)) AS matches_today,
             COALESCE(sum(total_matches::numeric),0)::text AS recorded_participations,
             COALESCE(sum(wins::numeric),0)::text AS recorded_wins,
             COALESCE(sum(losses::numeric),0)::text AS recorded_losses,
@@ -245,13 +247,13 @@ internal class JdbcAdminTransaction(private val connection: Connection) : AdminT
             it.getString("played_profiles"),it.getString("clan_count"),it.getString("clan_members"),
             it.getString("average_elo"),it.getObject("max_elo")?.let { value -> (value as Number).toInt() })
     }.single()
-    override fun giftRecipient(reference: String): UserSummary? = rows("""SELECT u.id,p.display_name,p.player_code,u.email_normalized,u.account_type,u.status,u.created_at,COALESCE(ps.experience_points,0) AS xp
+    override fun giftRecipient(reference: String): UserSummary? = rows("""SELECT u.id,p.display_name,p.player_code,u.email_normalized,u.account_type,u.status,u.created_at,u.is_test_account,COALESCE(ps.experience_points,0) AS xp
         FROM users u JOIN profiles p ON p.user_id=u.id LEFT JOIN player_stats ps ON ps.user_id=u.id WHERE u.account_type='REGISTERED' AND u.status<>'DELETED'
         AND (UPPER(p.player_code)=UPPER(?) OR u.email_normalized=?) LIMIT 2""",
         listOf(reference, reference.lowercase(java.util.Locale.ROOT))) {
-        UserSummary(it.getString("id"),it.getString("display_name"),it.getString("email_normalized"),it.getString("account_type"),it.getString("status"),it.getTimestamp("created_at").time,it.getString("player_code"),PlayerProgression.levelForExperience(it.getInt("xp")))
+        UserSummary(it.getString("id"),it.getString("display_name"),it.getString("email_normalized"),it.getString("account_type"),it.getString("status"),it.getTimestamp("created_at").time,it.getString("player_code"),PlayerProgression.levelForExperience(it.getInt("xp")),it.getBoolean("is_test_account"))
     }.singleOrNull()
-    override fun user(id: String): UserDetail? = rows("""SELECT u.id,p.display_name,p.player_code,u.email_normalized,u.account_type,u.status,u.created_at,u.email_verified_at,u.support_email_verification_exempt,
+    override fun user(id: String): UserDetail? = rows("""SELECT u.id,p.display_name,p.player_code,u.email_normalized,u.account_type,u.status,u.created_at,u.email_verified_at,u.support_email_verification_exempt,u.is_test_account,
         COALESCE(ps.experience_points,0) AS xp,COALESCE(ps.gold,0) AS gold,COALESCE(ps.gems,0) AS gems,COALESCE(ps.elo_rating,1000) AS elo,
         COALESCE(ps.total_matches,0) AS total_matches,COALESCE(ps.wins,0) AS wins,COALESCE(ps.losses,0) AS losses,COALESCE(ps.draws,0) AS draws,
         c.id AS clan_id,c.name AS clan_name,(SELECT max(s.last_seen_at) FROM sessions s WHERE s.user_id=u.id) AS last_activity
@@ -259,8 +261,10 @@ internal class JdbcAdminTransaction(private val connection: Connection) : AdminT
         LEFT JOIN clan_members cm ON cm.user_id=u.id LEFT JOIN clans c ON c.id=cm.clan_id WHERE u.id=?""", listOf(UUID.fromString(id))) {
         val xp=it.getInt("xp")
         UserDetail(it.getString("id"),it.getString("display_name"),it.getString("email_normalized"),it.getString("account_type"),it.getString("status"),it.getTimestamp("created_at").time,
-            PlayerProgression.levelForExperience(xp),xp,it.getInt("gold"),it.getInt("gems"),it.getInt("elo"),it.getString("clan_id"),it.getString("clan_name"),it.getTimestamp("last_activity")?.time,it.getString("player_code"),it.getInt("total_matches"),it.getInt("wins"),it.getInt("losses"),it.getInt("draws"),it.getTimestamp("email_verified_at") != null,it.getBoolean("support_email_verification_exempt"))
+            PlayerProgression.levelForExperience(xp),xp,it.getInt("gold"),it.getInt("gems"),it.getInt("elo"),it.getString("clan_id"),it.getString("clan_name"),it.getTimestamp("last_activity")?.time,it.getString("player_code"),it.getInt("total_matches"),it.getInt("wins"),it.getInt("losses"),it.getInt("draws"),it.getTimestamp("email_verified_at") != null,it.getBoolean("support_email_verification_exempt"),it.getBoolean("is_test_account"))
     }.singleOrNull()
+    override fun setTestAccount(id: String, enabled: Boolean): Boolean? = connection.setTestAccountFlag(id, enabled)
+    override fun grantTestPack(id: String, requestId: String, now: Long): TestPackGrant? = connection.grantTestAccountPack(id, requestId, now)
     override fun matches(id: String, page: PageRequest): AdminPage<MatchEntry> {
         val from="FROM match_players mp JOIN matches m ON m.id=mp.match_id WHERE mp.user_id=?"
         val values=listOf(UUID.fromString(id))

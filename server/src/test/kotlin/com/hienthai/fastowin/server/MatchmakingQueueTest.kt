@@ -14,7 +14,9 @@ class MatchmakingQueueTest {
         var profileReads = 0
         val quota = InMemoryPlayQuotaRepository()
         val profiles = mutableMapOf<String, PlayerProfileSnapshot>()
+        val testAccounts = mutableSetOf<String>()
         val engine = GameEngine(nowMillis = { now }, friendRepository = friends, playQuotaRepository = quota,
+            testAccountDirectory = { it in testAccounts },
             playerProfileRepository = object : PlayerProfileRepository {
                 override suspend fun findByPlayerId(playerId: String): PlayerProfileSnapshot? { profileReads++; return profiles[playerId] }
                 override suspend fun updateProfile(playerId: String, displayName: String, avatarId: String?) = false
@@ -52,6 +54,22 @@ class MatchmakingQueueTest {
         assertTrue(f.sweep().isEmpty())
         assertEquals(9, f.quota.getSnapshot(a, f.now).remainingMatches)
         assertEquals(9, f.quota.getSnapshot(b, f.now).remainingMatches)
+    }
+
+    @Test fun `internal test accounts pair only with each other or bots never with real players`() = runTest {
+        for (type in MatchType.entries) {
+            val f = Fixture(); val real = f.player(1000); val tester = f.player(1000)
+            f.testAccounts += tester
+            f.join(real, type); f.join(tester, type)
+            assertTrue(f.sweep().map(Delivery::message).filterIsInstance<ServerMessage.GameStarted>().isEmpty(), "$type mixed a test account with a real player")
+            val otherTester = f.player(1000).also { f.testAccounts += it }
+            val started = f.join(otherTester, type).map(Delivery::message).filterIsInstance<ServerMessage.GameStarted>().single()
+            assertEquals(setOf(tester, otherTester), started.game.players.map { it.id }.toSet())
+            // The real player keeps waiting and later falls back to a bot, still never meeting a tester.
+            f.now += 130_000
+            val bot = f.sweep().map(Delivery::message).filterIsInstance<ServerMessage.GameStarted>().single()
+            assertTrue(real in bot.game.players.map { it.id } && bot.game.players.none { it.id == tester || it.id == otherTester })
+        }
     }
 
     @Test fun `ranked range stays capped and casual ranked queues never mix during sweeps`() = runTest {

@@ -57,16 +57,25 @@ class PostgresPlayQuotaRepository(
                     s.setObject(1, parsedMatchId)
                     s.executeQuery().use { r -> buildSet { while (r.next()) add(r.getString(1)) } }
                 }
-                check(existingParticipants.isEmpty() || existingParticipants == userIds) { "Quota match participants changed" }
-                lockUsers(connection, parsedUserIds)
-                ensureDailyRows(connection, parsedUserIds, quotaDate)
+                // Internal test accounts play without a daily limit: they get no receipt and spend nothing.
+                val testUsers = testAccounts(connection, parsedUserIds)
+                val charged = parsedUserIds.filterNot { it in testUsers }
+                val chargedIds = charged.map(UUID::toString).toSet()
+                check(existingParticipants.isEmpty() || existingParticipants == chargedIds) { "Quota match participants changed" }
+                if (charged.isEmpty()) {
+                    val quotas = loadSnapshots(connection, parsedUserIds, nowMillis)
+                    connection.commit()
+                    return@withContext PlayQuotaConsumption(PlayQuotaConsumptionStatus.CONSUMED, quotas)
+                }
+                lockUsers(connection, charged)
+                ensureDailyRows(connection, charged, quotaDate)
                 val quotas = loadSnapshots(connection, parsedUserIds, nowMillis, lockRows = true, lockCredits = true)
                 val existingReceipts = existingMatchReceiptCount(
                     connection = connection,
-                    userIds = parsedUserIds,
+                    userIds = charged,
                     matchId = parsedMatchId
                 )
-                if (existingReceipts == parsedUserIds.size) {
+                if (existingReceipts == charged.size) {
                     connection.commit()
                     return@withContext PlayQuotaConsumption(
                         status = PlayQuotaConsumptionStatus.ALREADY_CONSUMED,
@@ -77,7 +86,7 @@ class PostgresPlayQuotaRepository(
                     "Partial quota consumption detected for match $matchId."
                 }
 
-                val exhaustedUserIds = quotas.filterValues { it.remainingMatches <= 0 }.keys
+                val exhaustedUserIds = quotas.filter { (id, quota) -> id in chargedIds && quota.remainingMatches <= 0 }.keys
                 if (exhaustedUserIds.isNotEmpty()) {
                     connection.rollback()
                     return@withContext PlayQuotaConsumption(
@@ -87,9 +96,9 @@ class PostgresPlayQuotaRepository(
                     )
                 }
 
-                val creditUsers = parsedUserIds.filter { quotas.getValue(it.toString()).dailyMatchesRemaining == 0 }.toSet()
-                val dailyUsers = parsedUserIds.filterNot { it in creditUsers }
-                insertMatchReceipts(connection, parsedUserIds, parsedMatchId, quotaDate, creditUsers)
+                val creditUsers = charged.filter { quotas.getValue(it.toString()).dailyMatchesRemaining == 0 }.toSet()
+                val dailyUsers = charged.filterNot { it in creditUsers }
+                insertMatchReceipts(connection, charged, parsedMatchId, quotaDate, creditUsers)
                 if (reserved) connection.prepareStatement("UPDATE play_quota_match_consumptions SET reservation_state='RESERVED' WHERE match_id=?").use {
                     it.setObject(1, parsedMatchId); it.executeUpdate()
                 }
@@ -158,7 +167,8 @@ class PostgresPlayQuotaRepository(
                     }
                 }
                 if (receipts.any { it.state == "RESERVED" }) {
-                    check(receipts.map { it.userId.toString() }.toSet() == userIds && receipts.all { it.state == "RESERVED" }) { "Reservation identity mismatch" }
+                    // Test-account participants hold no receipt, so receipts may cover only part of the room.
+                    check(userIds.containsAll(receipts.map { it.userId.toString() }) && receipts.all { it.state == "RESERVED" }) { "Reservation identity mismatch" }
                     // Durable results and snapshots win over a stale caller, including uncertain save outcomes.
                     val durable = matchId in durableMatchIds || c.prepareStatement("""
                         SELECT EXISTS(SELECT 1 FROM matches WHERE id=?) OR EXISTS(
@@ -327,8 +337,11 @@ class PostgresPlayQuotaRepository(
             }
         }
         val balances = loadCreditBalances(connection, userIds, placeholders, lockCredits)
+        val testUsers = testAccounts(connection, userIds)
         return userIds.associate { userId ->
-            val row = rows[userId] ?: DailyQuotaRow()
+            // A test account is never charged, so it always shows today's full allowance.
+            val row = if (userId in testUsers) DailyQuotaRow(bonusMatchesGranted = rows[userId]?.bonusMatchesGranted ?: 0)
+                else rows[userId] ?: DailyQuotaRow()
             val daily = PlayQuotaRules.remaining(row.matchesConsumed, row.bonusMatchesGranted)
             val banked = balances[userId] ?: 0
             userId.toString() to PlayQuotaSnapshot(
@@ -340,6 +353,16 @@ class PostgresPlayQuotaRepository(
                 nextResetAtEpochMillis = PlayQuotaRules.nextResetAtEpochMillis(nowMillis),
                 bankedMatches = banked
             )
+        }
+    }
+
+    private fun testAccounts(connection: Connection, ids: List<UUID>): Set<UUID> {
+        if (ids.isEmpty()) return emptySet()
+        return connection.prepareStatement(
+            "SELECT id FROM users WHERE id IN (${ids.joinToString(",") { "?" }}) AND is_test_account"
+        ).use { statement ->
+            ids.forEachIndexed { index, id -> statement.setObject(index + 1, id) }
+            statement.executeQuery().use { rows -> buildSet { while (rows.next()) add(rows.getObject(1, UUID::class.java)) } }
         }
     }
 
