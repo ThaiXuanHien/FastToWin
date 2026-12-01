@@ -189,7 +189,7 @@ private fun RewardTotalTile(currency: RewardCurrency, amount: Int, modifier: Mod
         if (gold) A1CoinIcon(size = 26.dp)
         else Icon(Icons.Rounded.Star, contentDescription = null, tint = A1Palette.Blue2, modifier = Modifier.size(26.dp))
         Text(
-            if (gold) "+$amount" else "+$amount XP",
+            if (gold) "+$amount" else "+" + localized(TextKey.RewardXpDescription, "count" to amount),
             style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 26.sp),
             color = A1Palette.Ink,
             maxLines = 1
@@ -214,7 +214,7 @@ private fun RewardBreakdownLine(key: TextKey, gold: Int, xp: Int?) {
         if (xp != null) {
             Spacer(Modifier.width(4.dp))
             Icon(Icons.Rounded.Star, contentDescription = null, tint = A1Palette.Blue2, modifier = Modifier.size(18.dp))
-            Text("$xp XP", style = MaterialTheme.typography.titleSmall, color = A1Palette.Ink)
+            Text(localized(TextKey.RewardXpDescription, "count" to xp), style = MaterialTheme.typography.titleSmall, color = A1Palette.Ink)
         }
     }
 }
