@@ -1,6 +1,15 @@
 package com.hienthai.fastowin.ui.components
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.Celebration
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.unit.sp
+import com.hienthai.fastowin.ui.theme.A1Palette
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -104,37 +113,108 @@ fun RewardEventValues(gold: Int, xp: Int, factors: Boolean = false, emphasis: Bo
     }
 }
 
-/** Both the online result and committed history render server amounts, without reward arithmetic. */
+/**
+ * Thẻ "Thưởng trận đấu" (A1) ở màn kết quả và chi tiết trận: hai ô tổng Vàng/XP, bảng nhỏ
+ * Cơ bản / Thêm từ sự kiện / Thưởng bang, các sự kiện lúc bắt đầu trận và ghi chú.
+ * Số liệu lấy nguyên từ server, không tự tính.
+ */
 @Composable
 fun RewardBreakdownCard(breakdown: MatchRewardBreakdown?, persisted: Boolean = false,
     onOpenEvent: ((String) -> Unit)? = null, modifier: Modifier = Modifier) {
     val language = LocalLocalization.current.language
-    ArcadePanel(modifier = modifier.fillMaxWidth().testTag("reward_breakdown"), accent = ArcadePalette.Gold500) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(localized(TextKey.RewardResultTitle), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
-            if (breakdown == null) {
-                Text(localized(TextKey.RewardResultLegacy))
-            } else {
-                RewardBreakdownLine(TextKey.RewardResultTotal, breakdown.totalGold, breakdown.totalXp, true)
-                RewardBreakdownLine(TextKey.RewardResultBase, breakdown.baseGold, breakdown.baseXp)
-                RewardBreakdownLine(TextKey.RewardResultBonus, breakdown.bonusGold, breakdown.bonusXp)
-                if (breakdown.clanBonusGold > 0) RewardBreakdownLine(TextKey.RewardResultClanBonus, breakdown.clanBonusGold, 0)
-                Text(localized(TextKey.RewardResultSources), fontWeight = FontWeight.Bold)
-                if (breakdown.sources.isEmpty()) Text(localized(TextKey.RewardResultNoSources))
-                breakdown.sources.forEach { source ->
-                    val name = if (language == AppLanguage.VIETNAMESE) source.nameVi else source.nameEn
-                    if (onOpenEvent == null) Text(name) else RewardEventActionButton(name, { onOpenEvent(source.id) })
-                }
-                Text(localized(if (persisted) TextKey.RewardResultPersisted else TextKey.RewardResultWalletAuthority),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+    Column(
+        modifier.fillMaxWidth().testTag("reward_breakdown").a1Card().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            localized(TextKey.RewardResultTitle),
+            style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
+            color = A1Palette.Ink,
+            modifier = Modifier.semantics { heading() }
+        )
+        if (breakdown == null) {
+            Text(localized(TextKey.RewardResultLegacy), style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold, color = A1Palette.Muted)
+            return@Column
         }
+        Text(localized(TextKey.RewardResultTotal), style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold, color = A1Palette.Muted)
+        val totalDescription = localized(TextKey.RewardResultAmounts, "gold" to breakdown.totalGold, "xp" to breakdown.totalXp)
+        Row(
+            Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = totalDescription },
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            RewardTotalTile(RewardCurrency.GOLD, breakdown.totalGold, Modifier.weight(1f))
+            RewardTotalTile(RewardCurrency.XP, breakdown.totalXp, Modifier.weight(1f))
+        }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(A1Palette.SurfaceAlt, RoundedCornerShape(16.dp))
+                .border(2.dp, A1Palette.SurfaceAlt2, RoundedCornerShape(16.dp))
+                .padding(horizontal = 14.dp, vertical = 6.dp)
+        ) {
+            RewardBreakdownLine(TextKey.RewardResultBase, breakdown.baseGold, breakdown.baseXp)
+            RewardBreakdownLine(TextKey.RewardResultBonus, breakdown.bonusGold, breakdown.bonusXp)
+            if (breakdown.clanBonusGold > 0) RewardBreakdownLine(TextKey.RewardResultClanBonus, breakdown.clanBonusGold, null)
+        }
+        Text(localized(TextKey.RewardResultSources), style = MaterialTheme.typography.titleSmall, color = A1Palette.Ink)
+        if (breakdown.sources.isEmpty()) {
+            Text(localized(TextKey.RewardResultNoSources), style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold, color = A1Palette.Muted)
+        }
+        breakdown.sources.forEach { source ->
+            val name = if (language == AppLanguage.VIETNAMESE) source.nameVi else source.nameEn
+            if (onOpenEvent == null) A1Tag(name, A1TagTone.YELLOW, icon = Icons.Rounded.Celebration)
+            else RewardEventActionButton(name, { onOpenEvent(source.id) })
+        }
+        Text(localized(if (persisted) TextKey.RewardResultPersisted else TextKey.RewardResultWalletAuthority),
+            style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = A1Palette.Muted)
     }
 }
+
+/** Ô tổng: nền vàng nhạt cho Vàng, xanh nhạt cho XP; icon + số lớn. */
 @Composable
-private fun RewardBreakdownLine(key: TextKey, gold: Int, xp: Int, emphasis: Boolean = false) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(localized(key), style = MaterialTheme.typography.labelLarge)
-        RewardEventValues(gold, xp, emphasis = emphasis)
+private fun RewardTotalTile(currency: RewardCurrency, amount: Int, modifier: Modifier) {
+    val gold = currency == RewardCurrency.GOLD
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier
+            .background(if (gold) A1Palette.Highlight else Color(0xFFDCEBFF), shape)
+            .border(2.dp, if (gold) A1Palette.Yellow2 else A1Palette.Blue1, shape)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+    ) {
+        if (gold) A1CoinIcon(size = 26.dp)
+        else Icon(Icons.Rounded.Star, contentDescription = null, tint = A1Palette.Blue2, modifier = Modifier.size(26.dp))
+        Text(
+            if (gold) "+$amount" else "+$amount XP",
+            style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 26.sp),
+            color = A1Palette.Ink,
+            maxLines = 1
+        )
+    }
+}
+
+/** Một dòng chi tiết: nhãn bên trái, Vàng và XP gọn bên phải (null = không có XP). */
+@Composable
+private fun RewardBreakdownLine(key: TextKey, gold: Int, xp: Int?) {
+    val label = localized(key)
+    val amounts = localized(TextKey.RewardResultAmounts, "gold" to gold, "xp" to (xp ?: 0))
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 40.dp).clearAndSetSemantics { contentDescription = "$label: $amounts" },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold, color = A1Palette.Muted)
+        A1CoinIcon(size = 18.dp)
+        Text(gold.toString(), style = MaterialTheme.typography.titleSmall, color = A1Palette.Ink)
+        if (xp != null) {
+            Spacer(Modifier.width(4.dp))
+            Icon(Icons.Rounded.Star, contentDescription = null, tint = A1Palette.Blue2, modifier = Modifier.size(18.dp))
+            Text("$xp XP", style = MaterialTheme.typography.titleSmall, color = A1Palette.Ink)
+        }
     }
 }
