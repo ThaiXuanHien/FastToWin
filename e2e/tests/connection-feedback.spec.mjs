@@ -41,7 +41,9 @@ test('connection feedback offers safe reload and reconnect actions without a red
   await expect.poll(() => sent.slice(before).includes('get_leaderboard')).toBe(true);
   // Reload must only re-read. A slow runner can still be finishing other start-up reads
   // (badges, missions) in this window, so check for commands rather than an exact list.
-  expect(sent.slice(before).filter(type => !/^(get_|list_|measure_)/.test(type)),
+  // update_latency is the periodic ping report the client sends on its own timer; it changes no
+  // game state, so it may land in this window too.
+  expect(sent.slice(before).filter(type => !/^(get_|list_|measure_|update_latency$)/.test(type)),
     'Reload sends only read requests').toEqual([]);
 
   offline = true;
