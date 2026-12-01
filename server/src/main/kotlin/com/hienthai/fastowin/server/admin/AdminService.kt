@@ -309,6 +309,34 @@ class AdminService(
         } }
     }
 
+    /** Owner-only, CSRF-checked. Audited only when the flag actually changes, so retries stay single. */
+    suspend fun setTestAccount(token: String?, csrfToken: String?, origin: String?, id: String, request: SetTestAccountRequest): UserDetail {
+        requireOrigin(origin); uuid(id); validateMutation(request.reason, request.requestId)
+        val (changed, detail) = repository.transaction {
+            val actor = principal(token, csrfToken, true, ownerOnly = true).second.identity
+            val previous = setTestAccount(id, request.enabled) ?: missing()
+            if (previous != request.enabled) auditEntry(actor.id, "PLAYER_TEST_ACCOUNT", id, request.requestId, request.reason,
+                before = "testAccount=$previous", after = "testAccount=${request.enabled}")
+            (previous != request.enabled) to (user(id) ?: missing())
+        }
+        if (changed) alert(legacyFallback("Đổi cờ tài khoản test"), legacyFallback("Người chơi") to detail.playerCode,
+            legacyFallback("Tài khoản test") to detail.testAccount.toString(), legacyFallback("Lý do") to request.reason)
+        return detail
+    }
+
+    /** Owner-only: raises a flagged test account to [TestAccountPack]; never creates play history. */
+    suspend fun grantTestPack(token: String?, csrfToken: String?, origin: String?, id: String, request: GrantTestPackRequest): UserDetail {
+        requireOrigin(origin); uuid(id); validateMutation(request.reason, request.requestId)
+        return repository.transaction {
+            val actor = principal(token, csrfToken, true, ownerOnly = true).second.identity
+            grantTestPack(id, request.requestId, nowMillis())?.let { grant ->
+                auditEntry(actor.id, "PLAYER_TEST_PACK", id, request.requestId, request.reason,
+                    after = "gold+=${grant.goldDelta};gems+=${grant.gemsDelta};xp+=${grant.xpDelta};cosmetics+=${grant.cosmeticsAdded}")
+            }
+            user(id) ?: missing()
+        }
+    }
+
     suspend fun users(token: String?, query: String, page: PageRequest): AdminPage<UserSummary> = repository.readTransaction {
         val actor = principal(token).second.identity
         val q = query.trim(); if (q.length > 128 || q.any(Char::isISOControl)) invalid()

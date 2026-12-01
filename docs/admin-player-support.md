@@ -39,3 +39,64 @@ guards. Phone and desktop captures are under
 authorization, email collisions, password rules, rollback on audit failure, login
 and refresh metadata, and commerce interval boundaries. The shared controller test
 covers restored unverified support accounts entering the Playing stage.
+
+## Internal test accounts
+
+An Owner can mark one production account as an internal test account (V90,
+`users.is_test_account`, default `false`) so the owner can test freely without
+distorting real numbers. The flag lives on the account; nothing is decided by email
+or name.
+
+### Turning it on
+
+1. Create or find the account (Players → search → *Xem người chơi*). A support-created
+   account from *Tạo tài khoản* works; the owner sets its password in the app.
+2. In the profile's *Tài khoản test nội bộ* panel choose *Bật tài khoản test* and give
+   a reason. This calls `POST /admin/api/users/{id}/test-account` with
+   `{ "enabled": true, "reason", "requestId" }`.
+3. Optionally choose *Cấp gói full* (`POST /admin/api/users/{id}/test-pack`,
+   `{ "reason", "requestId" }`). It only works while the flag is on.
+
+Both endpoints are Owner-only and use the same Origin, session, CSRF and request-ID
+fences as `POST /admin/api/users`. Operator and Support see the state but no buttons.
+Changing the flag writes `PLAYER_TEST_ACCOUNT` to `admin_audit` with
+`testAccount=old/new`, only when the value actually changes, and sends an admin
+alert. The pack writes `PLAYER_TEST_PACK` with the applied deltas.
+
+### The full pack
+
+`TestAccountPack` raises, never lowers: Gold to 1,000,000, Gems to 100,000 and XP to
+level 30 (above every mode unlock). It adds every frame and title (catalog plus the
+progress-earned bronze/silver/gold/perfect/persistent frames and champion/speed/
+diligent titles) as `player_cosmetics` receipts. The balance change is one
+`ADMIN_TEST_PACK` wallet entry keyed by the request ID, so a retry applies once; a
+later request tops the account up again. It never writes matches, stats,
+achievements, check-ins, missions or season data. Seasonal reward frames are not
+included because they only exist as season receipts.
+
+### What excludes a test account
+
+| Area | Rule |
+| --- | --- |
+| Player overview | Totals, registered/guest/playable counts, recorded results, Elo and clan members skip flagged profiles. *Trận đấu hôm nay* skips any match with a flagged participant. |
+| Commerce overview | IAP purchases/buyers and rewarded-ad grants by flagged accounts are skipped. |
+| Analytics (`analytics_*`) | Registrations, item spend/purchases/buyers/top items and store revenue facts are filtered at read time through `analytics_subject_links`. |
+| Activity chart (`activity_*`) | Connected-account observations of flagged accounts are not counted. |
+| Leaderboards | Global Elo, current season, gold and gem boards skip flagged accounts (they also see no own rank). The season archive is written without them and is filtered on read. |
+| Clan race | Donations and mission claims by flagged accounts add no race score. |
+| Matchmaking | The quick-match queue pairs a test account only with another test account or a bot. Private rooms, invitations and tournaments are unchanged. |
+| Daily play quota | Flagged accounts are never charged and always show the full daily allowance; in a mixed private room only the real players are charged. |
+
+Exclusion is applied when data is read, so turning the flag off makes that account's
+history count again from then on. Turn it off only for an account that was flagged by
+mistake. Facts already removed from identity (deleted accounts) cannot be filtered.
+
+Known limits: the friend leaderboard still lists the account for its friends, the
+clan leaderboard still includes clan totals it contributed (level, donations,
+member Elo), and public rooms/tournaments are joinable like any other. Keep the test
+account out of real clans and use password rooms when testing with real players.
+
+Coverage: `PostgresTestAccountTest` (Owner/CSRF/audit, pack, overview/commerce,
+leaderboards and season archive, quota), `PostgresAnalyticsRepositoryTest`,
+`ClanRaceScoringPostgresTest`, `MatchmakingQueueTest` and
+`e2e/tests/admin-test-account.spec.mjs` (360 px and 1440 px, role visibility).

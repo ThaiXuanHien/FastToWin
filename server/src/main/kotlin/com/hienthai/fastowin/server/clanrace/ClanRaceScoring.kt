@@ -21,6 +21,8 @@ fun JdbcClanRaceStore.recordMission(player:String,clan:String,instance:String,po
     if(proof) recordScore("MISSION",instance,player,clan,tenure,raceDonationUnits(points.toLong(),RACE_UNITS_PER_POINT),now)
 }
 private fun JdbcClanRaceStore.recordScore(kind:String,source:String,player:String,clan:String,tenure:String,units:BigInteger,now:Long) {
+    // Internal test accounts never add race score, so they cannot move a clan on the public race board.
+    if(rows("SELECT 1 FROM users WHERE id=? AND is_test_account",listOf(uuid(player))) { true }.isNotEmpty()) return
     if(rows("SELECT 1 FROM clan_race_events WHERE source_kind=? AND source_id=? AND user_id=?",listOf(kind,source,uuid(player))) { true }.isNotEmpty()) return
     val week=raceWeekStart(now)
     try {

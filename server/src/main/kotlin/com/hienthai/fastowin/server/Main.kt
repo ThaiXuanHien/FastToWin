@@ -109,6 +109,7 @@ fun main() {
             avatarService = avatarService,
             moderationService = moderationService,
             playQuotaRepository = playQuotaRepository,
+            testAccountDirectory = database?.testAccountDirectory ?: TestAccountDirectory.NONE,
             rewardedAdVerifier = rewardedAdVerifier,
             rewardedAdAvailability = rewardedAdAvailability,
             storeSandboxEnabled = environment == "dev",

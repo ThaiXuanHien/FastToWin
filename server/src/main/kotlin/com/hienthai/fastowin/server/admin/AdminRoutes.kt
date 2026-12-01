@@ -56,6 +56,14 @@ fun Route.adminRoutes(service: AdminService) {
         get("/player-overview") { call.adminResponse(service) { call.respond(service.playerOverview(call.adminToken())) } }
         get("/gift-recipient") { call.adminResponse(service) { call.respond(service.giftRecipient(call.adminToken(), call.request.queryParameters["q"].orEmpty())) } }
         get("/users/{id}") { call.adminResponse(service) { call.respond(service.user(call.adminToken(), call.adminId())) } }
+        post("/users/{id}/test-account") { call.adminResponse(service) {
+            service.requireOrigin(call.request.header(HttpHeaders.Origin))
+            call.respond(service.setTestAccount(call.adminToken(), call.request.header(ADMIN_CSRF_HEADER), call.request.header(HttpHeaders.Origin), call.adminId(), call.adminBody<SetTestAccountRequest>()))
+        } }
+        post("/users/{id}/test-pack") { call.adminResponse(service) {
+            service.requireOrigin(call.request.header(HttpHeaders.Origin))
+            call.respond(service.grantTestPack(call.adminToken(), call.request.header(ADMIN_CSRF_HEADER), call.request.header(HttpHeaders.Origin), call.adminId(), call.adminBody<GrantTestPackRequest>()))
+        } }
         get("/users/{id}/matches") { call.adminResponse(service) { call.respond(service.matches(call.adminToken(), call.adminId(), call.adminPage())) } }
         get("/users/{id}/wallet") { call.adminResponse(service) { call.respond(service.wallet(call.adminToken(), call.adminId(), false, call.adminPage())) } }
         get("/users/{id}/gifts") { call.adminResponse(service) { call.respond(service.wallet(call.adminToken(), call.adminId(), true, call.adminPage())) } }

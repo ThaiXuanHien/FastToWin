@@ -126,6 +126,7 @@ class GameEngine(
     private val pushNotificationService: PushNotificationService = NoOpPushNotificationService,
     private val storePurchaseVerifier: StorePurchaseVerifier = RejectingStorePurchaseVerifier,
     private val playQuotaRepository: PlayQuotaRepository = InMemoryPlayQuotaRepository(),
+    private val testAccountDirectory: TestAccountDirectory = TestAccountDirectory.NONE,
     private val rewardedAdVerifier: RewardedAdVerifier = RejectingRewardedAdVerifier,
     private val rewardedAdAvailability: RewardedAdAvailability = RewardedAdAvailability.UNAVAILABLE,
     private val storeSandboxEnabled: Boolean = false,
@@ -2342,6 +2343,7 @@ class GameEngine(
             ))
         }
         val rating = profile?.statistics?.eloRating ?: DEFAULT_ELO_RATING
+        val testAccount = testAccountDirectory.isTestAccount(playerId)
         val joinedAt = nowMillis()
         val entry = mutex.withLock {
             if (maintenancePolicy.blocksNewIntent) return listOf(maintenanceError(playerId))
@@ -2359,7 +2361,7 @@ class GameEngine(
                 it.gameMode == command.gameMode && it.matchType == command.matchType
             }
             MatchmakingEntry(player.playerId, command.gameMode, command.matchType, rating,
-                existing?.joinedAtMillis ?: joinedAt).also { matchmakingEntries[playerId] = it }
+                existing?.joinedAtMillis ?: joinedAt, testAccount).also { matchmakingEntries[playerId] = it }
         }
         val matched = matchQueuedPlayer(entry)
         val waiting = mutex.withLock {
@@ -2407,6 +2409,8 @@ class GameEngine(
 
     private fun compatibleForMatchmaking(first: MatchmakingEntry, second: MatchmakingEntry, now: Long): Boolean =
         first.playerId != second.playerId && first.gameMode == second.gameMode && first.matchType == second.matchType &&
+            // Internal test accounts are never paired with real players (bots and other test accounts only).
+            first.testAccount == second.testAccount &&
             isQueuedForMatchmaking(first) && isQueuedForMatchmaking(second) &&
             (first.matchType == MatchType.CASUAL ||
                 kotlin.math.abs(first.eloRating.toLong() - second.eloRating) <= maxOf(first.ratingRange(now), second.ratingRange(now)))
@@ -5056,7 +5060,8 @@ class GameEngine(
         val gameMode: com.hienthai.fastowin.protocol.ProtocolGameMode,
         val matchType: MatchType,
         val eloRating: Int,
-        val joinedAtMillis: Long
+        val joinedAtMillis: Long,
+        val testAccount: Boolean = false
     )
 
     private data class PasswordHash(val salt: ByteArray, val value: ByteArray) {

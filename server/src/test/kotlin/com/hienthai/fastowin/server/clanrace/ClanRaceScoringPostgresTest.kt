@@ -37,6 +37,20 @@ class ClanRaceScoringPostgresTest {
             assertEquals("101",scalar("SELECT count(*) FROM wallet_transactions WHERE source_type='CLAN_DONATION'"))
         }
     }
+    @Test fun `internal test account donations never add race score`()=runTest {
+        raceDatabase {
+            publishRace()
+            val tester=player("Tester").userId;val real=player("Real").userId
+            val clan=clan(tester);execute("INSERT INTO clan_members(clan_id,user_id,role,joined_at) VALUES ('$clan','$real','MEMBER',CURRENT_TIMESTAMP)")
+            execute("UPDATE users SET is_test_account=TRUE WHERE id='$tester'")
+            fund(tester);fund(real);advance("2026-10-26T06:00:00Z")
+            val repo=PostgresClanRepository(source,{now})
+            assertEquals(ClanDonationStatus.APPLIED,repo.donateToClan(tester,clan,UUID.randomUUID().toString(),ClanDonationCurrency.GOLD,10000).status)
+            assertEquals("0",scalar("SELECT count(*) FROM clan_race_events"))
+            assertEquals(ClanDonationStatus.APPLIED,repo.donateToClan(real,clan,UUID.randomUUID().toString(),ClanDonationCurrency.GOLD,10000).status)
+            assertEquals("$real",scalar("SELECT string_agg(user_id::text,',') FROM clan_race_events"))
+        }
+    }
     @Test fun `mission first claim uses claim week requires actual progress in current tenure but preserves shared assets`()=runTest {
         raceDatabase {
             publishRace();publishRace("2026-11-02")

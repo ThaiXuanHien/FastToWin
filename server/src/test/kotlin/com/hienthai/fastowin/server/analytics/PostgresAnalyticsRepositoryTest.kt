@@ -103,6 +103,30 @@ class PostgresAnalyticsRepositoryTest {
         assertEquals(10, top.size)
         assertEquals(listOf("gem") + (0..8).map { "tie_${it.toString().padStart(2,'0')}" }, top.map { it.item })
     } }
+    @Test fun internalTestAccountsAreExcludedFromEveryAnalyticsMetric() = runTest { database {
+        coverage("ITEM_PURCHASES"); coverage("FINANCIAL", "GOOGLE_PLAY")
+        activityWindow("2026-09-28T17:00:00Z", "2026-10-04T17:00:00Z")
+        for (test in listOf(false, true, false)) {
+            val user = UUID.randomUUID(); val subject = UUID.randomUUID()
+            sql("INSERT INTO users(id,account_type,status,email_normalized,password_hash,is_test_account,created_at,updated_at) VALUES ('$user','REGISTERED','ACTIVE','$user@example.com','unused',$test,now(),now())")
+            sql("INSERT INTO analytics_subject_links(user_id,subject_key) VALUES ('$user','$subject')")
+            sql("INSERT INTO analytics_registrations(subject_key,registered_at) VALUES ('$subject','2026-10-02T00:00:00Z')")
+            item(subject, "hat", "GOLD", if (test) "1000" else "5", "2026-10-02T00:00:00Z")
+            activity(subject, "2026-10-02T00:00:00Z", "2026-10-02T01:00:00Z")
+            sql("INSERT INTO analytics_financial_events(source,environment,event_id,event_type,transaction_id,product_id,subject_key,amount_minor,currency,currency_exponent,occurred_at) VALUES ('GOOGLE_PLAY','LIVE','${UUID.randomUUID()}','PAYMENT','${UUID.randomUUID()}','gems_pack','$subject',${if (test) 99900 else 100},'USD',2,'2026-10-02T01:00:00Z')")
+        }
+        // A deleted identity loses its link; its anonymous facts still count as a real player's.
+        sql("INSERT INTO analytics_registrations(subject_key,registered_at) VALUES ('${UUID.randomUUID()}','2026-10-02T00:00:00Z')")
+        assertEquals("3", read("REGISTRATIONS").metrics.single().groups.single().summary)
+        assertEquals("2", read("ACTIVE_PLAYERS").metrics.single().groups.single().summary)
+        val items = read("ITEM_SPEND,ITEM_BUYERS,TOP_ITEMS", extra = mapOf("currency" to listOf("GOLD"))).metrics
+        assertEquals("10", items[0].groups.single().summary); assertEquals("2", items[1].groups.single().summary)
+        assertEquals("2", items[2].groups.single().top.single().buyers)
+        val money = read("MONEY_PAID,STORE_PURCHASES,STORE_BUYERS").metrics
+        assertEquals("200", money[0].groups.single { it.source == "GOOGLE_PLAY" && it.currency == "USD" }.summary)
+        assertEquals("2", money[1].groups.single { it.source == "GOOGLE_PLAY" }.summary)
+        assertEquals("2", money[2].groups.single { it.source == "GOOGLE_PLAY" }.summary)
+    } }
     @Test fun registrationsUseBangkokBucketsAndHalfOpenBounds() = runTest { database {
         coverage("REGISTRATIONS")
         for (time in listOf("2026-09-30T16:59:59Z", "2026-09-30T17:00:00Z", "2026-10-04T16:59:59Z", "2026-10-04T17:00:00Z", "2026-10-05T17:00:00Z"))
