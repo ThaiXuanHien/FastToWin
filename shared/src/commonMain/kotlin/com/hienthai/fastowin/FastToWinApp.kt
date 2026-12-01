@@ -565,6 +565,7 @@ private fun GameContent(
     // Offline practice from the connection notice or the offline screen opens the A1 mode select
     // on its Practice tab (same as Home), not the older launcher dialog and mode picker.
     var openPracticeModeSelect by rememberSaveable { mutableStateOf(false) }
+    var lobbyModeSelectVisible by remember { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showSeasonHistory by rememberSaveable { mutableStateOf(false) }
     /** Trang con của tab Tôi đang mở: ACCOUNT_PAGE_DEVICES / ACCOUNT_PAGE_SECURITY. */
@@ -816,6 +817,8 @@ private fun GameContent(
         continueOffline = true
         controller.backToModeSelection()
         controller.openHome()
+        // A first-run guest would otherwise land on the tutorial, which covers Mode select.
+        showTutorial = false
         openPracticeModeSelect = true
         onOfflinePracticeLaunched()
     }
@@ -2461,6 +2464,7 @@ private fun GameContent(
                     state = state,
                     openPracticeModeSelect = openPracticeModeSelect,
                     onPracticeModeSelectOpened = { openPracticeModeSelect = false },
+                    onModeSelectVisibleChange = { lobbyModeSelectVisible = it },
                     serverUrl = serverUrl,
                     onModeSelected = controller::selectMode,
                     onStartMatchmaking = controller::startMatchmaking,
@@ -2521,7 +2525,7 @@ private fun GameContent(
                     }
                     // One non-modal notice for connectivity everywhere outside a match (the match keeps
                     // its blocking reconnect overlay). It replaced the full-screen offline takeover.
-                    if (!state.isMatchStarted && !state.isGameOver && !showPracticeLauncher) {
+                    if (!state.isMatchStarted && !state.isGameOver && !showPracticeLauncher && !lobbyModeSelectVisible) {
                         com.hienthai.fastowin.ui.components.ConnectionRecoveryNotice(
                             connectionStatus = state.connectionStatus,
                             serviceRecoveryAvailable = state.serviceRecoveryAvailable,
