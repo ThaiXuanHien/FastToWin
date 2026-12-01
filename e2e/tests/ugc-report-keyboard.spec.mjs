@@ -70,13 +70,17 @@ test('report draft survives target tabs, keyboard resize and scrolling', async (
     await expect(page.locator('[id^="report:"]')).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath('room-without-report-phone.png') });
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.evaluate(() => window.__setReportKeyboardHeight(window.innerHeight));
+    // Rebuild the room at desktop size so the canvas and accessibility bounds agree.
+    await player.navigate(() => page.reload());
+    await expect(page.getByText('Report UI fixture', { exact: true })).toBeAttached();
     await page.screenshot({ path: testInfo.outputPath('room-without-report-desktop.png') });
+
+    // Leave from the rendered desktop layout before resizing to the friend-report viewport.
+    // The server closure confirms the real click took effect before the browser navigates.
+    await click(page, page.getByRole('button', { name: /^rời phòng$/i }));
+    await host.next('room_closed', event => event.roomId === roomId && event.code === 'ROOM_PLAYER_LEFT');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.evaluate(() => window.__setReportKeyboardHeight(window.innerHeight));
-    // Room URLs join the fixture room. Leave through the real control before
-    // navigating: an admitted room intentionally owns the current game route.
-    await click(page, page.getByRole('button', { name: /^rời phòng$/i }));
     await player.navigate(() => page.goto('/friends'));
     await expect(tag(page, 'friends_screen')).toBeAttached();
     const backgroundInput = page.locator('input[data-fasttowin-native-input][aria-label="Mã người chơi"]');

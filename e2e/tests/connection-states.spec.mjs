@@ -55,8 +55,15 @@ test('connection notice moves from reconnecting to offline to restored without a
   await shot('3-offline-home-still-usable');
 
   offline = false;
-  await click(page, tag(page, 'connection_recovery_action'));
-  await expect(notice).toContainText('Đã kết nối lại', { timeout: 30_000 });
+  // Once traffic flows again the client's own retry can reconnect before the tap lands, and the
+  // Retry button then disappears. Tap it only while it is still there; both paths must end with
+  // the "reconnected" notice or a clean home (the notice may already have left on its own).
+  const retry = tag(page, 'connection_recovery_action');
+  if (await retry.count()) await click(page, retry).catch(() => {});
+  await expect.poll(async () => {
+    if (!(await notice.count())) return true;
+    return /Đã kết nối lại/.test(await notice.innerText().catch(() => ''));
+  }, { timeout: 30_000 }).toBe(true);
   await shot('4-back-online');
   await expect(notice).not.toBeAttached({ timeout: 10_000 });
   await expect(redError()).not.toBeAttached();
