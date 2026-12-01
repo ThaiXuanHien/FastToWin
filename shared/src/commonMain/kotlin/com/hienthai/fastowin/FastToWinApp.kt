@@ -562,6 +562,10 @@ private fun GameContent(
     val sessionStartedAtMillis = rememberSaveable { epochMillis() }
     var showPracticeLauncher by rememberSaveable { mutableStateOf(false) }
     var showPracticeModePicker by rememberSaveable { mutableStateOf(false) }
+    // Offline practice from the connection notice or the offline screen opens the A1 mode select
+    // on its Practice tab (same as Home), not the older launcher dialog and mode picker.
+    var openPracticeModeSelect by rememberSaveable { mutableStateOf(false) }
+    var lobbyModeSelectVisible by remember { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showSeasonHistory by rememberSaveable { mutableStateOf(false) }
     /** Trang con của tab Tôi đang mở: ACCOUNT_PAGE_DEVICES / ACCOUNT_PAGE_SECURITY. */
@@ -813,7 +817,9 @@ private fun GameContent(
         continueOffline = true
         controller.backToModeSelection()
         controller.openHome()
-        showPracticeLauncher = true
+        // A first-run guest would otherwise land on the tutorial, which covers Mode select.
+        showTutorial = false
+        openPracticeModeSelect = true
         onOfflinePracticeLaunched()
     }
 
@@ -2456,6 +2462,9 @@ private fun GameContent(
 
                             else -> LobbyScreen(
                     state = state,
+                    openPracticeModeSelect = openPracticeModeSelect,
+                    onPracticeModeSelectOpened = { openPracticeModeSelect = false },
+                    onModeSelectVisibleChange = { lobbyModeSelectVisible = it },
                     serverUrl = serverUrl,
                     onModeSelected = controller::selectMode,
                     onStartMatchmaking = controller::startMatchmaking,
@@ -2516,7 +2525,7 @@ private fun GameContent(
                     }
                     // One non-modal notice for connectivity everywhere outside a match (the match keeps
                     // its blocking reconnect overlay). It replaced the full-screen offline takeover.
-                    if (!state.isMatchStarted && !state.isGameOver && !showPracticeLauncher) {
+                    if (!state.isMatchStarted && !state.isGameOver && !showPracticeLauncher && !lobbyModeSelectVisible) {
                         com.hienthai.fastowin.ui.components.ConnectionRecoveryNotice(
                             connectionStatus = state.connectionStatus,
                             serviceRecoveryAvailable = state.serviceRecoveryAvailable,
@@ -2529,7 +2538,7 @@ private fun GameContent(
                                 closeLocalScreens()
                                 controller.backToModeSelection()
                                 controller.openHome()
-                                navigateToAppRoute("/practice") { showPracticeLauncher = true }
+                                openPracticeModeSelect = true
                             },
                             // Thanh trạng thái kết nối nổi ở đáy màn, ngay trên thanh điều hướng (cao hơn khi chữ lớn).
                             modifier = Modifier.align(Alignment.BottomCenter)
@@ -2537,11 +2546,6 @@ private fun GameContent(
                                 .padding(start = 14.dp, end = 14.dp, bottom = 96.dp +
                                     40.dp * (androidx.compose.ui.platform.LocalDensity.current.fontScale - 1f).coerceAtLeast(0f))
                         )
-                    }
-                    if (state.connectionStatus == com.hienthai.fastowin.state.ConnectionStatus.RECONNECTING &&
-                        state.isMatchStarted
-                    ) {
-                        ReconnectOverlay(onRetry = controller::retryConnection)
                     }
                 }
             }
@@ -2571,63 +2575,6 @@ internal fun navigateToRoute(
     // destination that Compose has already painted.
     navigationBridge.publish(route)
     navigate()
-}
-
-@Composable
-internal fun ReconnectOverlay(
-    onRetry: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            // Near-opaque scrim: the board must not read through while input is blocked.
-            .background(Color(0xE6040E1F))
-            .clickable(onClick = {})
-            .testTag("reconnect_overlay"),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            modifier = Modifier
-                .padding(horizontal = 20.dp)
-                .fillMaxWidth()
-                .widthIn(max = 360.dp)
-                .background(
-                    Brush.verticalGradient(listOf(Color(0xFF123269), Color(0xFF091D43))),
-                    RoundedCornerShape(24.dp)
-                )
-                .border(1.dp, Color(0xFF5680CA), RoundedCornerShape(24.dp))
-                .padding(20.dp)
-                .testTag("reconnect_blocker"),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(28.dp),
-                color = ArcadePalette.Gold500,
-                strokeWidth = 3.dp
-            )
-            Text(
-                text = localized(TextKey.ReconnectingMatch),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = localized(TextKey.ReconnectBlockingHint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color(0xFFDDE8FF),
-                textAlign = TextAlign.Center
-            )
-            ArcadeActionButton(
-                label = localized(TextKey.ReconnectAction),
-                onClick = onRetry,
-                style = ArcadeActionStyle.PRIMARY,
-                modifier = Modifier.fillMaxWidth().testTag("reconnect_retry")
-            )
-        }
-    }
 }
 
 @Composable

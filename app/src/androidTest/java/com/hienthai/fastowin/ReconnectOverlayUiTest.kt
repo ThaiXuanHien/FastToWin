@@ -6,10 +6,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performTouchInput
 import com.hienthai.fastowin.localization.AppLanguage
 import com.hienthai.fastowin.localization.ProvideLocalization
 import com.hienthai.fastowin.state.ConnectionStatus
@@ -17,7 +15,6 @@ import com.hienthai.fastowin.state.GameState
 import com.hienthai.fastowin.state.PlayerState
 import com.hienthai.fastowin.ui.screens.GameScreen
 import com.hienthai.fastowin.ui.theme.FastToWinTheme
-import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
@@ -26,9 +23,7 @@ class ReconnectOverlayUiTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun reconnectOverlay_keepsGameVisible_blocksBoard_andRetriesOnce() {
-        var numberClicks = 0
-        var retries = 0
+    fun reconnect_showsOnlyTheA1Dialog_overTheBoard() {
         val state = GameState(
             numbers = (1..50).toList(),
             currentRoomId = "room-1",
@@ -43,21 +38,16 @@ class ReconnectOverlayUiTest {
             ProvideLocalization(AppLanguage.VIETNAMESE) {
                 FastToWinTheme {
                     Box(Modifier.fillMaxSize()) {
-                        GameScreen(state = state, onNumberClick = { numberClicks++ }, onFinish = {})
-                        ReconnectOverlay(onRetry = { retries++ })
+                        GameScreen(state = state, onNumberClick = {}, onFinish = {})
                     }
                 }
             }
         }
 
+        composeRule.mainClock.advanceTimeBy(1_500)
         composeRule.onNodeWithTag("game_board").assertIsDisplayed()
-        composeRule.onNodeWithTag("reconnect_overlay").assertIsDisplayed()
-        composeRule.onNodeWithTag("game_number_1").performTouchInput { click(center) }
-        composeRule.onNodeWithTag("reconnect_retry", useUnmergedTree = true)
-            .performTouchInput { click(center) }
-        composeRule.runOnIdle {
-            assertEquals(0, numberClicks)
-            assertEquals(1, retries)
-        }
+        composeRule.onNodeWithTag("game_reconnect_dialog").assertIsDisplayed()
+        // The old dark "match is being restored" overlay is gone; only the A1 dialog remains.
+        composeRule.onNodeWithTag("reconnect_overlay").assertDoesNotExist()
     }
 }

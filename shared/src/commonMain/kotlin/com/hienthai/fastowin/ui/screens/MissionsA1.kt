@@ -122,11 +122,12 @@ fun A1MissionsContent(
                 Modifier.fillMaxWidth().a1Card().padding(horizontal = 18.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    localized(if (state.loadError != null) TextKey.MissionRequestError else TextKey.NoMissions),
+                // Lỗi tải: chỉ còn nút thử lại; thông báo kết nối chung đã nói lý do.
+                if (state.loadError == null) Text(
+                    localized(TextKey.NoMissions),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (state.loadError != null) A1Palette.RedText else A1Palette.Muted,
+                    color = A1Palette.Muted,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                 )
                 ArcadeActionButton(
@@ -239,15 +240,6 @@ private fun A1MissionCard(mission: MissionInstanceView, pending: Boolean, hasErr
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
                 fontWeight = FontWeight.SemiBold,
                 color = A1Palette.Muted
-            )
-        }
-        if (hasError) {
-            Text(
-                localized(TextKey.MissionRequestError),
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
-                fontWeight = FontWeight.SemiBold,
-                color = A1Palette.RedText,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             )
         }
     }

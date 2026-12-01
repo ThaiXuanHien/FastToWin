@@ -24,7 +24,7 @@ class ClanRaceUiTest {
             } } }
         }
         compose.onNodeWithText("Refresh race").assertHasClickAction().performClick()
-        compose.onNodeWithTag("race_error").assertIsDisplayed()
+        compose.onNodeWithTag("race_refresh").assertIsDisplayed()
         compose.runOnIdle { assertEquals(1, refreshes) }
     }
 

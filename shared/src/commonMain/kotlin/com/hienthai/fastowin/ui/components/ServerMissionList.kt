@@ -46,7 +46,6 @@ fun ServerMissionList(
     }
     Column(modifier.fillMaxWidth().testTag("server_missions"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (state.isLoading) Text(localized(TextKey.Loading), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-        if (state.loadError != null) MissionError()
         // A1: nút tải lại chỉ hiện khi lỗi hoặc chưa có nhiệm vụ.
         if (state.loadError != null || (!state.isLoading && state.items.isEmpty())) {
             // Chưa có nhiệm vụ / lỗi: một thẻ gọn có lời nhắn và nút tải lại.
@@ -133,7 +132,6 @@ fun ServerMissionCard(mission: MissionInstanceView, pending: Boolean, hasError: 
                 color = A1Palette.Muted
             )
         }
-        if (hasError) MissionError()
         when (mission.state) {
             MissionClaimState.CLAIMED -> ArcadeActionButton(localized(TextKey.Claimed), {}, enabled = false, style = ArcadeActionStyle.OUTLINE, modifier = Modifier.fillMaxWidth())
             MissionClaimState.CLAIMABLE -> ArcadeActionButton(
@@ -162,8 +160,3 @@ private fun missionDaysLeft(periodEndExclusive: String): Int? = runCatching {
     today.daysUntil(kotlinx.datetime.LocalDate.parse(periodEndExclusive))
 }.getOrNull()
 
-@Composable
-private fun MissionError() {
-    Text(localized(TextKey.MissionRequestError), color = MaterialTheme.colorScheme.error,
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-}

@@ -125,8 +125,8 @@ try{
  const newMember=contributions.find(r=>r.userId===uid(newTenure)&&r.currentMember);await scrollTo(tag(app,'race_eligibility_'+newMember.tenureId));await expect(tag(app,'race_eligibility_'+newMember.tenureId)).toContainText('Đủ');await app.screenshot({animations:'disabled',path:join(artifact,'app-current-tenure-1440.png')});
  await app.reload();await expect(tag(app,'race_status')).toContainText('Đang');
  await sql('ALTER TABLE clan_race_configs RENAME TO clan_race_configs_acceptance_unavailable;');
- try{const unavailable=await playerRequest(player.session,'/api/clan-race');assert.equal(unavailable.response.status,503);await click(app,tag(app,'race_refresh'));await expect(tag(app,'race_error')).toBeAttached();await app.screenshot({animations:'disabled',path:join(artifact,'app-storage-503.png')});}finally{await sql('ALTER TABLE clan_race_configs_acceptance_unavailable RENAME TO clan_race_configs;');}
- await click(app,tag(app,'race_refresh'));await expect(tag(app,'race_error')).toHaveCount(0);evidence.stages.push('actual-wasm-visible-prizes-rank-eligibility-storage503-retry');
+ try{const unavailable=await playerRequest(player.session,'/api/clan-race');assert.equal(unavailable.response.status,503);await click(app,tag(app,'race_refresh'));await expect(tag(app,'race_refresh')).toBeAttached();await app.screenshot({animations:'disabled',path:join(artifact,'app-storage-503.png')});}finally{await sql('ALTER TABLE clan_race_configs_acceptance_unavailable RENAME TO clan_race_configs;');}
+ await click(app,tag(app,'race_refresh'));await expect(tag(app,'race_refresh')).toHaveCount(0);evidence.stages.push('actual-wasm-visible-prizes-rank-eligibility-storage503-retry');
  // At the exact boundary, source time belongs to the new, unconfigured week.
  await setClock(cutoff-1);await command({operation:'kick',clan,owner:uid(player),player:uid(before)});
  const eventsBefore=await sql('SELECT count(*) FROM clan_race_events;');await setClock(cutoff);await donate(player);assert.equal(await sql('SELECT count(*) FROM clan_race_events;'),eventsBefore);

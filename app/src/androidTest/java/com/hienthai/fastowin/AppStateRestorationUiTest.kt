@@ -42,17 +42,19 @@ class AppStateRestorationUiTest {
         }
         onNodeWithText("LUYỆN TẬP OFFLINE").performScrollTo().performClick()
         waitUntil(timeoutMillis = 10_000) {
-            onAllNodesWithTag("practice_new").fetchSemanticsNodes().size == 1
+            onAllNodesWithTag("mode_select_challenge_code").fetchSemanticsNodes().size == 1
         }
-        onNodeWithTag("practice_new").assertIsDisplayed()
+        onNodeWithTag("mode_select_challenge_code").assertIsDisplayed()
+        // Offline practice opens Mode select on its Practice tab; the floating notice must not cover its Play button.
+        onNodeWithTag("connection_recovery_notice").assertDoesNotExist()
 
         restorationTester.emulateSaveAndRestore()
-        // The launcher is part of GameContent: it cannot be restored if the
+        // Mode select is part of GameContent: it cannot be restored if the
         // guest session was lost and the app returned to its auth flow.
         waitUntil(timeoutMillis = 10_000) {
-            onAllNodesWithTag("practice_new").fetchSemanticsNodes().size == 1
+            onAllNodesWithTag("mode_select_challenge_code").fetchSemanticsNodes().size == 1
         }
         onNodeWithText("Chơi với tư cách khách").assertDoesNotExist()
-        onNodeWithTag("practice_new").assertIsDisplayed()
+        onNodeWithTag("mode_select_challenge_code").assertIsDisplayed()
     }
 }
