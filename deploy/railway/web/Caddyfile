@@ -71,7 +71,13 @@
 
 	handle {
 		root * /srv
-		try_files {path} /index.html
+		# route keeps this order: the SPA fallback (/play, /rooms, …) is rewritten to /index.html
+		# first, then marked no-store. Otherwise browsers cache the old shell heuristically after a
+		# deploy and keep loading the previous Wasm build.
+		route {
+			try_files {path} /index.html
+			header /index.html Cache-Control "no-store"
+		}
 		file_server
 	}
 
