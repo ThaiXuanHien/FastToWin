@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.padding
@@ -116,6 +117,9 @@ fun A1HeroIcon(icon: ImageVector, tone: A1HeroTone, modifier: Modifier = Modifie
     }
 }
 
+/** Bề rộng tối đa của bảng trượt (bằng cột nội dung của app trên web/máy tính bảng). */
+private val SheetMaxWidth = 560.dp
+
 /**
  * Bảng trượt từ đáy màn hình (".sheet" của thiết kế): nền trắng, bo góc trên 28dp, viền navy,
  * thanh kéo ở giữa, nội dung cuộn được và luôn nằm trên bàn phím.
@@ -186,6 +190,8 @@ fun A1BottomSheet(
                 val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
                 Column(
                     modifier = modifier
+                        // Web/máy tính bảng khổ rộng: bảng không trải hết cửa sổ, chỉ rộng bằng cột nội dung và căn giữa.
+                        .widthIn(max = SheetMaxWidth)
                         .fillMaxWidth()
                         .heightIn(max = maxHeight - 40.dp)
                         .graphicsLayer { translationY = if (dragging) dragOffset else animatedOffset }
