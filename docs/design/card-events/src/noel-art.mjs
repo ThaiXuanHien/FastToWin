@@ -263,21 +263,23 @@ ${lumps}
 ${lumpsFill}
 <path d="M${f(s1x)} ${f(s1y)} A230 230 0 0 1 ${f(s2x)} ${f(s2y)} M${f(s3x)} ${f(s3y)} A230 230 0 0 1 ${f(s4x)} ${f(s4y)}" fill="none" stroke="#dbe9fb" stroke-width="5" stroke-linecap="round"/>
 ${icicles}
+<g transform="translate(0 -8)">
 <circle cx="256" cy="48" r="64" fill="url(#nfHalo)"/>
-<g stroke="#ffe066" stroke-width="5" stroke-linecap="round"><path d="M256 -4 V6 M210 20 L218 28 M302 20 L294 28 M198 56 H210 M314 56 H302"/></g>
+<g stroke="#ffe066" stroke-width="5" stroke-linecap="round"><path d="M210 20 L218 28 M302 20 L294 28 M198 56 H210 M314 56 H302"/></g>
 <path d="M256 10 l15 30 l33 5 l-24 23 l6 33 l-30 -16 l-30 16 l6 -33 l-24 -23 l33 -5 Z" fill="url(#nfGold)" stroke="${L}" stroke-width="6" stroke-linejoin="round"/>
 <path d="M256 32 l7 14 l15 2 l-11 10 l3 15 l-14 -7 l-14 7 l3 -15 l-11 -10 l15 -2 Z" fill="#fff3a6" opacity=".8"/>
 <path d="M244 40 l-7 13" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+</g>
 ${cane(30, 318, -18, 0.62)}${cane(482, 318, 18, -0.62)}
-<path d="M170 446 L106 446 L124 473 L106 500 L170 500 Z" fill="#d42a38" stroke="${L}" stroke-width="5" stroke-linejoin="round"/>
-<path d="M342 446 L406 446 L388 473 L406 500 L342 500 Z" fill="#d42a38" stroke="${L}" stroke-width="5" stroke-linejoin="round"/>
-<path d="M114 454 L162 454 M350 454 L398 454" stroke="#ff8a7a" stroke-width="3.5" stroke-linecap="round" opacity=".7"/>
-<path d="M150 486 L168 500 L168 486 Z M362 486 L344 500 L344 486 Z" fill="#8a1a22" stroke="${L}" stroke-width="4" stroke-linejoin="round"/>
+<path d="M156 446 L90 446 L108 473 L90 500 L156 500 Z" fill="#d42a38" stroke="${L}" stroke-width="5" stroke-linejoin="round"/>
+<path d="M356 446 L422 446 L404 473 L422 500 L356 500 Z" fill="#d42a38" stroke="${L}" stroke-width="5" stroke-linejoin="round"/>
+<path d="M98 454 L148 454 M364 454 L414 454" stroke="#ff8a7a" stroke-width="3.5" stroke-linecap="round" opacity=".7"/>
+<path d="M136 486 L154 500 L154 486 Z M376 486 L358 500 L358 486 Z" fill="#8a1a22" stroke="${L}" stroke-width="4" stroke-linejoin="round"/>
 ${bell(88, 392, 26)}${bell(424, 392, -26)}
-<path d="M150 432 Q256 422 362 432 L362 488 Q256 478 150 488 Z" fill="url(#nfRed)" stroke="${L}" stroke-width="6" stroke-linejoin="round"/>
-<path d="M158 442 Q256 433 354 442" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".45"/>
-<path d="M156 480 Q256 471 356 480" fill="none" stroke="#a01826" stroke-width="3" stroke-linecap="round" opacity=".5"/>
-<text x="256" y="474" text-anchor="middle" font-family="'Baloo 2',system-ui,sans-serif" font-weight="800" font-size="40" fill="#fff" stroke="#8a1a22" stroke-width="9" stroke-linejoin="round" paint-order="stroke" letter-spacing="1">NOEL 2026</text>
+<path d="M136 432 Q256 421 376 432 L376 488 Q256 477 136 488 Z" fill="url(#nfRed)" stroke="${L}" stroke-width="6" stroke-linejoin="round"/>
+<path d="M146 442 Q256 432 366 442" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".45"/>
+<path d="M144 480 Q256 470 368 480" fill="none" stroke="#a01826" stroke-width="3" stroke-linecap="round" opacity=".5"/>
+<text x="256" y="472" text-anchor="middle" font-family="'Baloo 2',system-ui,sans-serif" font-weight="800" font-size="37" fill="#fff" stroke="#8a1a22" stroke-width="8" stroke-linejoin="round" paint-order="stroke" letter-spacing="1">NOEL 2026</text>
 ${glints}
 </svg>`;
 }
