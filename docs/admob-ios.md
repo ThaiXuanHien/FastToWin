@@ -14,7 +14,7 @@ Created 2026-12-02 from the live App Store listing `id6835730095`:
 - Rewarded unit "iOS Rewarded +2 online matches": `ca-app-pub-1914037185148012/8657927943`, reward `2 online_matches`, SSV not configured yet
 - Repository variables `ADMOB_IOS_APP_ID` and `ADMOB_IOS_AD_UNIT_ID` hold these for the TestFlight workflow.
 
-app-ads.txt: `https://fasttowin.xyz/app-ads.txt` already has the right line, but the App Store listing has no Marketing URL (`sellerUrl` is empty in the iTunes lookup), so AdMob cannot find the developer domain. Set the Marketing URL to `https://fasttowin.xyz`, then run "Check for updates" in AdMob.
+app-ads.txt: `https://fasttowin.xyz/app-ads.txt` already has the right line, but the App Store listing has no Marketing URL (`sellerUrl` is empty in the iTunes lookup), so AdMob cannot find the developer domain. The live 1.0.26 version locks that field, so on 2026-12-02 a draft version **1.0.27** (Prepare for Submission, Vietnamese localization) was created with Marketing URL `https://fasttowin.xyz`. After 1.0.27 is released, run "Check for updates" in AdMob.
 
 ## How it works
 
