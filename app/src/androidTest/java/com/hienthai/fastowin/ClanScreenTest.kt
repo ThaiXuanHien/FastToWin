@@ -5,6 +5,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -425,5 +428,57 @@ class ClanScreenTest {
         composeRule.runOnIdle { assertEquals(null, donation) }
         composeRule.onNodeWithTag("confirm_clan_donation").performClick()
         composeRule.runOnIdle { assertEquals(ClanDonationCurrency.GOLD to 500, donation) }
+    }
+
+    @Test
+    fun visitorOpeningAClanFromTheLeaderboardMustRequestToJoin() {
+        var requestedClanId: String? = null
+        val pending = mutableStateOf(emptySet<String>())
+        val clan = ClanSnapshot(
+            id = "clan-a",
+            name = "Bang Tốc Độ",
+            description = "Nhanh và chuẩn",
+            ownerId = "owner",
+            members = listOf(ClanMemberSnapshot("owner", "Bang chủ", ClanRole.LEADER, trophies = 25)),
+            trophies = 25,
+            level = 1,
+            experiencePoints = 200,
+            currentLevelExperience = 200,
+            nextLevelExperience = 1_000
+        )
+
+        composeRule.setContent {
+            FastToWinTheme {
+                ClanScreen(
+                    serverUrl = "ws://127.0.0.1:8080/game",
+                    currentUserId = "visitor",
+                    myClanId = null,
+                    clanList = emptyList(),
+                    pendingJoinClanIds = pending.value,
+                    currentClan = clan,
+                    notice = null,
+                    onCreateClan = { _, _ -> },
+                    onJoinClan = { requestedClanId = it },
+                    onLeaveClan = {},
+                    onSearch = {},
+                    onKickMember = { _, _ -> },
+                    onRespondJoinRequest = { _, _, _ -> },
+                    onUpdateLogo = { _, _ -> },
+                    onClaimQuest = {},
+                    onViewClan = {},
+                    onBack = {},
+                    viewedClanId = clan.id
+                )
+            }
+        }
+
+        // A visitor sees the clan but has no member actions.
+        composeRule.onAllNodesWithTag("open_clan_donation").assertCountEquals(0)
+        composeRule.onAllNodesWithTag("leave_clan").assertCountEquals(0)
+        composeRule.onNodeWithTag("clan_view_join").assertIsDisplayed().performClick()
+        composeRule.runOnIdle { assertEquals("clan-a", requestedClanId) }
+        pending.value = setOf("clan-a")
+        composeRule.onNodeWithTag("clan_view_join_pending").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("clan_view_join").assertCountEquals(0)
     }
 }
