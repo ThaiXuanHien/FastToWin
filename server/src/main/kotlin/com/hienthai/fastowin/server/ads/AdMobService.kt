@@ -12,13 +12,18 @@ class AdMobService(
     private val newIntentAllowed: () -> Boolean = { true },
     private val rewardedAdAvailability: RewardedAdAvailability
 ) {
-    suspend fun prepare(userId: String, requestId: String): RewardedAdSessionView {
+    suspend fun prepare(userId: String, requestId: String, platform: RewardedAdPlatform = RewardedAdPlatform.ANDROID): RewardedAdSessionView {
         val config = configuration ?: throw AdMobUnavailable()
+        val unit = config.unitFor(platform) ?: throw AdMobUnavailable()
         if (!Regex("[A-Za-z0-9_-]{1,64}").matches(requestId)) throw AdMobInvalidRequest()
         val existing = repository.findRequest(userId, requestId)
-        if (existing != null) return view(existing, nowMillis())
+        if (existing != null) {
+            // A retried request ID must not switch platform/unit.
+            if (existing.provider != platform.adMobProvider()) throw AdMobInvalidRequest()
+            return view(existing, nowMillis())
+        }
         if (!newIntentAllowed()) throw AdMobUnavailable()
-        return view(repository.prepare(userId, requestId, config.androidAdUnitId, nowMillis()), nowMillis())
+        return view(repository.prepare(userId, requestId, unit, nowMillis(), platform.adMobProvider()), nowMillis())
     }
     suspend fun status(userId: String, sessionId: String): RewardedAdSessionView? {
         if (configuration == null) throw AdMobUnavailable()

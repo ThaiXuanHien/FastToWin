@@ -21,10 +21,11 @@ Owned unpublished Android app: `ca-app-pub-1914037185148012~8507808229`. Rewarde
 | Variable | Default | Required when enabled |
 |---|---|---|
 | `FASTTOWIN_ADMOB_ENABLED` | `false` | Explicit `true` |
-| `FASTTOWIN_ADMOB_ANDROID_AD_UNIT_ID` | Absent | Exact full owned unit ID |
+| `FASTTOWIN_ADMOB_ANDROID_AD_UNIT_ID` | Absent | Exact full owned unit ID (enables Android sessions) |
+| `FASTTOWIN_ADMOB_IOS_AD_UNIT_ID` | Absent | Exact full owned iOS unit ID (enables iOS sessions); see `docs/admob-ios.md` |
 | Existing `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD` | Existing settings | PostgreSQL required in production |
 
-Missing/invalid enabled configuration rejects startup. Disabling ads fails closed. The reward amount/item are server constants, never client inputs.
+Enabled configuration needs at least one unit; a platform without a unit gets `503 UNAVAILABLE` from prepare. Missing/invalid enabled configuration rejects startup. Disabling ads fails closed. The reward amount/item are server constants, never client inputs.
 
 - `POST /api/rewarded-ads/sessions`: bearer authentication; request ID 1–64 ASCII-safe characters; owner/request idempotency.
 - `GET /api/rewarded-ads/sessions/{id}`: owner-only status; GRANTED contains a real provider transaction and authoritative current quota.

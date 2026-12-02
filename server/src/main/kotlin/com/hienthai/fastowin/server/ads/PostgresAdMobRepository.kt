@@ -31,7 +31,7 @@ class PostgresAdMobRepository(private val dataSource: DataSource) : AdMobReposit
             it.executeQuery().use { r -> if (r.next()) r.session() else null }
         } }
     }
-    override suspend fun prepare(userId: String, requestId: String, unit: String, now: Long): AdMobSession = transaction { c ->
+    override suspend fun prepare(userId: String, requestId: String, unit: String, now: Long, provider: RewardedAdProvider): AdMobSession = transaction { c ->
         // Serialize owner creation to enforce the outstanding bound even for simultaneous HTTP requests.
         c.prepareStatement("SELECT id FROM users WHERE id=? FOR UPDATE").use {
             it.setObject(1, UUID.fromString(userId)); it.executeQuery().use { r -> check(r.next()) }
@@ -41,10 +41,11 @@ class PostgresAdMobRepository(private val dataSource: DataSource) : AdMobReposit
             it.setObject(1, UUID.fromString(userId)); it.setLong(2, now); it.executeQuery().use { r -> r.next(); r.getInt(1) }
         }
         if (pending >= 3) throw AdMobTooManySessions()
-        val session = AdMobSession(newAdMobNonce(), userId, requestId, newAdMobNonce(), unit, now, now + SHOW_WINDOW)
-        c.prepareStatement("INSERT INTO admob_rewarded_sessions (id,user_id,request_id,custom_data,ad_unit_id,created_at_millis,expires_at_millis) VALUES (?,?,?,?,?,?,?)").use {
+        val session = AdMobSession(newAdMobNonce(), userId, requestId, newAdMobNonce(), unit, now, now + SHOW_WINDOW, provider = provider)
+        c.prepareStatement("INSERT INTO admob_rewarded_sessions (id,user_id,request_id,custom_data,ad_unit_id,created_at_millis,expires_at_millis,provider) VALUES (?,?,?,?,?,?,?,?)").use {
             it.setString(1, session.id); it.setObject(2, UUID.fromString(userId)); it.setString(3, requestId)
-            it.setString(4, session.customData); it.setString(5, unit); it.setLong(6, now); it.setLong(7, session.expiresAt); it.executeUpdate()
+            it.setString(4, session.customData); it.setString(5, unit); it.setLong(6, now); it.setLong(7, session.expiresAt)
+            it.setString(8, provider.name); it.executeUpdate()
         }
         session
     }
@@ -54,7 +55,7 @@ class PostgresAdMobRepository(private val dataSource: DataSource) : AdMobReposit
         } ?: return@transaction null
         if (!session.accepts(event)) throw AdMobInvalidRequest()
         if (session.transactionId != null) return@transaction session
-        val grant = quota.grantRewardedAd(c, session.userId, RewardedAdProvider.ADMOB_ANDROID, event.transactionId, now)
+        val grant = quota.grantRewardedAd(c, session.userId, session.provider, event.transactionId, now)
         // An existing global transaction must not be rebound to another session or owner.
         if (grant.status != RewardedAdBonusStatus.GRANTED) throw AdMobInvalidRequest()
         c.prepareStatement("UPDATE admob_rewarded_sessions SET provider_transaction_id=?,provider_event_at_millis=? WHERE id=?").use {
@@ -73,5 +74,6 @@ class PostgresAdMobRepository(private val dataSource: DataSource) : AdMobReposit
     }
     private fun ResultSet.session() = AdMobSession(getString("id"), getString("user_id"), getString("request_id"),
         getString("custom_data"), getString("ad_unit_id"), getLong("created_at_millis"), getLong("expires_at_millis"),
-        getString("provider_transaction_id"), getObject("provider_event_at_millis")?.let { (it as Number).toLong() })
+        getString("provider_transaction_id"), getObject("provider_event_at_millis")?.let { (it as Number).toLong() },
+        RewardedAdProvider.valueOf(getString("provider")))
 }

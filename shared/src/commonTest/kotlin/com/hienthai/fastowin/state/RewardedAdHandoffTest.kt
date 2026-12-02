@@ -133,7 +133,7 @@ class RewardedAdHandoffTest {
         override val ownerId = "owner"
         var prepared = 0
         var granted = false
-        override suspend fun prepare(requestId: String): RewardedAdSessionView {
+        override suspend fun prepare(requestId: String, platform: RewardedAdPlatform): RewardedAdSessionView {
             prepared++
             return pending.copy(sessionId = "session_$prepared")
         }

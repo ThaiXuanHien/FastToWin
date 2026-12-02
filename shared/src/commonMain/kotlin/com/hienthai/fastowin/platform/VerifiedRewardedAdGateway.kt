@@ -19,7 +19,8 @@ data class RewardedAdConfiguration(
     val testDeviceIds: List<String> = emptyList()
 ) {
     val canRequest: Boolean get() = when (mode) {
-        RewardedAdMode.DEMO -> appId == DEMO_APP_ID && adUnitId == DEMO_UNIT_ID
+        RewardedAdMode.DEMO -> (appId == DEMO_APP_ID && adUnitId == DEMO_UNIT_ID) ||
+            (appId == IOS_DEMO_APP_ID && adUnitId == IOS_DEMO_UNIT_ID)
         RewardedAdMode.TEST, RewardedAdMode.LIVE ->
             Regex("ca-app-pub-[0-9]{16}~[0-9]{10}").matches(appId) &&
                 Regex("ca-app-pub-[0-9]{16}/[0-9]{10}").matches(adUnitId) &&
@@ -31,11 +32,20 @@ data class RewardedAdConfiguration(
         private const val DEMO_PUBLISHER = "ca-app-pub-3940256099942544"
         const val DEMO_APP_ID = "ca-app-pub-3940256099942544~3347511713"
         const val DEMO_UNIT_ID = "ca-app-pub-3940256099942544/5224354917"
+        /** Google's published iOS sample app and rewarded unit. */
+        const val IOS_DEMO_APP_ID = "ca-app-pub-3940256099942544~1458002511"
+        const val IOS_DEMO_UNIT_ID = "ca-app-pub-3940256099942544/1712485313"
     }
+}
+fun RewardedAdPlatform.adMobProvider(): RewardedAdProvider = when (this) {
+    RewardedAdPlatform.ANDROID -> RewardedAdProvider.ADMOB_ANDROID
+    RewardedAdPlatform.IOS -> RewardedAdProvider.ADMOB_IOS
 }
 /** SDK callbacks and platform UI stay behind this seam; earned is never authoritative. */
 interface RewardedAdDriver {
     val adUnitId: String? get() = null
+    /** Store app whose AdMob unit and SSV provider this driver uses. */
+    val platform: RewardedAdPlatform get() = RewardedAdPlatform.ANDROID
     suspend fun authorize(): RewardedAdAuthorization
     suspend fun load(): Boolean
     suspend fun show(session: RewardedAdSessionView): RewardedAdShowResult
@@ -99,7 +109,7 @@ class VerifiedRewardedAdGateway(
                 }
                 // Avoid consuming the server's bounded pending-session quota on no-fill.
                 if (!driver.load()) { fail(TextKey.RewardedAdUnavailable); return@launch }
-                val session = api.prepare(Random.nextLong().toULong().toString(16) + Random.nextLong().toULong().toString(16))
+                val session = api.prepare(Random.nextLong().toULong().toString(16) + Random.nextLong().toULong().toString(16), driver.platform)
                 currentCoroutineContext().ensureActive()
                 val serverNow = session.serverNowEpochMillis ?: nowMillis()
                 if (!current(fence) || (driver.adUnitId != null && session.adUnitId != driver.adUnitId) || session.expiresAtEpochMillis <= serverNow) {
@@ -135,7 +145,7 @@ class VerifiedRewardedAdGateway(
                     RewardedAdSessionStatus.GRANTED -> {
                         val transaction = result.providerTransactionId?.takeIf { it.isNotBlank() }
                         if (transaction == null || result.quota == null) return@withTimeoutOrNull false
-                        if (emitted.add(sessionId)) mutableReceipts.emit(RewardedAdReceipt(sessionId, RewardedAdProvider.ADMOB_ANDROID, transaction, sessionId))
+                        if (emitted.add(sessionId)) mutableReceipts.emit(RewardedAdReceipt(sessionId, driver.platform.adMobProvider(), transaction, sessionId))
                         store.write(api.ownerId, null)
                         mutableState.value = state.value.copy(isPendingVerification = false, presentationOutcome = null, notice = LocalizedText(TextKey.RewardedAdGranted), error = null)
                         return@withTimeoutOrNull true
