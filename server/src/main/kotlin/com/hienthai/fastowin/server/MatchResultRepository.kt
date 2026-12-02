@@ -50,7 +50,9 @@ data class CompletedMatch(
     val matchType: MatchType = MatchType.RANKED,
     val eventRewards: com.hienthai.fastowin.protocol.MatchRewardEventSnapshot = com.hienthai.fastowin.protocol.MatchRewardEventSnapshot(),
     val roomId: String? = null,
-    val clanLevels: Map<String, Int> = emptyMap()
+    val clanLevels: Map<String, Int> = emptyMap(),
+    /** Tournament bracket matches never drop event cards (issue #173). */
+    val tournamentMatch: Boolean = false
 )
 
 fun interface MatchResultRepository {

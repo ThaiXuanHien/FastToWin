@@ -4726,7 +4726,8 @@ class GameEngine(
             },
             events = selectionEvents.toList(),
             eventRewards = eventRewards,
-            clanLevels = clanLevels
+            clanLevels = clanLevels,
+            tournamentMatch = tournamentId != null
         ).also { pendingCompletedMatches[it.matchId] = it }
     }
 
