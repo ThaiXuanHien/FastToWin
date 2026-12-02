@@ -25,7 +25,7 @@ Dựng lại: `node docs/design/card-events/src/build.mjs`, xuất PNG tải lê
 | `noel26_stocking` | Tất quà đỏ | Gift Stocking | Thường ★ | 16,3% |
 | `noel26_twinkle_tree` | Cây thông lấp lánh | Twinkle Tree | Hiếm ★★ | 8,5% |
 | `noel26_reindeer` | Tuần lộc Tia Chớp | Lightning Reindeer | Hiếm ★★ | 8,5% |
-| `noel26_santa_tia` | Tia Ông Già Noel | Santa Tia | Cực hiếm ★★★ | 1,5% |
+| `noel26_santa_tia` | Tia Chớp Noel | Santa Lightning | Cực hiếm ★★★ | 1,5% |
 
 ## Asset tải lên (admin)
 
@@ -33,11 +33,11 @@ Dựng lại: `node docs/design/card-events/src/build.mjs`, xuất PNG tải lê
 |---|---|
 | `artwork/card-events/noel-2026/noel26_*.png` (8 file) | Hình thẻ 512×512, nền trong suốt, 26–61 KB. **Chỉ có hình**, app tự vẽ khung độ hiếm, sao, tên, số lượng |
 | `artwork/card-events/noel-2026/noel26_banner.png` | Banner 1080×540 (2:1), không chữ, chủ thể ở nửa phải, 225 KB. App vẽ tên sự kiện, đếm ngược, tiến độ và cắt theo khung (màn sự kiện 2:1, tối đa cao 250dp; Trang chủ 2,2:1) |
-| `artwork/avatar-frames/arcade_frame_noel_2026.png` | Khung avatar 512×512 RGBA, 84 KB (≤ 256 KB của `avatar_frames`), id đề xuất `frame_noel_2026` |
+| `artwork/avatar-frames/arcade_frame_noel_2026.png` | Khung avatar 512×512 RGBA, 148 KB (≤ 256 KB của `avatar_frames`), id đề xuất `frame_noel_2026` |
 
 Đề xuất quy cách chung cho mọi sự kiện sau: PNG ≤ 256 KB; thẻ vuông 512px trong suốt; banner 2:1 (1080×540) không chữ.
 
-Khung Noel có **lỗ tròn chính giữa** (mép trong ~185/512): khung do admin tải lên chưa có số đo lỗ trong
+Khung Noel có **lỗ tròn chính giữa** (mép trong ~178/512): khung do admin tải lên chưa có số đo lỗ trong
 `AvatarFrameHoles.kt`, nên app đặt avatar tròn 78% ở giữa (bán kính 200/512) và khung phủ lên mép. Không cần sửa app
 để khung hiển thị đúng; PR 4 có thể thêm số đo vào bảng nếu muốn khít hơn.
 

@@ -158,7 +158,7 @@ function eventScreen({ width = 390, owned = MID, claimed = [], ended = false, he
 <div class="deco burst" style="top:220px"></div>${snow(16, width, 1400)}
 <div class="deco hill" style="height:420px;bottom:0"></div><div class="deco hill2" style="height:340px"></div>
 <header class="hdr" style="${width > 760 ? 'max-width:720px;margin:0 auto;left:0;right:0;padding:0 20px' : ''}"><a class="ib w" href="#" aria-label="Quay lại">${ms('arrow_back')}</a><h1 class="title">Sự kiện Noel</h1><a class="ib w" href="#rules" aria-label="Luật chơi">${ms('help')}</a></header>
-<div class="page notabs wrapc" style="padding-top:82px;gap:18px">
+<div class="page notabs wrapc" style="padding-top:100px;gap:18px">
 ${hero({ ended })}
 <section class="card pad stack" style="gap:12px" aria-label="Bộ sưu tập">
 <div class="row" style="justify-content:space-between"><h2 class="h2">Bộ sưu tập</h2><span class="tag b" style="font-size:14px">${have}/${n} thẻ</span></div>
@@ -381,7 +381,7 @@ ${[148, 96, 66, 44].map((s) => `<div style="display:flex;flex-direction:column;a
   return page('Thẻ Noel 2026 – bộ thẻ, khung, banner', `<div style="width:1640px;display:flex;flex-direction:column;gap:26px;padding:24px;box-sizing:border-box;background:#eaf3ff;font-family:var(--f-body);color:var(--ink)">
 <div><p class="cap">Bộ 8 thẻ Noel 2026 · 5 thường (1★, viền navy) · 2 hiếm (2★, viền tím) · 1 cực hiếm (3★, viền vàng, tia sáng, lấp lánh)</p><div style="display:flex;gap:22px;flex-wrap:wrap">${big}</div></div>
 <div><p class="cap">Trạng thái thẻ</p>${states}<p class="annot" style="max-width:920px;margin-top:12px">Độ hiếm hiển thị bằng <b>số sao + màu viền</b> (không chỉ dựa vào màu). Thẻ chưa có: hình bóng mờ + ổ khoá, vẫn giữ tên và viền độ hiếm để người chơi biết cần săn thẻ nào. Số lượng ở góc phải (x4 = có 4, trong đó 3 thẻ trùng). Chạm thẻ mở bảng chi tiết.</p></div>
-<div><p class="cap">Khung avatar "Noel 2026" (quà mốc 8 thẻ)</p>${frames}<p class="annot" style="max-width:920px;margin-top:12px">Lỗ tròn chính giữa, bán kính trong 188/512 — khớp cách app đặt avatar cho khung do admin tải lên (avatar tròn 78% ở giữa, khung đè lên mép). Dung lượng PNG ≤ 256 KB, đúng quy định bảng <code>avatar_frames</code>.</p></div>
+<div><p class="cap">Khung avatar "Noel 2026" (quà mốc 8 thẻ)</p>${frames}<p class="annot" style="max-width:920px;margin-top:12px">Lỗ tròn chính giữa, mép trong 178/512 — khớp cách app đặt avatar cho khung do admin tải lên (avatar tròn 78% ở giữa, khung đè lên mép). Dung lượng PNG ≤ 256 KB, đúng quy định bảng <code>avatar_frames</code>.</p></div>
 <div><p class="cap">Banner sự kiện</p>${banner}</div>
 </div>`, { width: 1640, previewH: 2000 });
 }

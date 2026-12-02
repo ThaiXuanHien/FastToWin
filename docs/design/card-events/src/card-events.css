@@ -51,8 +51,8 @@
 
 .mrow{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:2px dashed var(--alt2)}
 .mrow:last-child{border-bottom:0}
-.mrow .mi{width:46px;height:46px;flex:none;border-radius:14px;border:2px solid var(--line);background:var(--alt);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
-.mrow .mi b{font:800 20px var(--f-display)}.mrow .mi span{font:700 10px var(--f-body);color:var(--muted)}
+.mrow .mi{width:54px;height:56px;flex:none;border-radius:16px;border:2px solid var(--line);background:var(--alt);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 4px;line-height:1}
+.mrow .mi b{font:800 21px/1 var(--f-display)}.mrow .mi span{font:700 11px/1 var(--f-body);color:var(--muted)}
 .mrow.claim .mi{background:linear-gradient(var(--y1),var(--y2));border-color:#7a3d00}
 .mrow.done .mi{background:#dff8d0;border-color:var(--gd)}
 .mrow .grow{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}

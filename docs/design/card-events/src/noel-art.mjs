@@ -164,7 +164,7 @@ export const NOEL_CARDS = [
   { id: 'noel26_stocking', vi: 'Tất quà đỏ', en: 'Gift Stocking', rarity: 'common', rate: '16,3%', art: stocking },
   { id: 'noel26_twinkle_tree', vi: 'Cây thông lấp lánh', en: 'Twinkle Tree', rarity: 'rare', rate: '8,5%', art: tree },
   { id: 'noel26_reindeer', vi: 'Tuần lộc Tia Chớp', en: 'Lightning Reindeer', rarity: 'rare', rate: '8,5%', art: reindeer },
-  { id: 'noel26_santa_tia', vi: 'Tia Ông Già Noel', en: 'Santa Tia', rarity: 'ultra', rate: '1,5%', art: santaTia },
+  { id: 'noel26_santa_tia', vi: 'Tia Chớp Noel', en: 'Santa Lightning', rarity: 'ultra', rate: '1,5%', art: santaTia },
 ];
 
 let uid = 0;
@@ -186,48 +186,97 @@ export function cardBackSvg(accent = '#ff4f5a', dark = '#8a1a22') {
 </svg>`;
 }
 
-/** Khung avatar "Noel 2026": vòng nguyệt quế thông, quả nhựa ruồi, tuyết, chuông và nơ, dải "2026". 512×512, lỗ tròn giữa. */
+/** Khung avatar "Noel 2026": vòng lá nhựa ruồi hai lớp, viền vàng hạt châu, tuyết có nhũ băng, quả châu treo,
+ * kẹo gậy, chuông, ngôi sao toả sáng, dải "NOEL 2026". 512×512, lỗ tròn giữa (mép trong ~178/512). */
 export function noelFrameSvg(size = 512) {
-  const leaves = [];
-  const n = 30;
-  for (let i = 0; i < n; i++) {
-    const a = (360 / n) * i;
-    const fill = i % 2 ? '#3cc226' : '#2f9e44';
-    const r = i % 2 ? 214 : 224;
-    leaves.push(`<g transform="rotate(${a} 256 256) translate(256 ${256 - r})"><path d="M0 -26 Q20 -8 0 26 Q-20 -8 0 -26 Z" fill="${fill}" stroke="${L}" stroke-width="5" stroke-linejoin="round" transform="rotate(${i % 2 ? 58 : -58})"/><path d="M0 -14 L0 14" stroke="#1f6b14" stroke-width="3" stroke-linecap="round" transform="rotate(${i % 2 ? 58 : -58})" opacity=".55"/></g>`);
-  }
-  const berries = [40, 100, 160, 220, 300].map((a) =>
-    `<g transform="rotate(${a} 256 256)"><circle cx="248" cy="40" r="9" fill="#ff4f5a" stroke="${L}" stroke-width="4"/><circle cx="264" cy="44" r="8" fill="#ff4f5a" stroke="${L}" stroke-width="4"/><circle cx="256" cy="30" r="7.5" fill="#ff4f5a" stroke="${L}" stroke-width="4"/><circle cx="245" cy="37" r="2.6" fill="#fff"/><circle cx="261" cy="41" r="2.4" fill="#fff"/></g>`).join('');
-  const lights = Array.from({ length: 12 }, (_, i) => {
-    const a = (Math.PI * 2 * (i + 0.5)) / 12;
-    const x = 256 + Math.sin(a) * 196, y = 256 - Math.cos(a) * 196;
-    const c = ['#ffe066', '#6ab8ff', '#ff8a7a', '#b48cff'][i % 4];
-    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6.5" fill="${c}" stroke="${L}" stroke-width="3"/>`;
+  const C = 256;
+  const pt = (deg, r) => [C + Math.sin((deg * Math.PI) / 180) * r, C - Math.cos((deg * Math.PI) / 180) * r];
+  const f = (n) => n.toFixed(1);
+  const holly = 'M0 -30 L6 -22 L14 -21 L10 -12 L17 -6 L11 1 L15 10 L7 12 L5 21 L0 30 L-5 21 L-7 12 L-15 10 L-11 1 L-17 -6 L-10 -12 L-14 -21 L-6 -22 Z';
+  const leaf = (deg, r, tilt, light, s = 1) => {
+    const [x, y] = pt(deg, r);
+    const vein = light ? '#1f7a2a' : '#0f5a1f';
+    return `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(deg + tilt)}) scale(${s})"><path d="${holly}" fill="url(#${light ? 'nfLeafL' : 'nfLeafD'})" stroke="${L}" stroke-width="4.5" stroke-linejoin="round"/><path d="M0 -24 L0 24" stroke="${vein}" stroke-width="2.6" stroke-linecap="round"/><path d="M0 -8 L6 -13 M0 4 L-6 -1 M0 14 L5 10" stroke="${vein}" stroke-width="2" stroke-linecap="round" opacity=".7"/><path d="M-4 -18 Q-6 -8 -5 4" stroke="#fff" stroke-width="2.6" stroke-linecap="round" fill="none" opacity="${light ? '.55' : '.3'}"/></g>`;
+  };
+  // lá: lớp sau tối, lớp trước sáng; chừa đỉnh (tuyết) và đáy (dải chữ)
+  let back = '', front = '';
+  for (let d = -130; d <= 130; d += 12) back += leaf(d + 180, 224, 62, false, 1.05);
+  for (let d = -124; d <= 124; d += 12) front += leaf(d + 180, 208, -58, true, 0.92);
+  const berries = (deg) => {
+    const [x, y] = pt(deg, 216);
+    return `<g transform="translate(${f(x)} ${f(y)})">${[[-8, 2, 9], [7, 4, 8.5], [0, -8, 8]].map(([dx, dy, r]) =>
+      `<circle cx="${dx}" cy="${dy}" r="${r}" fill="url(#nfBerry)" stroke="${L}" stroke-width="3.5"/><circle cx="${f(dx - r * 0.35)}" cy="${f(dy - r * 0.35)}" r="${f(r * 0.3)}" fill="#fff" opacity=".9"/>`).join('')}</g>`;
+  };
+  const bauble = (deg, color, dark) => {
+    const [x, y] = pt(deg, 240);
+    return `<g transform="translate(${f(x)} ${f(y)})"><path d="M0 -26 L0 -14" stroke="${L}" stroke-width="3"/><rect x="-6" y="-17" width="12" height="8" rx="2" fill="url(#nfGold)" stroke="${L}" stroke-width="3"/><circle cx="0" cy="2" r="13" fill="${color}" stroke="${L}" stroke-width="4"/><path d="M-11 0 Q0 6 11 0" stroke="${dark}" stroke-width="2.5" fill="none"/><path d="M-9 6 Q0 11 9 6" stroke="#fff" stroke-width="2" fill="none" opacity=".6"/><circle cx="-5" cy="-3" r="3.4" fill="#fff" opacity=".9"/></g>`;
+  };
+  const beads = Array.from({ length: 36 }, (_, i) => {
+    const [x, y] = pt(i * 10 + 5, 186);
+    return `<circle cx="${f(x)}" cy="${f(y)}" r="3.2" fill="#fff8d6" stroke="#a36b00" stroke-width="1.2"/>`;
   }).join('');
+  const lights = Array.from({ length: 10 }, (_, i) => {
+    const [x, y] = pt(70 + i * 24.4, 200);
+    const c = ['#ffe066', '#6ab8ff', '#ff8a7a', '#b48cff', '#8cf35c'][i % 5];
+    return `<circle cx="${f(x)}" cy="${f(y)}" r="9" fill="${c}" opacity=".35"/><circle cx="${f(x)}" cy="${f(y)}" r="5.5" fill="${c}" stroke="${L}" stroke-width="2.5"/><circle cx="${f(x - 1.6)}" cy="${f(y - 1.6)}" r="1.6" fill="#fff"/>`;
+  }).join('');
+  const arc = (r, a0, a1) => { const [x1, y1] = pt(a0, r), [x2, y2] = pt(a1, r); return `M${f(x1)} ${f(y1)} A${r} ${r} 0 0 1 ${f(x2)} ${f(y2)}`; };
+  const lumpAt = [-52, -40, -27, -14, 14, 27, 40, 52];
+  const lumps = lumpAt.map((d, i) => { const [x, y] = pt(d, 234); return `<circle cx="${f(x)}" cy="${f(y)}" r="${i % 2 ? 15 : 18}" fill="#fff" stroke="${L}" stroke-width="5"/>`; }).join('');
+  const lumpsFill = lumpAt.map((d, i) => { const [x, y] = pt(d, 234); return `<circle cx="${f(x)}" cy="${f(y)}" r="${(i % 2 ? 15 : 18) - 2.5}" fill="#fff"/>`; }).join('');
+  const icicles = [-46, -34, -20, 20, 34, 46].map((d, i) => {
+    const [xt, yt] = pt(d, 186 + (i % 2 ? 4 : 0));
+    const [xl, yl] = pt(d - 3, 199), [xr, yr] = pt(d + 3, 199);
+    return `<path d="M${f(xl)} ${f(yl)} L${f(xt)} ${f(yt)} L${f(xr)} ${f(yr)} Z" fill="#dff3ff" stroke="${L}" stroke-width="3" stroke-linejoin="round"/>`;
+  }).join('');
+  const glints = [[96, 70, 9], [416, 80, 8], [30, 252, 8], [482, 236, 9], [64, 392, 7], [450, 396, 7]].map(([x, y, r]) => sparkle(x, y, r, '#fff')).join('');
+  const cane = (x, y, rot, sc) => {
+    const p = 'M0 46 L0 -10 Q0 -30 18 -30 Q36 -30 36 -12';
+    return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${sc} ${Math.abs(sc)})"><path d="${p}" fill="none" stroke="${L}" stroke-width="17" stroke-linecap="round"/><path d="${p}" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/><path d="${p}" fill="none" stroke="#ff4f5a" stroke-width="10" stroke-dasharray="6 7"/></g>`;
+  };
+  const bell = (x, rot) => `<g transform="translate(${x} 408) rotate(${rot})"><path d="M0 -28 Q-25 -28 -27 4 Q-27 20 -38 29 Q-38 38 0 38 Q38 38 38 29 Q27 20 27 4 Q25 -28 0 -28 Z" fill="url(#nfGold)" stroke="${L}" stroke-width="5" stroke-linejoin="round"/><path d="M-30 30 Q0 24 30 30" stroke="#a36b00" stroke-width="3" fill="none"/><path d="M-20 -6 Q0 -2 20 -6" stroke="#a36b00" stroke-width="2.5" fill="none" opacity=".6"/><circle cx="0" cy="42" r="8" fill="#ffc928" stroke="${L}" stroke-width="4"/><path d="M-13 -15 Q-17 -2 -17 13" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none" opacity=".75"/><circle cx="0" cy="-30" r="6" fill="#ff4f5a" stroke="${L}" stroke-width="3.5"/></g>`;
+  const [s1x, s1y] = pt(-44, 230), [s2x, s2y] = pt(-6, 230), [s3x, s3y] = pt(6, 230), [s4x, s4y] = pt(44, 230);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="${size}" height="${size}" aria-hidden="true" style="display:block;overflow:visible">
 <defs>
-<linearGradient id="nfGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3a6"/><stop offset=".5" stop-color="#ffc928"/><stop offset="1" stop-color="#e09a00"/></linearGradient>
-<linearGradient id="nfRed" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a7a"/><stop offset="1" stop-color="#e5323f"/></linearGradient>
+<linearGradient id="nfGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6c2"/><stop offset=".45" stop-color="#ffc928"/><stop offset="1" stop-color="#d98a00"/></linearGradient>
+<linearGradient id="nfRing" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3a6"/><stop offset=".5" stop-color="#f0b400"/><stop offset="1" stop-color="#ffe066"/></linearGradient>
+<linearGradient id="nfRed" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a7a"/><stop offset=".55" stop-color="#ff4f5a"/><stop offset="1" stop-color="#d42a38"/></linearGradient>
+<linearGradient id="nfLeafL" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9cf08f"/><stop offset=".5" stop-color="#3cc226"/><stop offset="1" stop-color="#27962f"/></linearGradient>
+<linearGradient id="nfLeafD" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4fc64a"/><stop offset="1" stop-color="#1f7a2a"/></linearGradient>
+<radialGradient id="nfBerry" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#ffb3a8"/><stop offset=".45" stop-color="#ff3b4a"/><stop offset="1" stop-color="#b0182a"/></radialGradient>
+<radialGradient id="nfHalo" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff5b0"/><stop offset=".6" stop-color="#ffe066" stop-opacity=".5"/><stop offset="1" stop-color="#ffe066" stop-opacity="0"/></radialGradient>
 </defs>
-<circle cx="256" cy="256" r="208" fill="none" stroke="${L}" stroke-width="44"/>
-<circle cx="256" cy="256" r="208" fill="none" stroke="#2f9e44" stroke-width="34"/>
-<circle cx="256" cy="256" r="196" fill="none" stroke="#1f6b14" stroke-width="5" opacity=".5"/>
-${leaves.join('')}
-<circle cx="256" cy="256" r="188" fill="none" stroke="${L}" stroke-width="6"/>
+<circle cx="256" cy="256" r="212" fill="none" stroke="${L}" stroke-width="54"/>
+<circle cx="256" cy="256" r="212" fill="none" stroke="#1f7a2a" stroke-width="44"/>
+<circle cx="256" cy="256" r="226" fill="none" stroke="#2f9e44" stroke-width="10" opacity=".8"/>
+${back}
+${front}
+<circle cx="256" cy="256" r="186" fill="none" stroke="${L}" stroke-width="16"/>
+<circle cx="256" cy="256" r="186" fill="none" stroke="url(#nfRing)" stroke-width="9"/>
+${beads}
 ${lights}
-${berries}
-<path d="M85.8 123.0 A216 216 0 0 1 426.2 123.0" fill="none" stroke="${L}" stroke-width="44" stroke-linecap="round"/>
-<circle cx="130.0" cy="105.9" r="11" fill="#fff" stroke="${L}" stroke-width="5"/><circle cx="176.3" cy="76.9" r="9" fill="#fff" stroke="${L}" stroke-width="5"/><circle cx="228.7" cy="61.9" r="11" fill="#fff" stroke="${L}" stroke-width="5"/><circle cx="290.0" cy="63.0" r="9" fill="#fff" stroke="${L}" stroke-width="5"/><circle cx="341.9" cy="79.8" r="11" fill="#fff" stroke="${L}" stroke-width="5"/><circle cx="387.1" cy="110.3" r="9" fill="#fff" stroke="${L}" stroke-width="5"/>
-<path d="M85.8 123.0 A216 216 0 0 1 426.2 123.0" fill="none" stroke="#fff" stroke-width="34" stroke-linecap="round"/>
-<path d="M81.1 119.3 A222 222 0 0 1 430.9 119.3" fill="none" stroke="#dbe9fb" stroke-width="6" stroke-linecap="round" stroke-dasharray="40 26"/>
-<path d="M256 4 l15 30 l33 5 l-24 23 l6 33 l-30 -16 l-30 16 l6 -33 l-24 -23 l33 -5 Z" fill="url(#nfGold)" stroke="${L}" stroke-width="6" stroke-linejoin="round"/>
-<path d="M246 34 l-8 16" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".8"/>
-<g transform="translate(98 404) rotate(22)"><path d="M0 -26 Q-24 -26 -26 4 Q-26 20 -36 28 Q-36 36 0 36 Q36 36 36 28 Q26 20 26 4 Q24 -26 0 -26 Z" fill="url(#nfGold)" stroke="${L}" stroke-width="5" stroke-linejoin="round"/><circle cx="0" cy="40" r="8" fill="#ffc928" stroke="${L}" stroke-width="4"/><path d="M-12 -14 Q-16 -2 -16 12" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none" opacity=".7"/></g><g transform="translate(414 404) rotate(-22)"><path d="M0 -26 Q-24 -26 -26 4 Q-26 20 -36 28 Q-36 36 0 36 Q36 36 36 28 Q26 20 26 4 Q24 -26 0 -26 Z" fill="url(#nfGold)" stroke="${L}" stroke-width="5" stroke-linejoin="round"/><circle cx="0" cy="40" r="8" fill="#ffc928" stroke="${L}" stroke-width="4"/><path d="M-12 -14 Q-16 -2 -16 12" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none" opacity=".7"/></g>
-<path d="M150 430 L362 430 L382 462 L362 494 L150 494 L130 462 Z" fill="url(#nfRed)" stroke="${L}" stroke-width="6" stroke-linejoin="round"/>
-<path d="M150 430 L130 462 L150 494 L112 494 L124 462 L104 430 Z" fill="#c0202c" stroke="${L}" stroke-width="5" stroke-linejoin="round" transform="translate(-6 0)"/>
-<path d="M362 430 L382 462 L362 494 L400 494 L388 462 L408 430 Z" fill="#c0202c" stroke="${L}" stroke-width="5" stroke-linejoin="round" transform="translate(6 0)"/>
-<path d="M156 440 L356 440" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".45"/>
-<text x="256" y="481" text-anchor="middle" font-family="'Baloo 2',system-ui,sans-serif" font-weight="800" font-size="46" fill="#fff" stroke="#8a1a22" stroke-width="10" stroke-linejoin="round" paint-order="stroke" letter-spacing="1">NOEL 2026</text>
+${[84, 276, 150, 210, 120, 240].map(berries).join('')}
+${bauble(114, '#2a7de0', '#0d3a7a')}${bauble(246, '#7a4dff', '#3a1a8a')}${bauble(278, '#ff4f5a', '#8a1a22')}${bauble(82, '#3cc226', '#1f6b14')}
+<path d="${arc(222, -58, 58)}" fill="none" stroke="${L}" stroke-width="44" stroke-linecap="round"/>
+${lumps}
+<path d="${arc(222, -58, 58)}" fill="none" stroke="#fff" stroke-width="34" stroke-linecap="round"/>
+${lumpsFill}
+<path d="M${f(s1x)} ${f(s1y)} A230 230 0 0 1 ${f(s2x)} ${f(s2y)} M${f(s3x)} ${f(s3y)} A230 230 0 0 1 ${f(s4x)} ${f(s4y)}" fill="none" stroke="#dbe9fb" stroke-width="5" stroke-linecap="round"/>
+${icicles}
+<circle cx="256" cy="48" r="64" fill="url(#nfHalo)"/>
+<g stroke="#ffe066" stroke-width="5" stroke-linecap="round"><path d="M256 -4 V6 M210 20 L218 28 M302 20 L294 28 M198 56 H210 M314 56 H302"/></g>
+<path d="M256 10 l15 30 l33 5 l-24 23 l6 33 l-30 -16 l-30 16 l6 -33 l-24 -23 l33 -5 Z" fill="url(#nfGold)" stroke="${L}" stroke-width="6" stroke-linejoin="round"/>
+<path d="M256 32 l7 14 l15 2 l-11 10 l3 15 l-14 -7 l-14 7 l3 -15 l-11 -10 l15 -2 Z" fill="#fff3a6" opacity=".8"/>
+<path d="M244 40 l-7 13" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+${cane(30, 318, -18, 0.62)}${cane(482, 318, 18, -0.62)}
+${bell(102, 22)}${bell(410, -22)}
+<path d="M150 432 L362 432 L382 464 L362 496 L150 496 L130 464 Z" fill="url(#nfRed)" stroke="${L}" stroke-width="6" stroke-linejoin="round"/>
+<path d="M150 432 L130 464 L150 496 L112 496 L124 464 L104 432 Z" fill="#c0202c" stroke="${L}" stroke-width="5" stroke-linejoin="round" transform="translate(-6 0)"/>
+<path d="M362 432 L382 464 L362 496 L400 496 L388 464 L408 432 Z" fill="#c0202c" stroke="${L}" stroke-width="5" stroke-linejoin="round" transform="translate(6 0)"/>
+<path d="M156 442 L356 442" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".45"/>
+<path d="M146 487 L366 487" stroke="#a01826" stroke-width="3" stroke-linecap="round" opacity=".5"/>
+<text x="256" y="483" text-anchor="middle" font-family="'Baloo 2',system-ui,sans-serif" font-weight="800" font-size="44" fill="#fff" stroke="#8a1a22" stroke-width="10" stroke-linejoin="round" paint-order="stroke" letter-spacing="1">NOEL 2026</text>
+${glints}
 </svg>`;
 }
 
