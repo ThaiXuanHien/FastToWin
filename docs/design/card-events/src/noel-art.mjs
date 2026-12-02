@@ -273,11 +273,9 @@ ${icicles}
 ${cane(30, 318, -18, 0.62)}${cane(482, 318, 18, -0.62)}
 <path d="M156 446 L90 446 L108 473 L90 500 L156 500 Z" fill="#d42a38" stroke="${L}" stroke-width="5" stroke-linejoin="round"/>
 <path d="M356 446 L422 446 L404 473 L422 500 L356 500 Z" fill="#d42a38" stroke="${L}" stroke-width="5" stroke-linejoin="round"/>
-<path d="M98 454 L148 454 M364 454 L414 454" stroke="#ff8a7a" stroke-width="3.5" stroke-linecap="round" opacity=".7"/>
 <path d="M136 486 L154 500 L154 486 Z M376 486 L358 500 L358 486 Z" fill="#8a1a22" stroke="${L}" stroke-width="4" stroke-linejoin="round"/>
 ${bell(88, 392, 26)}${bell(424, 392, -26)}
 <path d="M136 432 Q256 421 376 432 L376 488 Q256 477 136 488 Z" fill="url(#nfRed)" stroke="${L}" stroke-width="6" stroke-linejoin="round"/>
-<path d="M146 442 Q256 432 366 442" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".45"/>
 <text x="256" y="467" text-anchor="middle" font-family="'Baloo 2',system-ui,sans-serif" font-weight="800" font-size="37" fill="#fff" stroke="#8a1a22" stroke-width="8" stroke-linejoin="round" paint-order="stroke" letter-spacing="1">NOEL 2026</text>
 ${glints}
 </svg>`;
