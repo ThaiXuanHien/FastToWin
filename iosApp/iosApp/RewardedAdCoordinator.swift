@@ -97,10 +97,11 @@ final class RewardedAdCoordinator: NSObject, IosRewardedAdHost {
             self.loadedAd = nil
             // Only the opaque, single-use server nonce. No user identifier is sent to Google.
             let options = ServerSideVerificationOptions()
-            options.customRewardString = customData
+            options.customRewardText = customData
             ad.serverSideVerificationOptions = options
-            let presentation = RewardedPresentation(token: token, ad: ad) { [weak self] finished in
-                if self?.presentation === finished { self?.presentation = nil }
+            let presentation = RewardedPresentation(token: token, ad: ad) { finished in
+                let coordinator = RewardedAdCoordinator.shared
+                if coordinator.presentation === finished { coordinator.presentation = nil }
             }
             self.presentation = presentation
             ad.fullScreenContentDelegate = presentation

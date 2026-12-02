@@ -10,7 +10,7 @@ Code is in place with ads **DISABLED by default** in every build. Nothing in AdM
 
 | Layer | File | Role |
 | --- | --- | --- |
-| Swift host | `iosApp/iosApp/RewardedAdCoordinator.swift` | Google Mobile Ads 13.x + UMP 3.x (SPM). Consent update/form, SDK start, load, present with SSV `customRewardString`, privacy options form |
+| Swift host | `iosApp/iosApp/RewardedAdCoordinator.swift` | Google Mobile Ads 13.x + UMP 3.x (SPM). Consent update/form, SDK start, load, present with SSV `customRewardText`, privacy options form |
 | Bridge | `shared/src/iosMain/.../IosRewardedAdBridge.kt` | `IosRewardedAdHost` protocol implemented in Swift; token-based replies on the main thread |
 | Driver | `shared/src/iosMain/.../IosRewardedAdDriver.kt` | Same policy as Android: age gate → UMP → `canRequestAds` → start → load → server session → show |
 | Gateway | `shared/src/iosMain/.../RewardedAds.ios.kt` | `VerifiedRewardedAdGateway` (shared with Android) + Settings privacy options + age dialog |
