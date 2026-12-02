@@ -287,7 +287,8 @@ class PostgresLeaderboardRepository(
             JOIN users u ON u.id = c.user_id
             JOIN profiles p ON p.user_id = c.user_id
             LEFT JOIN player_stats s ON s.user_id = c.user_id
-            WHERE u.status = 'ACTIVE'
+            -- Internal test accounts never appear on another player's board; the viewer always sees themself.
+            WHERE u.status = 'ACTIVE' AND (NOT u.is_test_account OR u.id = ?)
             ORDER BY rank
             LIMIT $MAX_FRIEND_LEADERBOARD_SIZE
             """.trimIndent()
@@ -296,6 +297,7 @@ class PostgresLeaderboardRepository(
             statement.setObject(2, currentPlayerId)
             statement.setObject(3, currentPlayerId)
             statement.setObject(4, currentPlayerId)
+            statement.setObject(5, currentPlayerId)
             statement.executeQuery().use { result ->
                 buildList {
                     while (result.next()) add(
@@ -384,16 +386,21 @@ class PostgresLeaderboardRepository(
                 SELECT c.id, c.name, c.logo_id, c.level, c.experience_points,
                        (SELECT l.revision::text FROM clan_logos l WHERE l.clan_id = c.id AND (l.object_key IS NOT NULL OR l.legacy_data IS NOT NULL)) AS logo_revision,
                        c.donated_gold, c.donated_gems, c.level_reached_at,
-                       COUNT(m.user_id) AS member_count,
-                       COALESCE(SUM(ps.elo_rating), 0) AS total_elo
+                       COUNT(m.user_id) FILTER (WHERE NOT mu.is_test_account) AS member_count,
+                       COALESCE(SUM(ps.elo_rating), 0) AS total_elo,
+                       COALESCE(BOOL_OR(mu.is_test_account), FALSE)
+                           AND NOT COALESCE(BOOL_OR(NOT mu.is_test_account), FALSE) AS test_only
                 FROM clans c
                 LEFT JOIN clan_members m ON m.clan_id = c.id
-                LEFT JOIN player_stats ps ON ps.user_id = m.user_id
+                LEFT JOIN users mu ON mu.id = m.user_id
+                -- Internal test members neither count nor add rating; clans made only of them are not ranked.
+                LEFT JOIN player_stats ps ON ps.user_id = m.user_id AND NOT mu.is_test_account
                 GROUP BY c.id
             ),
             ranked AS (
                 SELECT *, ROW_NUMBER() OVER (ORDER BY ${metric.orderBy}) AS rank
                 FROM clan_stats
+                WHERE NOT test_only
             )
             SELECT * FROM ranked
             WHERE rank <= ? OR id = ?
