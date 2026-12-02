@@ -12,7 +12,9 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.sql.Connection
+import java.sql.Timestamp
 import java.util.Base64
+import java.util.UUID
 import javax.imageio.ImageIO
 import javax.imageio.stream.MemoryCacheImageInputStream
 import javax.imageio.stream.MemoryCacheImageOutputStream
@@ -128,3 +130,26 @@ internal fun Connection.loadAvatarFrameImage(id: String): ByteArray? =
         statement.setString(1, id)
         statement.executeQuery().use { rows -> if (rows.next()) rows.getBytes(1) else null }
     }
+
+/**
+ * Grants an admin-created avatar frame (`avatar_frames`, V87) to a player inside the caller's
+ * transaction. Admin frames are only unlocked by a `player_cosmetics` receipt; built-in frames keep
+ * their progress-based unlock rules and are rejected here. Returns true when a new receipt was written.
+ */
+fun Connection.grantAvatarFrame(userId: UUID, frameId: String, acquiredAtMillis: Long = System.currentTimeMillis()): Boolean {
+    val known = frameId !in builtInAvatarFrames && isValidAvatarFrameId(frameId) &&
+        prepareStatement("SELECT 1 FROM avatar_frames WHERE id = ? FOR SHARE").use { statement ->
+            statement.setString(1, frameId)
+            statement.executeQuery().use { it.next() }
+        }
+    require(known) { "Unknown avatar frame." }
+    return prepareStatement("""
+        INSERT INTO player_cosmetics(user_id, cosmetic_id, cosmetic_type, acquired_at)
+        VALUES (?, ?, 'FRAME', ?) ON CONFLICT (user_id, cosmetic_id) DO NOTHING
+    """.trimIndent()).use { statement ->
+        statement.setObject(1, userId)
+        statement.setString(2, frameId)
+        statement.setTimestamp(3, Timestamp(acquiredAtMillis))
+        statement.executeUpdate() == 1
+    }
+}
