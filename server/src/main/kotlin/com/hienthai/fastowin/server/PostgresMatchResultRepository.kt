@@ -1,5 +1,6 @@
 package com.hienthai.fastowin.server
 
+import com.hienthai.fastowin.server.cardevents.JdbcCardEventStore
 import com.hienthai.fastowin.server.missions.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -29,6 +30,7 @@ class PostgresMatchResultRepository(
                     unlockAchievements(connection, match)
                     updateMissions(connection, match)
                     if (match.matchType == MatchType.RANKED) updateClanTrophies(connection, match)
+                    JdbcCardEventStore(connection).isolated("match ${match.matchId}") { recordMatch(match, match.tournamentMatch) }
                 }
                 connection.commit()
             } catch (error: Throwable) {

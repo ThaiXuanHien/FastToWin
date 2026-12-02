@@ -39,6 +39,7 @@ data class DatabaseSettings(
 class DatabaseRuntime private constructor(
     val clanRaceRepository: com.hienthai.fastowin.server.clanrace.PostgresClanRaceRepository,
     val missionRepository: com.hienthai.fastowin.server.missions.PostgresMissionRepository,
+    val cardEventRepository: com.hienthai.fastowin.server.cardevents.PostgresCardEventRepository,
     val adMobRepository: com.hienthai.fastowin.server.ads.PostgresAdMobRepository,
     val moderationRepository: com.hienthai.fastowin.server.moderation.PostgresModerationRepository,
     val avatarRepository: com.hienthai.fastowin.server.avatars.PostgresAvatarRepository,
@@ -119,6 +120,7 @@ class DatabaseRuntime private constructor(
                 return DatabaseRuntime(
                     clanRaceRepository = com.hienthai.fastowin.server.clanrace.PostgresClanRaceRepository(dataSource),
                     missionRepository = com.hienthai.fastowin.server.missions.PostgresMissionRepository(dataSource),
+                    cardEventRepository = com.hienthai.fastowin.server.cardevents.PostgresCardEventRepository(dataSource),
                     adMobRepository = com.hienthai.fastowin.server.ads.PostgresAdMobRepository(dataSource),
                     moderationRepository = com.hienthai.fastowin.server.moderation.PostgresModerationRepository(dataSource),
                     avatarRepository = com.hienthai.fastowin.server.avatars.PostgresAvatarRepository(dataSource),

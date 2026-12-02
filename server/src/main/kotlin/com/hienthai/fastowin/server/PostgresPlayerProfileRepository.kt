@@ -6,6 +6,7 @@ import com.hienthai.fastowin.server.avatars.builtInAvatarFrames
 import com.hienthai.fastowin.server.avatars.loadAvatarFrameDefinitions
 import com.hienthai.fastowin.server.titles.builtInTitles
 import com.hienthai.fastowin.server.titles.loadManagedTitles
+import com.hienthai.fastowin.server.cardevents.JdbcCardEventStore
 import com.hienthai.fastowin.server.missions.*
 
 import com.hienthai.fastowin.protocol.MatchHistoryOutcome
@@ -1111,6 +1112,9 @@ class PostgresPlayerProfileRepository(
                             xp = decision.rewardXp
                         )
                         JdbcMissionStore(connection).record(MissionProgressEvent("check-in:$today",playerId,clock.millis(),checkIn=true))
+                        JdbcCardEventStore(connection).isolated("check-in $playerId $today") {
+                            recordCheckIn(playerId, today.toString(), clock.millis())
+                        }
                         val occurredAt = clock.instant()
                         grantNewAchievements(
                             connection = connection,
