@@ -80,8 +80,11 @@ class TitleRoutesTest {
         val listed = client.get(admin) { header(HttpHeaders.Cookie, "$ADMIN_COOKIE=${owner.token}") }.bodyAsText()
         assertTrue(listed.contains("\"version\":2"))
         val audit = runBlocking { fixture.service.audit(owner.token, PageRequest()) }.items.filter { it.action.startsWith("TITLE_") }
-        assertEquals(listOf("TITLE_UPDATE", "TITLE_CREATE"), audit.map { it.action })
-        assertEquals("Rename", audit.first().reason)
+        // Entries written in the same millisecond have no defined order, so compare by action.
+        assertEquals(setOf("TITLE_UPDATE", "TITLE_CREATE"), audit.map { it.action }.toSet())
+        assertEquals(2, audit.size)
+        assertEquals("Rename", audit.single { it.action == "TITLE_UPDATE" }.reason)
+        assertEquals("Private reason", audit.single { it.action == "TITLE_CREATE" }.reason)
     }
 
     @Test

@@ -193,11 +193,13 @@ jobs:
             status=$?
           fi
 
-          if ! grep -Fq "could not resolve plugin artifact 'org.gradle.toolchains.foojay-resolver-convention:" "$log"; then
+          # Retry only transient repository failures (Foojay plugin, or the Plugin Portal briefly
+          # missing build classpath artifacts such as kotlin-stdlib); real test failures still fail.
+          if ! grep -Eq "could not resolve plugin artifact 'org.gradle.toolchains.foojay-resolver-convention:|Could not resolve all artifacts for configuration 'classpath'" "$log"; then
             exit "$status"
           fi
 
-          echo '::warning::Gradle could not resolve the Foojay plugin. Retrying screenshot validation once.'
+          echo '::warning::Gradle could not resolve build dependencies. Retrying screenshot validation once.'
           sleep 5
           ./gradlew "${args[@]}" --refresh-dependencies
 
