@@ -13,6 +13,16 @@ on:
         description: 'App version shown in TestFlight (CFBundleShortVersionString)'
         required: true
         default: '1.0'
+      admob_mode:
+        description: 'Rewarded ads: DISABLED (default), DEMO (Google sample ads), TEST (own unit on registered test devices), LIVE'
+        required: true
+        default: DISABLED
+        type: choice
+        options: [DISABLED, DEMO, TEST, LIVE]
+      admob_debug_geography_eea:
+        description: 'TEST/DEMO only: force the UMP consent form as if in the EEA'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -86,8 +96,35 @@ jobs:
           security find-identity -v -p codesigning "$keychain"
 
       - name: Archive release build
+        env:
+          ADMOB_MODE: ${{ inputs.admob_mode }}
+          ADMOB_DEBUG_EEA: ${{ inputs.admob_debug_geography_eea }}
+          # Public AdMob IDs for the iOS app, kept as repository variables (not secrets).
+          ADMOB_IOS_APP_ID: ${{ vars.ADMOB_IOS_APP_ID }}
+          ADMOB_IOS_AD_UNIT_ID: ${{ vars.ADMOB_IOS_AD_UNIT_ID }}
+          ADMOB_IOS_TEST_DEVICE_IDS: ${{ vars.ADMOB_IOS_TEST_DEVICE_IDS }}
         run: |
           chmod +x gradlew
+          admob_settings=("FASTTOWIN_ADMOB_MODE=$ADMOB_MODE")
+          case "$ADMOB_MODE" in
+            DEMO)
+              admob_settings+=("FASTTOWIN_ADMOB_APP_ID=ca-app-pub-3940256099942544~1458002511"
+                "FASTTOWIN_ADMOB_IOS_AD_UNIT_ID=ca-app-pub-3940256099942544/1712485313") ;;
+            TEST|LIVE)
+              if [ -z "$ADMOB_IOS_APP_ID" ] || [ -z "$ADMOB_IOS_AD_UNIT_ID" ]; then
+                echo "::error::Set repository variables ADMOB_IOS_APP_ID and ADMOB_IOS_AD_UNIT_ID for $ADMOB_MODE."; exit 1
+              fi
+              admob_settings+=("FASTTOWIN_ADMOB_APP_ID=$ADMOB_IOS_APP_ID" "FASTTOWIN_ADMOB_IOS_AD_UNIT_ID=$ADMOB_IOS_AD_UNIT_ID") ;;
+          esac
+          if [ "$ADMOB_MODE" = "TEST" ]; then
+            if [ -z "$ADMOB_IOS_TEST_DEVICE_IDS" ]; then
+              echo "::error::TEST needs repository variable ADMOB_IOS_TEST_DEVICE_IDS (comma-separated SDK test device IDs)."; exit 1
+            fi
+            admob_settings+=("FASTTOWIN_ADMOB_TEST_DEVICE_IDS=$ADMOB_IOS_TEST_DEVICE_IDS")
+          fi
+          if [ "$ADMOB_MODE" != "LIVE" ] && [ "$ADMOB_DEBUG_EEA" = "true" ]; then
+            admob_settings+=("FASTTOWIN_ADMOB_DEBUG_GEOGRAPHY=EEA")
+          fi
           xcodebuild archive \
             -project iosApp/iosApp.xcodeproj \
             -scheme iosApp \
@@ -101,7 +138,8 @@ jobs:
             DEVELOPMENT_TEAM="$TEAM_ID" \
             CODE_SIGN_STYLE=Automatic \
             MARKETING_VERSION="${{ inputs.marketing_version }}" \
-            CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            "${admob_settings[@]}"
 
       - name: Verify iOS SDK in the release archive
         run: |

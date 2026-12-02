@@ -80,6 +80,23 @@ class PostgresAdMobRepositoryTest {
             assertEquals(RewardedAdSessionStatus.GRANTED, service.status(owner, session.sessionId)?.status)
         }
     }
+    @Test fun `SQL iOS session persists its provider and grants under ADMOB_IOS`() = runTest {
+        database { source, owner, _ ->
+            val f = AdMobFixture(); val quota = PostgresPlayQuotaRepository(source)
+            val iosUnit = "ca-app-pub-1234567890123456/2222222222"
+            val service = AdMobService(AdMobConfiguration(f.unit, iosUnit), PostgresAdMobRepository(source), quota, f.verifier, { f.now }, rewardedAdAvailability = configuredRewardedAdAvailability("prod", true))
+            val session = service.prepare(owner, "sql-ios", RewardedAdPlatform.IOS)
+            assertEquals(iosUnit, session.adUnitId)
+            assertEquals(RewardedAdProvider.ADMOB_IOS, PostgresAdMobRepository(source).find(owner, session.sessionId)?.provider)
+            service.callback(f.signed(session.customData, unit = "2222222222"))
+            assertEquals(12, service.status(owner, session.sessionId)?.quota?.remainingMatches)
+            val provider = source.connection.use { c -> c.prepareStatement("SELECT provider FROM rewarded_ad_grants WHERE user_id=?").use {
+                it.setObject(1, UUID.fromString(owner)); it.executeQuery().use { r -> r.next(); r.getString(1) }
+            } }
+            assertEquals("ADMOB_IOS", provider)
+            assertNotNull(AdMobRewardedAdVerifier(PostgresAdMobRepository(source)).verify(owner, RewardedAdProvider.ADMOB_IOS, "abcdef1234", session.sessionId))
+        }
+    }
     private fun count(source: HikariDataSource, table: String, user: String): Int = source.connection.use { c ->
         c.prepareStatement("SELECT count(*) FROM $table WHERE user_id=?").use { s ->
             s.setObject(1, UUID.fromString(user)); s.executeQuery().use { r -> r.next(); r.getInt(1) }

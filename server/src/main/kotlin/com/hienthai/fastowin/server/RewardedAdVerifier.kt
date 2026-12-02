@@ -49,7 +49,7 @@ fun configuredRewardedAdVerifier(environment: String, adMob: RewardedAdVerifier?
     val fallback = if (environment == "dev") DevRewardedAdVerifier() else RejectingRewardedAdVerifier
     if (adMob == null) return fallback
     return RewardedAdVerifier { userId, provider, transactionId, proof ->
-        if (provider == RewardedAdProvider.ADMOB_ANDROID) adMob.verify(userId, provider, transactionId, proof)
+        if (provider in com.hienthai.fastowin.server.ads.ADMOB_PROVIDERS) adMob.verify(userId, provider, transactionId, proof)
         else fallback.verify(userId, provider, transactionId, proof)
     }
 }

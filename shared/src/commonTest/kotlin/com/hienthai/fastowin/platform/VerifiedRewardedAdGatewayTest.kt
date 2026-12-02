@@ -20,11 +20,12 @@ class VerifiedRewardedAdGatewayTest {
         var preparedView = pending
         var checked = 0
         var next = pending
-        override suspend fun prepare(requestId: String): RewardedAdSessionView { prepared++; return preparedView }
+        var platforms = mutableListOf<RewardedAdPlatform>()
+        override suspend fun prepare(requestId: String, platform: RewardedAdPlatform): RewardedAdSessionView { prepared++; platforms += platform; return preparedView }
         override suspend fun status(sessionId: String): RewardedAdSessionView { checked++; return next }
         override fun close() = Unit
     }
-    private class Driver : RewardedAdDriver {
+    private class Driver(override val platform: RewardedAdPlatform = RewardedAdPlatform.ANDROID) : RewardedAdDriver {
         var authorization = RewardedAdAuthorization.ALLOWED
         var shown = 0
         var available = true
@@ -69,6 +70,22 @@ class VerifiedRewardedAdGatewayTest {
         assertNull(gateway.state.value.presentationOutcome)
         assertEquals(listOf(com.hienthai.fastowin.localization.TextKey.RewardedAdGranted), rewardedAdFeedback(gateway.state.value).map { it.key })
         gateway.close()
+    }
+    @Test fun `iOS driver prepares an iOS session and emits an ADMOB_IOS receipt`() = runTest {
+        val api = Api(); val driver = Driver(RewardedAdPlatform.IOS); val gateway = gateway(api, driver)
+        val receipts = mutableListOf<RewardedAdReceipt>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { gateway.receipts.toList(receipts) }
+        gateway.configure(RewardedAdAvailability.MOBILE_PRODUCTION); gateway.show("owner"); runCurrent()
+        assertEquals(listOf(RewardedAdPlatform.IOS), api.platforms)
+        api.next = pending.copy(status = RewardedAdSessionStatus.GRANTED, providerTransactionId = "verified", quota = PlayQuotaSnapshot("2026-12-02", nextResetAtEpochMillis = 999999))
+        driver.outcome.complete(RewardedAdShowResult.EARNED); runCurrent(); advanceTimeBy(1000); runCurrent()
+        assertEquals(listOf(RewardedAdProvider.ADMOB_IOS), receipts.map { it.provider })
+        gateway.close()
+    }
+    @Test fun `demo mode accepts only Google's Android or iOS sample pairs`() {
+        assertTrue(RewardedAdConfiguration(RewardedAdMode.DEMO, RewardedAdConfiguration.IOS_DEMO_APP_ID, RewardedAdConfiguration.IOS_DEMO_UNIT_ID).canRequest)
+        assertTrue(RewardedAdConfiguration(RewardedAdMode.DEMO, RewardedAdConfiguration.DEMO_APP_ID, RewardedAdConfiguration.DEMO_UNIT_ID).canRequest)
+        assertFalse(RewardedAdConfiguration(RewardedAdMode.DEMO, RewardedAdConfiguration.IOS_DEMO_APP_ID, RewardedAdConfiguration.DEMO_UNIT_ID).canRequest)
     }
     @Test fun `becoming available clears initial unavailable error`() = runTest {
         val gateway = gateway(Api(), Driver())

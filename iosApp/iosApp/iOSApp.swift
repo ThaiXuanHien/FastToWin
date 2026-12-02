@@ -130,6 +130,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, MessagingDelegate, UNU
         PushNotificationCoordinator.shared.start()
         // Install before Compose creates the billing gateway; also starts Transaction.updates.
         StoreKitCoordinator.shared.start()
+        // Registers the AdMob host only; the SDK starts after the age gate and UMP consent.
+        RewardedAdCoordinator.shared.install()
         return true
     }
 

@@ -22,7 +22,8 @@ fun Route.adMobRoutes(service: AdMobService?, auth: AuthenticationService, limit
         val user = call.adMobPlayer(auth)
         call.adMobLimit(limiter, "admob-prepare-user", user, policies.adMobPreparePerPlayer)
         val configured = service ?: throw AdMobUnavailable()
-        call.respond(configured.prepare(user, call.adMobBody().requestId))
+        val body = call.adMobBody()
+        call.respond(configured.prepare(user, body.requestId, body.platform))
     } }
     get("/api/rewarded-ads/sessions/{id}") { call.adMobResponse {
         call.adMobLimit(limiter, "admob-status-ip", call.request.origin.remoteHost, policies.adMobStatusPerIp)

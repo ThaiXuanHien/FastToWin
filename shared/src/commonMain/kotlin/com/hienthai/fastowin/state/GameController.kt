@@ -2729,7 +2729,7 @@ class GameController private constructor(
     fun claimRewardedAdBonus(receipt: RewardedAdReceipt): Boolean {
         if (accountDisplayName == null || !scope.isActive) return false
         pendingRewardedAdClaim?.let { return it.receipt == receipt }
-        val pending = if (receipt.provider == RewardedAdProvider.ADMOB_ANDROID) {
+        val pending = if (receipt.provider == RewardedAdProvider.ADMOB_ANDROID || receipt.provider == RewardedAdProvider.ADMOB_IOS) {
             PendingRewardedAdClaim(receipt, playerId).also { pendingRewardedAdClaim = it }
         } else null
         _uiState.update {

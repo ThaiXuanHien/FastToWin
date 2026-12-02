@@ -2,7 +2,12 @@ package com.hienthai.fastowin.protocol
 
 import kotlinx.serialization.Serializable
 
-@Serializable data class RewardedAdSessionRequest(val requestId: String)
+/** Older Android clients omit the platform, so it defaults to Android. */
+@Serializable enum class RewardedAdPlatform { ANDROID, IOS }
+@Serializable data class RewardedAdSessionRequest(
+    val requestId: String,
+    val platform: RewardedAdPlatform = RewardedAdPlatform.ANDROID
+)
 @Serializable enum class RewardedAdSessionStatus { PENDING, GRANTED, EXPIRED, FAILED }
 @Serializable data class RewardedAdSessionView(
     val sessionId: String,

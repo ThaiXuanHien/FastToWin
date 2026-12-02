@@ -13,7 +13,8 @@ internal const val CLOCK_TOLERANCE = 5 * 60_000L
 data class AdMobSession(
     val id: String, val userId: String, val requestId: String, val customData: String,
     val adUnitId: String, val createdAt: Long, val expiresAt: Long,
-    val transactionId: String? = null, val eventAt: Long? = null
+    val transactionId: String? = null, val eventAt: Long? = null,
+    val provider: RewardedAdProvider = RewardedAdProvider.ADMOB_ANDROID
 ) {
     fun accepts(event: VerifiedAdMobEvent): Boolean =
         (event.adUnit == adUnitId || event.adUnit == adUnitId.substringAfter('/')) &&
@@ -22,7 +23,8 @@ data class AdMobSession(
 interface AdMobRepository {
     suspend fun findByCustomData(customData: String?): AdMobSession?
     suspend fun findRequest(userId: String, requestId: String): AdMobSession?
-    suspend fun prepare(userId: String, requestId: String, unit: String, now: Long): AdMobSession
+    suspend fun prepare(userId: String, requestId: String, unit: String, now: Long,
+        provider: RewardedAdProvider = RewardedAdProvider.ADMOB_ANDROID): AdMobSession
     suspend fun find(userId: String, id: String): AdMobSession?
     /** Session outcome and quota grant commit together. Duplicate session/transaction never credits again. */
     suspend fun accept(event: VerifiedAdMobEvent, now: Long): AdMobSession?
@@ -41,10 +43,10 @@ class InMemoryAdMobRepository(private val quota: PlayQuotaRepository) : AdMobRep
     override suspend fun findRequest(userId: String, requestId: String) = mutex.withLock {
         sessions.values.find { it.userId == userId && it.requestId == requestId }
     }
-    override suspend fun prepare(userId: String, requestId: String, unit: String, now: Long) = mutex.withLock {
+    override suspend fun prepare(userId: String, requestId: String, unit: String, now: Long, provider: RewardedAdProvider) = mutex.withLock {
         sessions.values.find { it.userId == userId && it.requestId == requestId }?.let { return@withLock it }
         if (sessions.values.count { it.userId == userId && it.transactionId == null && it.expiresAt > now } >= 3) throw AdMobTooManySessions()
-        val session = AdMobSession(newAdMobNonce(), userId, requestId, newAdMobNonce(), unit, now, now + SHOW_WINDOW)
+        val session = AdMobSession(newAdMobNonce(), userId, requestId, newAdMobNonce(), unit, now, now + SHOW_WINDOW, provider = provider)
         sessions[session.id] = session; session
     }
     override suspend fun find(userId: String, id: String) = mutex.withLock { sessions[id]?.takeIf { it.userId == userId } }
@@ -54,17 +56,20 @@ class InMemoryAdMobRepository(private val quota: PlayQuotaRepository) : AdMobRep
         if (session.transactionId != null) return@withLock session
         val previous = transactions[event.transactionId]
         if (previous != null && previous != session.id) throw AdMobInvalidRequest()
-        val grant = quota.grantRewardedAd(session.userId, RewardedAdProvider.ADMOB_ANDROID, event.transactionId, now)
+        val grant = quota.grantRewardedAd(session.userId, session.provider, event.transactionId, now)
         if (grant.status != RewardedAdBonusStatus.GRANTED) throw AdMobInvalidRequest()
         val accepted = session.copy(transactionId = event.transactionId, eventAt = event.timestampMillis)
         sessions[session.id] = accepted; transactions[event.transactionId] = session.id; accepted
     }
 }
 
+val ADMOB_PROVIDERS = setOf(RewardedAdProvider.ADMOB_ANDROID, RewardedAdProvider.ADMOB_IOS)
+
 class AdMobRewardedAdVerifier(private val repository: AdMobRepository) : RewardedAdVerifier {
     override suspend fun verify(userId: String, provider: RewardedAdProvider, providerTransactionId: String, proof: String): VerifiedRewardedAd? {
-        if (provider != RewardedAdProvider.ADMOB_ANDROID || proof.length !in 1..128) return null
+        if (provider !in ADMOB_PROVIDERS || proof.length !in 1..128) return null
         val session = repository.find(userId, proof) ?: return null
+        if (session.provider != provider) return null
         val transactionId = session.transactionId ?: return null
         if (transactionId != providerTransactionId) return null
         return VerifiedRewardedAd(provider, providerTransactionId, proof)

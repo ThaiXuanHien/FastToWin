@@ -16,7 +16,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** One instance belongs to one account. Tokens are read at request time, never captured or logged. */
 interface RewardedAdSessionGateway {
     val ownerId: String
-    suspend fun prepare(requestId: String): RewardedAdSessionView
+    suspend fun prepare(requestId: String, platform: RewardedAdPlatform = RewardedAdPlatform.ANDROID): RewardedAdSessionView
     suspend fun status(sessionId: String): RewardedAdSessionView
     fun close()
 }
@@ -39,15 +39,15 @@ class RewardedAdApiClient(
         }
     }
     private var closed = false
-    override suspend fun prepare(requestId: String): RewardedAdSessionView {
+    override suspend fun prepare(requestId: String, platform: RewardedAdPlatform): RewardedAdSessionView {
         if (!safeId(requestId)) throw RewardedAdApiException()
-        return request(null, requestId)
+        return request(null, requestId, platform)
     }
     override suspend fun status(sessionId: String): RewardedAdSessionView {
         if (!safeId(sessionId)) throw RewardedAdApiException()
-        return request(sessionId, null)
+        return request(sessionId, null, RewardedAdPlatform.ANDROID)
     }
-    private suspend fun request(sessionId: String?, requestId: String?): RewardedAdSessionView {
+    private suspend fun request(sessionId: String?, requestId: String?, platform: RewardedAdPlatform): RewardedAdSessionView {
         if (closed || ownerId.isBlank()) throw RewardedAdApiException()
         try {
             return withTimeoutOrNull(timeoutMillis) {
@@ -60,7 +60,7 @@ class RewardedAdApiClient(
                         method = if (sessionId == null) HttpMethod.Post else HttpMethod.Get
                         if (requestId != null) {
                             contentType(ContentType.Application.Json)
-                            setBody(RewardedAdSessionRequest(requestId))
+                            setBody(RewardedAdSessionRequest(requestId, platform))
                         }
                     }
                 }
