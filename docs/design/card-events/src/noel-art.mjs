@@ -278,7 +278,7 @@ ${cane(30, 318, -18, 0.62)}${cane(482, 318, 18, -0.62)}
 ${bell(88, 392, 26)}${bell(424, 392, -26)}
 <path d="M136 432 Q256 421 376 432 L376 488 Q256 477 136 488 Z" fill="url(#nfRed)" stroke="${L}" stroke-width="6" stroke-linejoin="round"/>
 <path d="M146 442 Q256 432 366 442" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".45"/>
-<text x="256" y="472" text-anchor="middle" font-family="'Baloo 2',system-ui,sans-serif" font-weight="800" font-size="37" fill="#fff" stroke="#8a1a22" stroke-width="8" stroke-linejoin="round" paint-order="stroke" letter-spacing="1">NOEL 2026</text>
+<text x="256" y="467" text-anchor="middle" font-family="'Baloo 2',system-ui,sans-serif" font-weight="800" font-size="37" fill="#fff" stroke="#8a1a22" stroke-width="8" stroke-linejoin="round" paint-order="stroke" letter-spacing="1">NOEL 2026</text>
 ${glints}
 </svg>`;
 }
