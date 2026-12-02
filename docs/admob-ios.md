@@ -6,6 +6,16 @@ Issue: [#167](https://github.com/ThaiXuanHien/FastToWin/issues/167) (Android: #5
 
 Code is in place with ads **DISABLED by default** in every build. Nothing in AdMob, App Store Connect or the production backend has been changed. LIVE needs the owner steps below.
 
+## AdMob identities (public)
+
+Created 2026-12-02 from the live App Store listing `id6835730095`:
+
+- iOS app: `ca-app-pub-1914037185148012~6867827416` (AdMob status "Requires review"; app-ads.txt verification pending, see below)
+- Rewarded unit "iOS Rewarded +2 online matches": `ca-app-pub-1914037185148012/8657927943`, reward `2 online_matches`, SSV not configured yet
+- Repository variables `ADMOB_IOS_APP_ID` and `ADMOB_IOS_AD_UNIT_ID` hold these for the TestFlight workflow.
+
+app-ads.txt: `https://fasttowin.xyz/app-ads.txt` already has the right line, but the App Store listing has no Marketing URL (`sellerUrl` is empty in the iTunes lookup), so AdMob cannot find the developer domain. Set the Marketing URL to `https://fasttowin.xyz`, then run "Check for updates" in AdMob.
+
 ## How it works
 
 | Layer | File | Role |
