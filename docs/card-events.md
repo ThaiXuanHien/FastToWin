@@ -56,5 +56,5 @@ Trang **Sự kiện thẻ** trong `/admin/` (`admin-card-events.js`). API dướ
 ## Còn lại
 
 - Ô danh hiệu của mốc đang là ô nhập mã (`title_…`). Khi PR #175 (danh hiệu do admin tạo, `/api/titles`) đã merge, đổi thành ô chọn từ danh sách; kiểm tra phát hành đã tự nhận bảng `managed_titles`.
-- Khung avatar do admin tạo hiện mở khóa cho mọi người chơi (`PostgresPlayerProfileRepository`). Nếu mốc trao `frame_noel_2026` thì khung cần chuyển sang sở hữu qua `player_cosmetics` để thật sự là phần thưởng.
+- Khung avatar do admin tạo đang được chuyển sang chỉ mở khóa khi người chơi sở hữu (phiên riêng, migration V94, hàm `grantAvatarFrame`). Trang admin chỉ kiểm tra khung tồn tại, không giả định khung mở khóa cho mọi người.
 - PR 4: app hiển thị nhãn lịch sử ví cho `CARD_EVENT`; bản app cũ hiện nguồn này theo dạng mặc định.
