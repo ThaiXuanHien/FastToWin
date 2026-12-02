@@ -83,6 +83,8 @@ included because they only exist as season receipts.
 | Analytics (`analytics_*`) | Registrations, item spend/purchases/buyers/top items and store revenue facts are filtered at read time through `analytics_subject_links`. |
 | Activity chart (`activity_*`) | Connected-account observations of flagged accounts are not counted. |
 | Leaderboards | Global Elo, current season, gold and gem boards skip flagged accounts (they also see no own rank). The season archive is written without them and is filtered on read. |
+| Friend leaderboard | Flagged accounts are hidden from other players' friend boards; a flagged viewer still sees their own row. |
+| Clans | Clans made only of flagged accounts are left out of the level/gold/gem clan boards, the clan list and clan search. In a mixed clan, flagged members are not counted in the board's member count or member Elo. The flagged owner can still open their own clan. |
 | Clan race | Donations and mission claims by flagged accounts add no race score. |
 | Matchmaking | The quick-match queue pairs a test account only with another test account or a bot. Private rooms, invitations and tournaments are unchanged. |
 | Daily play quota | Flagged accounts are never charged and always show the full daily allowance; in a mixed private room only the real players are charged. |
@@ -91,12 +93,11 @@ Exclusion is applied when data is read, so turning the flag off makes that accou
 history count again from then on. Turn it off only for an account that was flagged by
 mistake. Facts already removed from identity (deleted accounts) cannot be filtered.
 
-Known limits: the friend leaderboard still lists the account for its friends, the
-clan leaderboard still includes clan totals it contributed (level, donations,
-member Elo), and public rooms/tournaments are joinable like any other. Keep the test
-account out of real clans and use password rooms when testing with real players.
+Known limits: a mixed clan's level and donation totals still include what a flagged
+member contributed, and public rooms/tournaments are joinable like any other. Keep the
+test account out of real clans and use password rooms when testing with real players.
 
 Coverage: `PostgresTestAccountTest` (Owner/CSRF/audit, pack, overview/commerce,
-leaderboards and season archive, quota), `PostgresAnalyticsRepositoryTest`,
+leaderboards and season archive, clan boards/list and friend board, quota), `PostgresAnalyticsRepositoryTest`,
 `ClanRaceScoringPostgresTest`, `MatchmakingQueueTest` and
 `e2e/tests/admin-test-account.spec.mjs` (360 px and 1440 px, role visibility).

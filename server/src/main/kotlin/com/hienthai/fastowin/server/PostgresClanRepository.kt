@@ -571,6 +571,11 @@ class PostgresClanRepository(
         }
     }
 
+    /** Clans whose members are all internal test accounts stay out of the public list and search. */
+    private val NOT_TEST_ONLY_CLAN = "(NOT EXISTS (SELECT 1 FROM clan_members tm JOIN users tu ON tu.id = tm.user_id " +
+        "WHERE tm.clan_id = c.id AND tu.is_test_account) OR EXISTS (SELECT 1 FROM clan_members rm JOIN users ru ON ru.id = rm.user_id " +
+        "WHERE rm.clan_id = c.id AND NOT ru.is_test_account))"
+
     override suspend fun getClanList(limit: Int, offset: Int, query: String?): List<ClanSummarySnapshot> = withContext(Dispatchers.IO) {
         val list = mutableListOf<ClanSummarySnapshot>()
         dataSource.connection.use { connection ->
@@ -579,13 +584,14 @@ class PostgresClanRepository(
                     "(SELECT l.revision::text FROM clan_logos l WHERE l.clan_id = c.id AND (l.object_key IS NOT NULL OR l.legacy_data IS NOT NULL)) AS logo_revision, " +
                     "c.donated_gold, c.donated_gems, COUNT(cm.user_id) AS member_count " +
                 "FROM clans c LEFT JOIN clan_members cm ON c.id = cm.clan_id " +
-                "WHERE c.name ILIKE ? " +
+                "WHERE c.name ILIKE ? AND $NOT_TEST_ONLY_CLAN " +
                 "GROUP BY c.id ORDER BY c.trophies DESC LIMIT ? OFFSET ?"
             } else {
                 "SELECT c.id, c.name, c.trophies, c.logo_id, c.level, c.experience_points, " +
                     "(SELECT l.revision::text FROM clan_logos l WHERE l.clan_id = c.id AND (l.object_key IS NOT NULL OR l.legacy_data IS NOT NULL)) AS logo_revision, " +
                     "c.donated_gold, c.donated_gems, COUNT(cm.user_id) AS member_count " +
                 "FROM clans c LEFT JOIN clan_members cm ON c.id = cm.clan_id " +
+                "WHERE $NOT_TEST_ONLY_CLAN " +
                 "GROUP BY c.id ORDER BY c.trophies DESC LIMIT ? OFFSET ?"
             }
             connection.prepareStatement(sql).use {

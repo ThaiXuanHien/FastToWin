@@ -120,6 +120,42 @@ class PostgresTestAccountTest {
         }
     }
 
+    @Test fun `clan boards, clan list and the friend board hide test accounts and test-only clans`() = runTest {
+        database { source ->
+            val real = register(source, "real@example.com"); val friend = register(source, "friend@example.com")
+            val tester = register(source, "tester@example.com"); flag(source, tester)
+            val tester2 = register(source, "tester2@example.com"); flag(source, tester2)
+            sql(source, "UPDATE player_stats SET elo_rating=1200 WHERE user_id='$real'")
+            sql(source, "UPDATE player_stats SET elo_rating=3000 WHERE user_id IN ('$tester','$tester2')")
+            val testClan = clan(source, "Test Clan", 30, tester)
+            val mixedClan = clan(source, "Mixed Clan", 2, real)
+            sql(source, "INSERT INTO clan_members(clan_id,user_id,role,joined_at) VALUES ('$mixedClan','$tester2','MEMBER',CURRENT_TIMESTAMP)")
+            for (other in listOf(friend, tester))
+                sql(source, "INSERT INTO friendships(id,requester_id,addressee_id,status,created_at,updated_at) VALUES ('${UUID.randomUUID()}','$real','$other','ACCEPTED',now(),now())")
+
+            val board = PostgresLeaderboardRepository(source).load(real, 10)
+            for ((name, clans) in mapOf("level" to board.topLevelClans, "gold" to board.topGoldClans, "gems" to board.topGemClans)) {
+                assertEquals(listOf(mixedClan.toString()), clans.map { it.clanId }, name)
+                // The test member neither counts nor adds rating to a real clan.
+                assertEquals(1, clans.single().memberCount, name); assertEquals(1200, clans.single().totalElo, name)
+                assertEquals(1, clans.single().rank, name)
+            }
+            assertEquals(setOf(real, friend), board.friendPlayers.map { it.userId }.toSet())
+
+            // The tester still sees themself among friends, but their test-only clan is not ranked.
+            val testerBoard = PostgresLeaderboardRepository(source).load(tester, 10)
+            assertTrue(testerBoard.friendPlayers.any { it.userId == tester })
+            assertNull(testerBoard.currentLevelClan)
+
+            val clans = PostgresClanRepository(source)
+            assertEquals(listOf(mixedClan.toString()), clans.getClanList(50, 0, null).map { it.id })
+            assertEquals(emptyList(), clans.getClanList(50, 0, "Test").map { it.id })
+            assertEquals(listOf(mixedClan.toString()), clans.getClanList(50, 0, "Mixed").map { it.id })
+            // The test owner can still open their own clan.
+            assertEquals(testClan.toString(), clans.getClanByUserId(tester)?.id)
+        }
+    }
+
     @Test fun `test accounts play without a daily limit and never change a real player's quota accounting`() = runTest {
         database { source ->
             val repository = PostgresPlayQuotaRepository(source)
@@ -172,6 +208,12 @@ class PostgresTestAccountTest {
         return id
     }
     private fun flag(source: HikariDataSource, id: String) = sql(source, "UPDATE users SET is_test_account=TRUE WHERE id='$id'")
+    private fun clan(source: HikariDataSource, name: String, level: Int, owner: String): UUID {
+        val id = UUID.randomUUID()
+        sql(source, "INSERT INTO clans(id,name,owner_id,level,created_at) VALUES ('$id','$name','$owner',$level,CURRENT_TIMESTAMP)")
+        sql(source, "INSERT INTO clan_members(clan_id,user_id,role,joined_at) VALUES ('$id','$owner','LEADER',CURRENT_TIMESTAMP)")
+        return id
+    }
     private fun match(source: HikariDataSource, endedAt: Long, vararg players: String): UUID {
         val id = UUID.randomUUID()
         sql(source, "INSERT INTO matches(id,room_name,game_mode,started_at,ended_at) VALUES ('$id','Room','ORDER','${Timestamp(endedAt - 100)}','${Timestamp(endedAt)}')")
