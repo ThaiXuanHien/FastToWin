@@ -13,6 +13,7 @@ import com.hienthai.fastowin.server.admin.adminRoutes
 import com.hienthai.fastowin.server.admin.adminAssets
 import com.hienthai.fastowin.server.avatars.AvatarFrameSource
 import com.hienthai.fastowin.server.avatars.avatarFrameRoutes
+import com.hienthai.fastowin.server.cardevents.cardEventRoutes
 import com.hienthai.fastowin.server.announcements.AnnouncementService
 import com.hienthai.fastowin.server.announcements.AnnouncementPushDelivery
 import com.hienthai.fastowin.server.announcements.UnavailableAnnouncementRepository
@@ -143,6 +144,7 @@ fun Application.gameModule(
         com.hienthai.fastowin.server.analytics.AnalyticsService(com.hienthai.fastowin.server.analytics.UnavailableAnalyticsRepository, it)
     },
     missionService: MissionService = MissionService(null, adminService),
+    cardEventService: com.hienthai.fastowin.server.cardevents.CardEventService = com.hienthai.fastowin.server.cardevents.CardEventService(null),
     clanRaceService: ClanRaceService = ClanRaceService(null, adminService),
     clanRaceSettlement: ClanRaceSettlement? = null,
     clanRaceDelivery: ClanRaceDelivery? = null,
@@ -255,6 +257,7 @@ fun Application.gameModule(
     if (adminService != null) compensationRoundService?.let { service -> routing { compensationRoundRoutes(service) } }
     routing { missionRoutes(missionService, authService, adminService != null); clanRaceRoutes(clanRaceService,authService,adminService != null) }
     routing { rewardEventRoutes(rewardEventService, adminService != null) }
+    routing { cardEventRoutes(cardEventService, authService) }
     routing { announcementRoutes(announcementService, authService, adminService != null) }
     if (adminService != null) maintenanceService?.let { service -> routing { maintenanceRoutes(service) } }
     if (giftDeliveryEnabled) startGiftDelivery(giftService)

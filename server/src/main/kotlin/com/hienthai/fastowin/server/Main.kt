@@ -173,6 +173,7 @@ fun main() {
                     database?.giftRepository ?: com.hienthai.fastowin.server.gifts.UnavailableGiftRepository, it) },
                 giftDeliveryEnabled = database != null,
                 missionService = com.hienthai.fastowin.server.missions.MissionService(database?.missionRepository, adminService),
+                cardEventService = com.hienthai.fastowin.server.cardevents.CardEventService(database?.cardEventRepository),
                 clanRaceService = com.hienthai.fastowin.server.clanrace.ClanRaceService(database?.clanRaceRepository, adminService),
                 clanRaceSettlement = database?.clanRaceRepository?.let { com.hienthai.fastowin.server.clanrace.ClanRaceSettlement(it) },
                 clanRaceDelivery = database?.clanRaceRepository?.let { com.hienthai.fastowin.server.clanrace.ClanRaceDelivery(it) },
