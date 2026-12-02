@@ -234,7 +234,7 @@ export function noelFrameSvg(size = 512) {
     const p = 'M0 46 L0 -10 Q0 -30 18 -30 Q36 -30 36 -12';
     return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${sc} ${Math.abs(sc)})"><path d="${p}" fill="none" stroke="${L}" stroke-width="17" stroke-linecap="round"/><path d="${p}" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/><path d="${p}" fill="none" stroke="#ff4f5a" stroke-width="10" stroke-dasharray="6 7"/></g>`;
   };
-  const bell = (x, rot) => `<g transform="translate(${x} 408) rotate(${rot})"><path d="M0 -28 Q-25 -28 -27 4 Q-27 20 -38 29 Q-38 38 0 38 Q38 38 38 29 Q27 20 27 4 Q25 -28 0 -28 Z" fill="url(#nfGold)" stroke="${L}" stroke-width="5" stroke-linejoin="round"/><path d="M-30 30 Q0 24 30 30" stroke="#a36b00" stroke-width="3" fill="none"/><path d="M-20 -6 Q0 -2 20 -6" stroke="#a36b00" stroke-width="2.5" fill="none" opacity=".6"/><circle cx="0" cy="42" r="8" fill="#ffc928" stroke="${L}" stroke-width="4"/><path d="M-13 -15 Q-17 -2 -17 13" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none" opacity=".75"/><circle cx="0" cy="-30" r="6" fill="#ff4f5a" stroke="${L}" stroke-width="3.5"/></g>`;
+  const bell = (x, y, rot) => `<g transform="translate(${x} ${y}) rotate(${rot})"><path d="M0 -28 Q-25 -28 -27 4 Q-27 20 -38 29 Q-38 38 0 38 Q38 38 38 29 Q27 20 27 4 Q25 -28 0 -28 Z" fill="url(#nfGold)" stroke="${L}" stroke-width="5" stroke-linejoin="round"/><path d="M-30 30 Q0 24 30 30" stroke="#a36b00" stroke-width="3" fill="none"/><path d="M-20 -6 Q0 -2 20 -6" stroke="#a36b00" stroke-width="2.5" fill="none" opacity=".6"/><circle cx="0" cy="42" r="8" fill="#ffc928" stroke="${L}" stroke-width="4"/><path d="M-13 -15 Q-17 -2 -17 13" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none" opacity=".75"/><circle cx="0" cy="-30" r="6" fill="#ff4f5a" stroke="${L}" stroke-width="3.5"/></g>`;
   const [s1x, s1y] = pt(-44, 230), [s2x, s2y] = pt(-6, 230), [s3x, s3y] = pt(6, 230), [s4x, s4y] = pt(44, 230);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="${size}" height="${size}" aria-hidden="true" style="display:block;overflow:visible">
 <defs>
@@ -269,13 +269,15 @@ ${icicles}
 <path d="M256 32 l7 14 l15 2 l-11 10 l3 15 l-14 -7 l-14 7 l3 -15 l-11 -10 l15 -2 Z" fill="#fff3a6" opacity=".8"/>
 <path d="M244 40 l-7 13" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
 ${cane(30, 318, -18, 0.62)}${cane(482, 318, 18, -0.62)}
-${bell(102, 22)}${bell(410, -22)}
-<path d="M150 432 L362 432 L382 464 L362 496 L150 496 L130 464 Z" fill="url(#nfRed)" stroke="${L}" stroke-width="6" stroke-linejoin="round"/>
-<path d="M150 432 L130 464 L150 496 L112 496 L124 464 L104 432 Z" fill="#c0202c" stroke="${L}" stroke-width="5" stroke-linejoin="round" transform="translate(-6 0)"/>
-<path d="M362 432 L382 464 L362 496 L400 496 L388 464 L408 432 Z" fill="#c0202c" stroke="${L}" stroke-width="5" stroke-linejoin="round" transform="translate(6 0)"/>
-<path d="M156 442 L356 442" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".45"/>
-<path d="M146 487 L366 487" stroke="#a01826" stroke-width="3" stroke-linecap="round" opacity=".5"/>
-<text x="256" y="483" text-anchor="middle" font-family="'Baloo 2',system-ui,sans-serif" font-weight="800" font-size="44" fill="#fff" stroke="#8a1a22" stroke-width="10" stroke-linejoin="round" paint-order="stroke" letter-spacing="1">NOEL 2026</text>
+<path d="M170 446 L106 446 L124 473 L106 500 L170 500 Z" fill="#d42a38" stroke="${L}" stroke-width="5" stroke-linejoin="round"/>
+<path d="M342 446 L406 446 L388 473 L406 500 L342 500 Z" fill="#d42a38" stroke="${L}" stroke-width="5" stroke-linejoin="round"/>
+<path d="M114 454 L162 454 M350 454 L398 454" stroke="#ff8a7a" stroke-width="3.5" stroke-linecap="round" opacity=".7"/>
+<path d="M150 486 L168 500 L168 486 Z M362 486 L344 500 L344 486 Z" fill="#8a1a22" stroke="${L}" stroke-width="4" stroke-linejoin="round"/>
+${bell(88, 392, 26)}${bell(424, 392, -26)}
+<path d="M150 432 Q256 422 362 432 L362 488 Q256 478 150 488 Z" fill="url(#nfRed)" stroke="${L}" stroke-width="6" stroke-linejoin="round"/>
+<path d="M158 442 Q256 433 354 442" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".45"/>
+<path d="M156 480 Q256 471 356 480" fill="none" stroke="#a01826" stroke-width="3" stroke-linecap="round" opacity=".5"/>
+<text x="256" y="474" text-anchor="middle" font-family="'Baloo 2',system-ui,sans-serif" font-weight="800" font-size="40" fill="#fff" stroke="#8a1a22" stroke-width="9" stroke-linejoin="round" paint-order="stroke" letter-spacing="1">NOEL 2026</text>
 ${glints}
 </svg>`;
 }
