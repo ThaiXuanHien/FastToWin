@@ -34,7 +34,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.hienthai.fastowin.data.network.AvatarFrameApiClient
+import com.hienthai.fastowin.data.cosmetics.ServerTitleCatalog
+import com.hienthai.fastowin.data.network.CosmeticCatalogApiClient
 import com.hienthai.fastowin.data.network.toAvatarImageUrl
 import com.hienthai.fastowin.data.network.toClanLogoImageUrl
 import com.hienthai.fastowin.data.network.toHttpBaseUrl
@@ -191,17 +192,24 @@ fun AvatarImageProvider(
     collectionOpen: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val client = remember(serverUrl) { serverUrl.takeIf(String::isNotBlank)?.let(::AvatarFrameApiClient) }
+    val client = remember(serverUrl) { serverUrl.takeIf(String::isNotBlank)?.let(::CosmeticCatalogApiClient) }
     var frames by remember(client) { mutableStateOf<Map<String, AvatarFrameDefinition>?>(null) }
     DisposableEffect(client) { onDispose { client?.close() } }
     LaunchedEffect(client, connected, collectionOpen) {
         if (!connected || client == null) return@LaunchedEffect
         try {
-            client.load()?.let { catalog -> frames = catalog.frames.associateBy { it.id } }
+            client.loadFrames()?.let { catalog -> frames = catalog.frames.associateBy { it.id } }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             // Keep displaying the last good catalog during a network failure.
+        }
+        try {
+            client.loadTitles()?.let { catalog -> ServerTitleCatalog.update(catalog.titles) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Same: unknown titles fall back to the name in the profile snapshot.
         }
     }
     CompositionLocalProvider(

@@ -2,9 +2,11 @@ package com.hienthai.fastowin.server.admin
 
 import com.hienthai.fastowin.server.avatars.AvatarFrameSource
 import com.hienthai.fastowin.server.avatars.StoredAvatarFrame
+import com.hienthai.fastowin.server.titles.StoredTitle
+import com.hienthai.fastowin.server.titles.TitleSource
 
 /** Each block is atomic. PostgreSQL uses one connection/transaction and serializes access changes. */
-interface AdminRepository : AvatarFrameSource {
+interface AdminRepository : AvatarFrameSource, TitleSource {
     suspend fun <T> transaction(block: AdminTransaction.() -> T): T
 
     /**
@@ -16,11 +18,14 @@ interface AdminRepository : AvatarFrameSource {
 
     override suspend fun avatarFrameDefinitions() = readTransaction { avatarFrames() }
     override suspend fun avatarFrameImage(id: String) = readTransaction { framePng(id) }
+    override suspend fun managedTitleDefinitions() = readTransaction { managedTitles() }
 }
 interface AdminTransaction {
     fun avatarFrames(): List<StoredAvatarFrame>
     fun framePng(id: String): ByteArray?
     fun saveAvatarFrame(frame: StoredAvatarFrame, png: ByteArray?)
+    fun managedTitles(): List<StoredTitle>
+    fun saveManagedTitle(title: StoredTitle)
     fun accountByEmail(email: String): AdminAccount?
     fun account(id: String): AdminAccount?
     fun putAccount(account: AdminAccount)
