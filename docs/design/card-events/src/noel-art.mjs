@@ -187,7 +187,7 @@ export function cardBackSvg(accent = '#ff4f5a', dark = '#8a1a22') {
 }
 
 /** Khung avatar "Noel 2026": vòng lá nhựa ruồi hai lớp, viền vàng hạt châu, tuyết có nhũ băng, quả châu treo,
- * kẹo gậy, ngôi sao toả sáng, tuần lộc kéo xe trượt tuyết đỏ chở quà ở đáy. 512×512, lỗ tròn giữa (mép trong ~178/512). */
+ * kẹo gậy, ngôi sao toả sáng, xe trượt tuyết đỏ "NOEL 2026" ở đáy giữa hai chuông. 512×512, lỗ tròn giữa (mép trong ~178/512). */
 export function noelFrameSvg(size = 512) {
   const C = 256;
   const pt = (deg, r) => [C + Math.sin((deg * Math.PI) / 180) * r, C - Math.cos((deg * Math.PI) / 180) * r];
@@ -234,6 +234,7 @@ export function noelFrameSvg(size = 512) {
     const p = 'M0 46 L0 -10 Q0 -30 18 -30 Q36 -30 36 -12';
     return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${sc} ${Math.abs(sc)})"><path d="${p}" fill="none" stroke="${L}" stroke-width="17" stroke-linecap="round"/><path d="${p}" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/><path d="${p}" fill="none" stroke="#ff4f5a" stroke-width="10" stroke-dasharray="6 7"/></g>`;
   };
+  const bell = (x, rot) => `<g transform="translate(${x} 408) rotate(${rot})"><path d="M0 -28 Q-25 -28 -27 4 Q-27 20 -38 29 Q-38 38 0 38 Q38 38 38 29 Q27 20 27 4 Q25 -28 0 -28 Z" fill="url(#nfGold)" stroke="${L}" stroke-width="5" stroke-linejoin="round"/><path d="M-30 30 Q0 24 30 30" stroke="#a36b00" stroke-width="3" fill="none"/><path d="M-20 -6 Q0 -2 20 -6" stroke="#a36b00" stroke-width="2.5" fill="none" opacity=".6"/><circle cx="0" cy="42" r="8" fill="#ffc928" stroke="${L}" stroke-width="4"/><path d="M-13 -15 Q-17 -2 -17 13" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none" opacity=".75"/><circle cx="0" cy="-30" r="6" fill="#ff4f5a" stroke="${L}" stroke-width="3.5"/></g>`;
   const [s1x, s1y] = pt(-44, 230), [s2x, s2y] = pt(-6, 230), [s3x, s3y] = pt(6, 230), [s4x, s4y] = pt(44, 230);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="${size}" height="${size}" aria-hidden="true" style="display:block;overflow:visible">
 <defs>
@@ -263,50 +264,24 @@ ${lumps}
 ${lumpsFill}
 <path d="M${f(s1x)} ${f(s1y)} A230 230 0 0 1 ${f(s2x)} ${f(s2y)} M${f(s3x)} ${f(s3y)} A230 230 0 0 1 ${f(s4x)} ${f(s4y)}" fill="none" stroke="#dbe9fb" stroke-width="5" stroke-linecap="round"/>
 ${icicles}
+<g transform="translate(0 -7)">
 <circle cx="256" cy="48" r="64" fill="url(#nfHalo)"/>
-<g stroke="#ffe066" stroke-width="5" stroke-linecap="round"><path d="M256 -4 V6 M210 20 L218 28 M302 20 L294 28 M198 56 H210 M314 56 H302"/></g>
+<g stroke="#ffe066" stroke-width="5" stroke-linecap="round"><path d="M210 20 L218 28 M302 20 L294 28 M198 56 H210 M314 56 H302"/></g>
 <path d="M256 10 l15 30 l33 5 l-24 23 l6 33 l-30 -16 l-30 16 l6 -33 l-24 -23 l33 -5 Z" fill="url(#nfGold)" stroke="${L}" stroke-width="6" stroke-linejoin="round"/>
 <path d="M256 32 l7 14 l15 2 l-11 10 l3 15 l-14 -7 l-14 7 l3 -15 l-11 -10 l15 -2 Z" fill="#fff3a6" opacity=".8"/>
 <path d="M244 40 l-7 13" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+</g>
 ${cane(30, 318, -18, 0.62)}${cane(482, 318, 18, -0.62)}
-<path d="M60 500 Q120 486 180 496 Q250 506 320 494 Q390 484 452 498" fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round" opacity=".85"/>
-<g stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".8"><path d="M404 452 H436 M410 468 H448 M402 484 H428"/></g>
-<path d="M146 452 Q206 476 266 462" fill="none" stroke="${L}" stroke-width="7" stroke-linecap="round"/>
-<path d="M146 452 Q206 476 266 462" fill="none" stroke="#ff4f5a" stroke-width="3.5" stroke-linecap="round"/>
-${[[176, 466], [206, 472], [236, 469]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5" fill="url(#nfGold)" stroke="${L}" stroke-width="2.5"/>`).join('')}
-<g transform="translate(258 440)">
-<path d="M30 46 V62 M98 46 V62" stroke="${L}" stroke-width="9" stroke-linecap="round"/><path d="M30 46 V62 M98 46 V62" stroke="url(#nfGold)" stroke-width="4.5" stroke-linecap="round"/>
-<path d="M-2 40 Q-14 64 8 64 L118 64 Q132 64 134 54" fill="none" stroke="${L}" stroke-width="11" stroke-linecap="round"/>
-<path d="M-2 40 Q-14 64 8 64 L118 64 Q132 64 134 54" fill="none" stroke="url(#nfGold)" stroke-width="5.5" stroke-linecap="round"/>
-<rect x="50" y="-8" width="30" height="26" rx="4" fill="#2a7de0" stroke="${L}" stroke-width="4"/><path d="M65 -8 V18 M50 4 H80" stroke="#ffe066" stroke-width="5"/>
-<rect x="78" y="-20" width="30" height="38" rx="4" fill="#3cc226" stroke="${L}" stroke-width="4"/><path d="M93 -20 V18 M78 -2 H108" stroke="#ff4f5a" stroke-width="5"/>
-<path d="M93 -20 Q82 -32 78 -24 Q78 -18 93 -20 Q104 -32 108 -24 Q108 -18 93 -20 Z" fill="#ff4f5a" stroke="${L}" stroke-width="3"/>
-<path d="M8 12 Q-2 12 0 24 Q4 50 30 50 L110 50 Q126 50 126 34 L126 -4 Q126 -16 115 -16 Q104 -16 104 -4 L104 12 Z" fill="url(#nfRed)" stroke="${L}" stroke-width="5" stroke-linejoin="round"/>
-<path d="M8 36 Q40 40 122 36" fill="none" stroke="url(#nfGold)" stroke-width="5" stroke-linecap="round"/>
-<path d="M14 20 L100 20 M110 -6 L110 10" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".5"/>
-<circle cx="6" cy="16" r="8" fill="url(#nfGold)" stroke="${L}" stroke-width="3.5"/>
-<path d="M60 30 l3 6 l6 1 l-4.5 4 l1 6 l-5.5 -3 l-5.5 3 l1 -6 l-4.5 -4 l6 -1 Z" fill="#ffe066" stroke="#8a1a22" stroke-width="1.5"/>
-</g>
-<g transform="translate(100 420)">
-<path d="M88 48 L112 66 M36 48 L16 68" stroke="${L}" stroke-width="12" stroke-linecap="round"/><path d="M88 48 L112 66 M36 48 L16 68" stroke="#8a4a1c" stroke-width="7" stroke-linecap="round"/>
-<path d="M78 50 L96 72 M46 50 L30 72" stroke="${L}" stroke-width="12" stroke-linecap="round"/><path d="M78 50 L96 72 M46 50 L30 72" stroke="#b8692e" stroke-width="7" stroke-linecap="round"/>
-<circle cx="98" cy="74" r="5" fill="${L}"/><circle cx="28" cy="74" r="5" fill="${L}"/><circle cx="114" cy="68" r="5" fill="${L}"/><circle cx="14" cy="70" r="5" fill="${L}"/>
-<path d="M100 28 Q114 20 112 32 Q108 38 100 36 Z" fill="#fff" stroke="${L}" stroke-width="3.5"/>
-<ellipse cx="64" cy="38" rx="40" ry="20" fill="url(#nfDeer)" stroke="${L}" stroke-width="5"/>
-<ellipse cx="64" cy="48" rx="26" ry="7" fill="#f6dcc0"/>
-<path d="M58 19 Q54 38 58 57" stroke="#ff4f5a" stroke-width="7" fill="none"/><circle cx="56" cy="40" r="5.5" fill="url(#nfGold)" stroke="${L}" stroke-width="2.5"/>
-<path d="M28 40 Q16 22 14 8 L36 2 Q40 22 50 30 Z" fill="url(#nfDeer)" stroke="${L}" stroke-width="5" stroke-linejoin="round"/>
-<path d="M20 -12 L14 -34 M16 -26 L4 -32 M18 -18 L8 -20 M30 -10 L36 -34 M34 -26 L46 -32 M32 -18 L42 -18" stroke="${L}" stroke-width="8" stroke-linecap="round"/>
-<path d="M20 -12 L14 -34 M16 -26 L4 -32 M18 -18 L8 -20 M30 -10 L36 -34 M34 -26 L46 -32 M32 -18 L42 -18" stroke="#fff3a6" stroke-width="4" stroke-linecap="round"/>
-<ellipse cx="40" cy="-2" rx="9" ry="5" fill="#a45a22" stroke="${L}" stroke-width="3.5" transform="rotate(-25 40 -2)"/>
-<circle cx="24" cy="2" r="17" fill="url(#nfDeer)" stroke="${L}" stroke-width="5"/>
-<ellipse cx="10" cy="12" rx="12" ry="9" fill="#f6dcc0" stroke="${L}" stroke-width="4"/>
-<circle cx="24" cy="-2" r="4" fill="#173b66"/><circle cx="25.5" cy="-3.5" r="1.5" fill="#fff"/>
-<ellipse cx="30" cy="8" rx="4.5" ry="2.5" fill="#ff8fb0" opacity=".8"/>
-<circle cx="-1" cy="9" r="13" fill="#ff4f5a" opacity=".3"/><circle cx="-1" cy="9" r="7.5" fill="url(#nfBerry)" stroke="${L}" stroke-width="3"/><circle cx="-3.5" cy="6.5" r="2.2" fill="#fff"/>
-<path d="M22 30 Q34 36 46 30" stroke="#ff4f5a" stroke-width="6" fill="none" stroke-linecap="round"/>
-<circle cx="34" cy="38" r="5.5" fill="url(#nfGold)" stroke="${L}" stroke-width="2.5"/>
-</g>
+${bell(98, 22)}${bell(414, -22)}
+<path d="M182 492 V504 M318 492 V504" stroke="${L}" stroke-width="10" stroke-linecap="round"/><path d="M182 492 V504 M318 492 V504" stroke="url(#nfGold)" stroke-width="5" stroke-linecap="round"/>
+<path d="M146 474 Q126 505 160 505 L348 505 Q374 505 380 488" fill="none" stroke="${L}" stroke-width="11" stroke-linecap="round"/>
+<path d="M146 474 Q126 505 160 505 L348 505 Q374 505 380 488" fill="none" stroke="url(#nfGold)" stroke-width="5.5" stroke-linecap="round"/>
+<path d="M162 438 Q144 438 144 456 Q148 494 186 494 L328 494 Q356 494 358 466 L360 410 Q360 396 346 396 Q332 396 332 410 L332 438 Z" fill="url(#nfRed)" stroke="${L}" stroke-width="6" stroke-linejoin="round"/>
+<path d="M346 406 V430" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".55"/>
+<path d="M152 486 Q220 490 354 484" fill="none" stroke="url(#nfGold)" stroke-width="5" stroke-linecap="round"/>
+<path d="M150 458 Q128 456 128 436 Q128 418 145 418 Q158 418 158 431 Q158 440 148 440" fill="none" stroke="${L}" stroke-width="11" stroke-linecap="round"/>
+<path d="M150 458 Q128 456 128 436 Q128 418 145 418 Q158 418 158 431 Q158 440 148 440" fill="none" stroke="url(#nfGold)" stroke-width="5.5" stroke-linecap="round"/>
+<text x="242" y="476" text-anchor="middle" font-family="'Baloo 2',system-ui,sans-serif" font-weight="800" font-size="34" fill="#fff" stroke="#8a1a22" stroke-width="8" stroke-linejoin="round" paint-order="stroke" letter-spacing=".5">NOEL 2026</text>
 ${glints}
 </svg>`;
 }
