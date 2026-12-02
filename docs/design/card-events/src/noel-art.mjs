@@ -187,7 +187,7 @@ export function cardBackSvg(accent = '#ff4f5a', dark = '#8a1a22') {
 }
 
 /** Khung avatar "Noel 2026": vòng lá nhựa ruồi hai lớp, viền vàng hạt châu, tuyết có nhũ băng, quả châu treo,
- * kẹo gậy, ngôi sao toả sáng, xe trượt tuyết đỏ "NOEL 2026" ở đáy giữa hai chuông. 512×512, lỗ tròn giữa (mép trong ~178/512). */
+ * kẹo gậy, chuông, ngôi sao toả sáng, dải "NOEL 2026". 512×512, lỗ tròn giữa (mép trong ~178/512). */
 export function noelFrameSvg(size = 512) {
   const C = 256;
   const pt = (deg, r) => [C + Math.sin((deg * Math.PI) / 180) * r, C - Math.cos((deg * Math.PI) / 180) * r];
@@ -244,7 +244,6 @@ export function noelFrameSvg(size = 512) {
 <linearGradient id="nfLeafL" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9cf08f"/><stop offset=".5" stop-color="#3cc226"/><stop offset="1" stop-color="#27962f"/></linearGradient>
 <linearGradient id="nfLeafD" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4fc64a"/><stop offset="1" stop-color="#1f7a2a"/></linearGradient>
 <radialGradient id="nfBerry" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#ffb3a8"/><stop offset=".45" stop-color="#ff3b4a"/><stop offset="1" stop-color="#b0182a"/></radialGradient>
-<linearGradient id="nfDeer" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d98a4e"/><stop offset="1" stop-color="#a45a22"/></linearGradient>
 <radialGradient id="nfHalo" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff5b0"/><stop offset=".6" stop-color="#ffe066" stop-opacity=".5"/><stop offset="1" stop-color="#ffe066" stop-opacity="0"/></radialGradient>
 </defs>
 <circle cx="256" cy="256" r="212" fill="none" stroke="${L}" stroke-width="54"/>
@@ -264,24 +263,19 @@ ${lumps}
 ${lumpsFill}
 <path d="M${f(s1x)} ${f(s1y)} A230 230 0 0 1 ${f(s2x)} ${f(s2y)} M${f(s3x)} ${f(s3y)} A230 230 0 0 1 ${f(s4x)} ${f(s4y)}" fill="none" stroke="#dbe9fb" stroke-width="5" stroke-linecap="round"/>
 ${icicles}
-<g transform="translate(0 -7)">
 <circle cx="256" cy="48" r="64" fill="url(#nfHalo)"/>
-<g stroke="#ffe066" stroke-width="5" stroke-linecap="round"><path d="M210 20 L218 28 M302 20 L294 28 M198 56 H210 M314 56 H302"/></g>
+<g stroke="#ffe066" stroke-width="5" stroke-linecap="round"><path d="M256 -4 V6 M210 20 L218 28 M302 20 L294 28 M198 56 H210 M314 56 H302"/></g>
 <path d="M256 10 l15 30 l33 5 l-24 23 l6 33 l-30 -16 l-30 16 l6 -33 l-24 -23 l33 -5 Z" fill="url(#nfGold)" stroke="${L}" stroke-width="6" stroke-linejoin="round"/>
 <path d="M256 32 l7 14 l15 2 l-11 10 l3 15 l-14 -7 l-14 7 l3 -15 l-11 -10 l15 -2 Z" fill="#fff3a6" opacity=".8"/>
 <path d="M244 40 l-7 13" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
-</g>
 ${cane(30, 318, -18, 0.62)}${cane(482, 318, 18, -0.62)}
-${bell(98, 22)}${bell(414, -22)}
-<path d="M182 492 V504 M318 492 V504" stroke="${L}" stroke-width="10" stroke-linecap="round"/><path d="M182 492 V504 M318 492 V504" stroke="url(#nfGold)" stroke-width="5" stroke-linecap="round"/>
-<path d="M146 474 Q126 505 160 505 L348 505 Q374 505 380 488" fill="none" stroke="${L}" stroke-width="11" stroke-linecap="round"/>
-<path d="M146 474 Q126 505 160 505 L348 505 Q374 505 380 488" fill="none" stroke="url(#nfGold)" stroke-width="5.5" stroke-linecap="round"/>
-<path d="M162 438 Q144 438 144 456 Q148 494 186 494 L328 494 Q356 494 358 466 L360 410 Q360 396 346 396 Q332 396 332 410 L332 438 Z" fill="url(#nfRed)" stroke="${L}" stroke-width="6" stroke-linejoin="round"/>
-<path d="M346 406 V430" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".55"/>
-<path d="M152 486 Q220 490 354 484" fill="none" stroke="url(#nfGold)" stroke-width="5" stroke-linecap="round"/>
-<path d="M150 458 Q128 456 128 436 Q128 418 145 418 Q158 418 158 431 Q158 440 148 440" fill="none" stroke="${L}" stroke-width="11" stroke-linecap="round"/>
-<path d="M150 458 Q128 456 128 436 Q128 418 145 418 Q158 418 158 431 Q158 440 148 440" fill="none" stroke="url(#nfGold)" stroke-width="5.5" stroke-linecap="round"/>
-<text x="242" y="476" text-anchor="middle" font-family="'Baloo 2',system-ui,sans-serif" font-weight="800" font-size="34" fill="#fff" stroke="#8a1a22" stroke-width="8" stroke-linejoin="round" paint-order="stroke" letter-spacing=".5">NOEL 2026</text>
+${bell(102, 22)}${bell(410, -22)}
+<path d="M150 432 L362 432 L382 464 L362 496 L150 496 L130 464 Z" fill="url(#nfRed)" stroke="${L}" stroke-width="6" stroke-linejoin="round"/>
+<path d="M150 432 L130 464 L150 496 L112 496 L124 464 L104 432 Z" fill="#c0202c" stroke="${L}" stroke-width="5" stroke-linejoin="round" transform="translate(-6 0)"/>
+<path d="M362 432 L382 464 L362 496 L400 496 L388 464 L408 432 Z" fill="#c0202c" stroke="${L}" stroke-width="5" stroke-linejoin="round" transform="translate(6 0)"/>
+<path d="M156 442 L356 442" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".45"/>
+<path d="M146 487 L366 487" stroke="#a01826" stroke-width="3" stroke-linecap="round" opacity=".5"/>
+<text x="256" y="483" text-anchor="middle" font-family="'Baloo 2',system-ui,sans-serif" font-weight="800" font-size="44" fill="#fff" stroke="#8a1a22" stroke-width="10" stroke-linejoin="round" paint-order="stroke" letter-spacing="1">NOEL 2026</text>
 ${glints}
 </svg>`;
 }
