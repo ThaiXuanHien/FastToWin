@@ -294,7 +294,12 @@ fun ClanScreen(
                             isLogoUploading = isLogoUploading,
                             onOpenRace = onOpenRace.takeIf { viewedClanId == null },
                             clanRank = clanRank.takeIf { viewedClanId == null },
-                            settingsRequest = settingsRequest
+                            settingsRequest = settingsRequest,
+                            // Viewing another clan (e.g. from the leaderboard): players without a clan can only ask to join.
+                            onRequestJoin = { onJoinClan(currentClan.id) }.takeIf {
+                                myClanId == null && currentClan.members.none { member -> member.userId == currentUserId }
+                            },
+                            isJoinPending = currentClan.id in pendingJoinClanIds
                         )
 
                         else -> {
@@ -605,7 +610,10 @@ fun ClanDetailView(
     chatNowMillis: Long? = null,
     /** Fixed zone for previews; null follows the device. */
     chatTimeZoneId: String? = null,
-    initialChatTab: Boolean = false
+    initialChatTab: Boolean = false,
+    /** Non-null when the viewer is not in any clan: shows "Xin vào" instead of member actions. */
+    onRequestJoin: (() -> Unit)? = null,
+    isJoinPending: Boolean = false
 ) {
     var showLogoDialog by remember { mutableStateOf(false) }
     var showClanMenu by remember { mutableStateOf(false) }
@@ -702,6 +710,12 @@ fun ClanDetailView(
             }
         }
 
+        if (currentMember == null && onRequestJoin != null) {
+            item(key = "clan_view_join") {
+                ClanViewJoinAction(isJoinPending, onRequestJoin)
+            }
+        }
+
         item(key = "clan_stats") { ClanStats(clan, clanRank) }
         if (withTabs) item(key = "clan_tabs") { clanTabs(Modifier) }
 
@@ -709,7 +723,8 @@ fun ClanDetailView(
             ClanProgressCard(
                 clan = clan,
                 currentMember = currentMember,
-                onDonate = { showDonationDialog = true }
+                // Only members can donate; a visitor sees the progress without the button.
+                onDonate = if (currentMember != null) ({ showDonationDialog = true }) else null
             )
         }
 
@@ -980,7 +995,7 @@ fun ClanDetailView(
 private fun ClanProgressCard(
     clan: ClanSnapshot,
     currentMember: ClanMemberSnapshot?,
-    onDonate: () -> Unit
+    onDonate: (() -> Unit)?
 ) {
     val isMaxLevel = clan.level >= 50 || clan.nextLevelExperience <= 0
     val progress = if (isMaxLevel) 1f else {
@@ -1023,13 +1038,39 @@ private fun ClanProgressCard(
                 )
             }
         }
-        ArcadeActionButton(
+        if (onDonate != null) ArcadeActionButton(
             label = localized(TextKey.DonateToClan),
             onClick = onDonate,
             icon = Icons.Rounded.VolunteerActivism,
             style = ArcadeActionStyle.GOLD,
             large = true,
             modifier = Modifier.fillMaxWidth().testTag("open_clan_donation")
+        )
+    }
+}
+
+/** Visitor view of a clan: a full-width "Xin vào" button, or the pending label once requested. */
+@Composable
+private fun ClanViewJoinAction(isPending: Boolean, onJoin: () -> Unit) {
+    if (isPending) {
+        Box(Modifier.fillMaxWidth().testTag("clan_view_join_pending"), contentAlignment = Alignment.Center) {
+            A1Tag(
+                localized(TextKey.PendingApproval),
+                A1TagTone.YELLOW,
+                modifier = Modifier.semantics(mergeDescendants = true) {
+                    role = Role.Button
+                    disabled()
+                },
+                large = true
+            )
+        }
+    } else {
+        ArcadeActionButton(
+            label = localized(TextKey.RequestToJoin),
+            onClick = onJoin,
+            style = ArcadeActionStyle.SUCCESS,
+            large = true,
+            modifier = Modifier.fillMaxWidth().testTag("clan_view_join")
         )
     }
 }
