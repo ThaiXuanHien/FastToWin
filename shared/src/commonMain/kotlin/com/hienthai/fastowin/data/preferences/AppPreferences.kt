@@ -55,7 +55,9 @@ data class AppPreferences(
     val languageCode: String = "system",
     // In-app explanation before the system notification prompt (see PushOptInPolicy).
     val pushOptInPromptCount: Int = 0,
-    val pushOptInLastPromptMillis: Long = 0L
+    val pushOptInLastPromptMillis: Long = 0L,
+    /** Card event grants whose flip animation was already shown (see CardEventController). */
+    val seenCardGrants: List<String> = emptyList()
 )
 
 interface AppPreferencesStore {

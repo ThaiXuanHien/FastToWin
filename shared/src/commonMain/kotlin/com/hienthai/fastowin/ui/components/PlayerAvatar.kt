@@ -151,6 +151,20 @@ fun PlayerAvatar(
     }
 }
 
+/** Chỉ khung avatar, không có ảnh người chơi (chip quà "Khung Noel 2026" của sự kiện thẻ). */
+@Composable
+internal fun AvatarFrameOnly(frameId: String, size: Dp, modifier: Modifier = Modifier) {
+    val preview = LocalAvatarFramePreview.current?.invoke(frameId)
+    val frames = LocalAvatarFrames.current
+    val frameUrl = frames?.let { resolveAvatarFrameImageUrl(LocalAvatarServerUrl.current, frameId, it) }.orEmpty()
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        if (preview != null) Image(preview, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+        else NetworkImage(frameUrl, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit) {
+            Box(Modifier.size(size * 0.78f).border(2.dp, androidx.compose.ui.graphics.Color(0xFFE0A100), CircleShape))
+        }
+    }
+}
+
 /** Chỉ dùng cho ảnh chụp test/xem trước: trả về ảnh khung cục bộ theo frameId (không cần server). */
 val LocalAvatarFramePreview = staticCompositionLocalOf<(@Composable (String) -> Painter?)?> { null }
 

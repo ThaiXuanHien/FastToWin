@@ -2,6 +2,7 @@ package com.hienthai.fastowin.server.cardevents
 
 import com.hienthai.fastowin.protocol.CardEventClaimRequest
 import com.hienthai.fastowin.protocol.CardEventExchangeRequest
+import com.hienthai.fastowin.protocol.PlayerCardView
 import com.hienthai.fastowin.protocol.CardGrantSource
 import com.hienthai.fastowin.protocol.CardMilestoneState
 import com.hienthai.fastowin.protocol.MatchType
@@ -129,6 +130,16 @@ class PostgresCardEventTest {
         assertEquals(4, replay.event.distinctOwned)
         val notEnough = assertFailsWith<AdminException> { service.exchange(player, eventId, CardEventExchangeRequest("swap-2")) }
         assertEquals("CARD_EXCHANGE_NOT_ENOUGH", notEnough.code)
+
+        // The player's own pick of spares is spent exactly; an impossible pick spends nothing.
+        dataSource.setCards(eventId, player, mapOf("common_1" to 4, "common_2" to 2))
+        val tooMany = assertFailsWith<AdminException> {
+            service.exchange(player, eventId, CardEventExchangeRequest("swap-3", listOf(PlayerCardView("common_2", 2), PlayerCardView("common_1", 1))))
+        }
+        assertEquals("CARD_EXCHANGE_NOT_ENOUGH", tooMany.code)
+        val chosen = service.exchange(player, eventId, CardEventExchangeRequest("swap-4", listOf(PlayerCardView("common_2", 1), PlayerCardView("common_1", 2))))
+        assertEquals(mapOf("common_2" to 1, "common_1" to 2), chosen.consumed.associate { it.code to it.quantity })
+        assertEquals(mapOf("common_1" to 2, "common_2" to 1), chosen.event.cards.filter { it.code in setOf("common_1", "common_2") }.associate { it.code to it.quantity })
 
         dataSource.setCards(eventId, player, noelDefinition().cards.associate { it.code to 1 })
         service.claim(player, eventId, 8, CardEventClaimRequest("claim-8"))

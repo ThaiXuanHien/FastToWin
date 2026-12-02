@@ -6,6 +6,7 @@ import com.hienthai.fastowin.protocol.CardEventMilestone
 import com.hienthai.fastowin.protocol.CardEventPhase
 import com.hienthai.fastowin.protocol.CardRarity
 import com.hienthai.fastowin.protocol.MatchType
+import com.hienthai.fastowin.protocol.PlayerCardView
 import com.hienthai.fastowin.server.MatchOutcome
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -46,6 +47,9 @@ class CardEventRulesTest {
         assertTrue(problems.any { "accentColor" in it })
         assertTrue(problems.any { "Times" in it })
         assertTrue(problems.any { "no reward" in it })
+        assertEquals(emptyList(), CardEventRules.validate(def.copy(themeVi = "Noel", themeEn = "Christmas")))
+        val themeProblems = CardEventRules.validate(def.copy(themeVi = " Noel", themeEn = "A very long theme word"))
+        assertTrue(themeProblems.any { "themeVi" in it } && themeProblems.any { "themeEn" in it }, themeProblems.toString())
     }
 
     @Test fun `phase follows the drop and claim windows`() {
@@ -95,5 +99,19 @@ class CardEventRulesTest {
         val onlyLegendMissing = def.cards.filter { it.rarity != CardRarity.LEGENDARY }.associate { it.code to 2 }
         assertEquals(emptyList(), CardEventRules.exchangeCandidates(def, onlyLegendMissing))
         assertEquals(4, CardEventRules.spareCopies(owned))
+    }
+
+    @Test fun `a player's own choice of spares must total the cost and keep one copy of each card`() {
+        val owned = mapOf("common_1" to 3, "common_2" to 2, "rare_1" to 2)
+        fun choose(vararg picks: Pair<String, Int>) = CardEventRules.chosenConsumption(def, owned, picks.map { PlayerCardView(it.first, it.second) })
+        assertEquals(mapOf("common_2" to 1, "rare_1" to 1, "common_1" to 1), choose("common_2" to 1, "rare_1" to 1, "common_1" to 1))
+        assertEquals(mapOf("common_1" to 2, "rare_1" to 1), choose("common_1" to 2, "rare_1" to 1))
+        assertEquals(null, choose("common_1" to 3))
+        assertEquals(null, choose("common_2" to 2, "rare_1" to 1))
+        assertEquals(null, choose("common_1" to 2))
+        assertEquals(null, choose("common_1" to 1, "common_1" to 1, "rare_1" to 1))
+        assertEquals(null, choose("unknown" to 1, "common_1" to 2))
+        assertEquals(null, choose("common_1" to 0, "common_1" to 2, "rare_1" to 1))
+        assertEquals(null, CardEventRules.chosenConsumption(def, owned, emptyList()))
     }
 }

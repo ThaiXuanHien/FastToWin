@@ -103,7 +103,9 @@ internal class JdbcCardEventStore(private val c: Connection) {
         UUID.fromString(eventId), UUID.fromString(playerId)
     ) { it.getString(1) to it.getInt(2) }.toMap()
 
-    fun exchange(event: StoredCardEvent, playerId: String, requestId: String, now: Long): Pair<String, Map<String, Int>> {
+    fun exchange(
+        event: StoredCardEvent, playerId: String, requestId: String, now: Long, choice: List<PlayerCardView> = emptyList()
+    ): Pair<String, Map<String, Int>> {
         val eventUuid = UUID.fromString(event.id); val user = UUID.fromString(playerId)
         // Serialise this player's card changes for the event before reading counts.
         rows("SELECT pg_advisory_xact_lock(hashtext(?))", "card-event:${event.id}:$playerId") { }
@@ -116,7 +118,8 @@ internal class JdbcCardEventStore(private val c: Connection) {
         val owned = owned(event.id, playerId, lock = true)
         val candidates = CardEventRules.exchangeCandidates(event.definition, owned)
         if (candidates.isEmpty()) throw AdminException(409, "CARD_EXCHANGE_NOTHING_MISSING", "No missing card can be exchanged.")
-        val consumed = CardEventRules.exchangeConsumption(event.definition, owned)
+        val consumed = if (choice.isEmpty()) CardEventRules.exchangeConsumption(event.definition, owned)
+        else CardEventRules.chosenConsumption(event.definition, owned, choice).orEmpty()
         if (consumed.isEmpty()) throw AdminException(409, "CARD_EXCHANGE_NOT_ENOUGH", "Not enough duplicate cards.")
         val granted = CardEventRules.exchangePick(candidates, event.id, playerId, requestId).code
         consumed.forEach { (code, count) -> addCards(event.id, playerId, code, -count) }

@@ -66,7 +66,10 @@ import kotlinx.serialization.Serializable
     val drops: CardEventDropRules = CardEventDropRules(),
     val exchange: CardEventExchangeRules = CardEventExchangeRules(),
     val accentColor: String = "#E0473B",
-    val bannerVersion: Int = 0
+    val bannerVersion: Int = 0,
+    /** Short theme word used in app copy ("Thẻ Noel", "Sự kiện Noel"); blank falls back to generic wording. */
+    val themeVi: String = "",
+    val themeEn: String = ""
 )
 
 @Serializable data class PlayerCardView(val code: String, val quantity: Int)
@@ -97,7 +100,11 @@ import kotlinx.serialization.Serializable
 
 @Serializable data class CardEventCurrentResponse(val event: CardEventPlayerView? = null, val serverNowEpochMillis: Long)
 
-@Serializable data class CardEventExchangeRequest(val requestId: String)
+/**
+ * [consume] lets the player choose which spare copies to spend (must total `exchange.cost`).
+ * Empty keeps the server's automatic choice (most plentiful first), used by older apps.
+ */
+@Serializable data class CardEventExchangeRequest(val requestId: String, val consume: List<PlayerCardView> = emptyList())
 @Serializable data class CardEventExchangeResponse(val grantedCardCode: String, val consumed: List<PlayerCardView>, val event: CardEventPlayerView)
 
 @Serializable data class CardEventClaimRequest(val requestId: String)

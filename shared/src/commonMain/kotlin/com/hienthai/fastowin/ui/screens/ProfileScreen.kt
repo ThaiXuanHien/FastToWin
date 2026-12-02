@@ -1211,6 +1211,7 @@ internal fun walletSourceTextKey(sourceType: String): TextKey = when (sourceType
     "MATCH" -> TextKey.MatchRewardSource
     "CLAN_QUEST" -> TextKey.ClanMissionSource
     "CLAN_WEEKLY_RACE" -> TextKey.ClanRaceWalletSource
+    "CARD_EVENT" -> TextKey.CardEventWalletSource
     "COSMETIC_PURCHASE" -> TextKey.CosmeticPurchaseSource
     "TOURNAMENT_ENTRY" -> TextKey.TournamentEntrySource
     "TOURNAMENT_PRIZE" -> TextKey.TournamentPrizeSource
