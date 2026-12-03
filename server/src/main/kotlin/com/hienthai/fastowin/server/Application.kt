@@ -921,6 +921,10 @@ fun Application.gameModule(
                                         "EMAIL_NOT_VERIFIED",
                                         legacyFallback("Vui lòng xác minh email trước khi vào game.")
                                     )
+                                    is GuestSignupClosedException -> structuredServerError(
+                                        "GUEST_SIGNUP_CLOSED",
+                                        legacyFallback("Chế độ chơi khách đã ngừng. Hãy đăng nhập hoặc tạo tài khoản để chơi.")
+                                    )
                                     is InvalidResumeTokenException -> structuredServerError(
                                         "INVALID_RESUME_TOKEN",
                                         legacyFallback("Token kết nối lại không hợp lệ.")
