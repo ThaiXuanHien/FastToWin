@@ -2,6 +2,7 @@ package com.hienthai.fastowin.state
 
 import com.hienthai.fastowin.localization.missionTitle
 
+import com.hienthai.fastowin.data.cosmetics.ServerTitleCatalog
 import com.hienthai.fastowin.localization.LocalizationService
 import com.hienthai.fastowin.localization.TextKey
 import com.hienthai.fastowin.protocol.FriendRequestSnapshot
@@ -471,7 +472,15 @@ private fun LocalizationService.achievementDescription(
     fallback
 )
 
+/** Admin-created titles carry no key; the server catalog names them in the current language. */
 private fun LocalizationService.cosmeticName(
+    id: String,
+    fallback: String,
+    keyName: String? = null
+): String = (if (keyName.isNullOrBlank()) ServerTitleCatalog.managedName(id, language) else null)
+    ?: bundledCosmeticName(id, fallback, keyName)
+
+private fun LocalizationService.bundledCosmeticName(
     id: String,
     fallback: String,
     keyName: String? = null

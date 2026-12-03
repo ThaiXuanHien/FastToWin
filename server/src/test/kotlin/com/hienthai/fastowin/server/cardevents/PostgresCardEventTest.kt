@@ -71,6 +71,8 @@ class PostgresCardEventTest {
         }
     }
 
+    private fun DataSource.execute(sql: String) = connection.use { c -> c.createStatement().use { it.executeUpdate(sql) } }
+
     private fun DataSource.count(sql: String, vararg args: Any): Int = connection.use { c ->
         c.prepareStatement(sql).use { s -> args.forEachIndexed { i, v -> s.setObject(i + 1, v) }; s.executeQuery().use { it.next(); it.getInt(1) } }
     }
@@ -131,6 +133,17 @@ class PostgresCardEventTest {
         assertEquals("CARD_EXCHANGE_NOT_ENOUGH", notEnough.code)
 
         dataSource.setCards(eventId, player, noelDefinition().cards.associate { it.code to 1 })
+        // The milestone title must exist (built in or admin-created); otherwise the claim rolls back whole.
+        dataSource.execute("DELETE FROM managed_titles WHERE id='title_noel_2026'")
+        val missingTitle = assertFailsWith<AdminException> { service.claim(player, eventId, 8, CardEventClaimRequest("claim-8")) }
+        assertEquals("CARD_REWARD_UNAVAILABLE", missingTitle.code)
+        assertEquals(0, dataSource.count(
+            "SELECT COUNT(*) FROM card_event_milestone_claims WHERE user_id=? AND distinct_cards=8", UUID.fromString(player)))
+        assertEquals(0, dataSource.count(
+            "SELECT COUNT(*) FROM player_cosmetics WHERE user_id=? AND cosmetic_id='frame_noel_2026'", UUID.fromString(player)))
+        dataSource.execute(
+            "INSERT INTO managed_titles(id,name_vi,name_en,version) VALUES ('title_noel_2026','Ông Già Noel','Santa',1) ON CONFLICT (id) DO NOTHING")
+        service.claim(player, eventId, 8, CardEventClaimRequest("claim-8"))
         service.claim(player, eventId, 8, CardEventClaimRequest("claim-8"))
         assertEquals(2, dataSource.count(
             "SELECT COUNT(*) FROM player_cosmetics WHERE user_id=? AND cosmetic_id IN ('frame_noel_2026','title_noel_2026')", UUID.fromString(player)))
