@@ -1,22 +1,32 @@
 const path = '/titles';
 const maxNameLength = 24;
 
-export function openTitles({ node, append, button, field, modal, feedback, shell, channel, api }) {
+export function openTitles({ node, append, button, field, modal, feedback, shell, channel, icon, api }) {
   const main = shell('Danh hiệu', 'titles');
   const notices = feedback(main);
   main.append(node('p', 'Danh hiệu mới hiện trên app từ bản 1.0.28 mà không cần cập nhật. Người chơi chỉ có danh hiệu khi được trao (ví dụ mốc sự kiện thẻ). Danh hiệu có sẵn chỉ xem, không sửa.',
     { class: 'muted' }));
   const create = button('Thêm danh hiệu', () => editTitle(null, create), { class: 'primary', disabled: '' });
-  const custom = node('div', null, { class: 'frame-list' });
-  const builtIn = node('div', null, { class: 'frame-list' });
+  const custom = node('div', null, { class: 'title-list' });
+  const builtIn = node('div', null, { class: 'title-grid' });
+  const customCount = node('span', null, { class: 'title-count' });
+  const builtInCount = node('span', null, { class: 'title-count' });
   const request = channel();
   main.append(append(node('div', null, { class: 'toolbar' }), create),
-    node('h2', 'Danh hiệu do admin tạo'), custom,
-    node('h2', 'Danh hiệu có sẵn'), builtIn);
+    append(node('section', null, { class: 'title-section', 'aria-labelledby': 'titles-custom' }),
+      append(node('h2', 'Danh hiệu do admin tạo', { id: 'titles-custom' }), customCount), custom),
+    append(node('section', null, { class: 'title-section', 'aria-labelledby': 'titles-built-in' }),
+      append(node('h2', 'Danh hiệu có sẵn', { id: 'titles-built-in' }), builtInCount),
+      node('p', 'Có sẵn trong app, chỉ xem.', { class: 'muted title-section-note' }), builtIn));
+
+  /** Chip như thẻ danh hiệu trong app: ngôi sao + tên tiếng Việt. */
+  function chip(title) {
+    return append(node('span', null, { class: 'title-chip' }), icon('star'), node('span', title.nameVi));
+  }
 
   function nameBlock(title) {
-    return append(node('div', null, { class: 'frame-name' }), node('strong', title.nameVi),
-      node('span', title.nameEn), node('code', title.id));
+    return append(node('div', null, { class: 'title-name' }), chip(title),
+      append(node('span', null, { class: 'title-meta' }), node('span', title.nameEn, { lang: 'en' }), node('code', title.id)));
   }
 
   async function load(message = '', focusId = null) {
@@ -29,12 +39,15 @@ export function openTitles({ node, append, button, field, modal, feedback, shell
       if (!task.current()) return;
       const customRows = titles.filter(item => !item.builtIn).map(item => {
         const title = item.definition;
-        const edit = button('Sửa', () => editTitle(item, edit), { 'aria-label': `Sửa ${title.nameVi}` });
+        const edit = button('Sửa', () => editTitle(item, edit), { class: 'title-edit', 'aria-label': `Sửa ${title.nameVi}` });
+        edit.prepend(icon('edit'));
         edit.dataset.titleId = title.id;
-        return append(node('article', null, { class: 'frame-row' }), nameBlock(title), edit);
+        return append(node('article', null, { class: 'title-row' }), nameBlock(title), edit);
       });
       const builtInRows = titles.filter(item => item.builtIn).map(item =>
-        append(node('article', null, { class: 'frame-row' }), nameBlock(item.definition)));
+        append(node('article', null, { class: 'title-card' }), nameBlock(item.definition)));
+      customCount.textContent = String(customRows.length);
+      builtInCount.textContent = String(builtInRows.length);
       custom.replaceChildren(...customRows);
       if (!customRows.length) custom.append(node('p', 'Chưa có danh hiệu do admin tạo.', { class: 'muted' }));
       builtIn.replaceChildren(...builtInRows);
