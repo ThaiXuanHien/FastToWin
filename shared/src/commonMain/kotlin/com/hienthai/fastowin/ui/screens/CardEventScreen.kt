@@ -93,6 +93,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -230,6 +231,7 @@ fun CardEventScreen(
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     var rulesTop by remember { mutableStateOf(0f) }
+    var milestonesTop by remember { mutableStateOf(0f) }
     val title = view?.definition?.let { def -> def.theme()?.let { localized(TextKey.CardEventHeader, "theme" to it) } } ?: localized(TextKey.CardEventHeaderGeneric)
     Box(modifier.fillMaxSize().testTag("card_event_screen")) {
         Column(Modifier.fillMaxSize()) {
@@ -260,8 +262,9 @@ fun CardEventScreen(
                         Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                             EventHero(view, imageUrl(view, "banner", view.definition.bannerVersion), now)
                             CollectionCard(view, imageUrl, wide.value - 40f, onCard = { sheet = CardEventSheet.Card(it) },
-                                onExchange = { sheet = CardEventSheet.Exchange }, animate = animate)
-                            MilestonesCard(view, state.pendingMilestones, onClaim)
+                                onExchange = { sheet = CardEventSheet.Exchange }, animate = animate,
+                                onMilestones = { scope.launch { scroll.animateScrollTo(milestonesTop.toInt()) } })
+                            MilestonesCard(view, state.pendingMilestones, onClaim, Modifier.onGloballyPositioned { milestonesTop = it.positionInParent().y })
                             RulesCard(view, Modifier.onGloballyPositioned { rulesTop = it.positionInParent().y })
                         }
                     }
@@ -371,7 +374,8 @@ private fun CountdownPill(view: CardEventPlayerView, now: Long) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Icon(if (claimOnly) Icons.Rounded.HourglassBottom else Icons.Rounded.Timer, null, tint = Color(0xFFFFE066), modifier = Modifier.size(18.dp))
-        Text(text, style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp, lineHeight = 18.sp), fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
+        // Tabular digits: every second the width stays the same, so the pill does not jitter.
+        Text(text, style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp, lineHeight = 18.sp, fontFeatureSettings = "tnum"), fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
     }
 }
 
@@ -393,7 +397,8 @@ private fun CollectionCard(
     contentWidthDp: Float,
     onCard: (String) -> Unit,
     onExchange: () -> Unit,
-    animate: Boolean
+    animate: Boolean,
+    onMilestones: () -> Unit
 ) {
     val def = view.definition
     val total = def.cards.size
@@ -402,7 +407,7 @@ private fun CollectionCard(
             SectionTitle(localized(TextKey.CardEventCollection), Modifier.weight(1f))
             A1Tag(localized(TextKey.CardEventCollectionCount, "owned" to view.distinctOwned, "total" to total), A1TagTone.BLUE, medium = true)
         }
-        MilestoneTrack(view, animate)
+        MilestoneTrack(view, animate, onMilestones)
         val quantities = view.cards.associate { it.code to it.quantity }
         CardGrid(def.cards.size, contentWidthDp - 36f) { index, modifier ->
             val card = def.cards[index]
@@ -432,10 +437,13 @@ private fun CardGrid(count: Int, widthDp: Float, item: @Composable (Int, Modifie
 
 /** Progress bar with milestone gift boxes at their card counts (".mtrack"). */
 @Composable
-private fun MilestoneTrack(view: CardEventPlayerView, animate: Boolean) {
+private fun MilestoneTrack(view: CardEventPlayerView, animate: Boolean, onMilestones: () -> Unit) {
     val total = view.definition.cards.size.coerceAtLeast(1)
     val description = localized(TextKey.CardEventProgressA11y, "owned" to view.distinctOwned, "total" to total)
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 8.dp, end = 20.dp, top = 2.dp).height(82.dp).clearAndSetSemantics { contentDescription = description }) {
+    val open = localized(TextKey.CardEventViewMilestones)
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 8.dp, end = 20.dp, top = 2.dp).height(82.dp)
+        .clearAndSetSemantics { contentDescription = description; onClick(label = open) { onMilestones(); true } }
+        .testTag("card_event_milestone_track")) {
         val width = maxWidth
         A1ProgressBar(view.distinctOwned / total.toFloat(), Modifier.padding(top = 20.dp), height = 16.dp)
         val last = view.milestones.maxOfOrNull { it.milestone.distinctCards }
@@ -443,8 +451,10 @@ private fun MilestoneTrack(view: CardEventPlayerView, animate: Boolean) {
             val n = item.milestone.distinctCards
             val big = n == last && n == total
             val box = if (big) 56.dp else 48.dp
+            // Tapping a gift box scrolls to the milestone rewards, where it is claimed.
             Column(
-                Modifier.offset(x = width * (n / total.toFloat()) - box / 2, y = if (big) (-2).dp else 2.dp).width(box),
+                Modifier.offset(x = width * (n / total.toFloat()) - box / 2, y = if (big) (-2).dp else 2.dp).width(box)
+                    .clip(RoundedCornerShape(12.dp)).clickable(onClick = onMilestones).testTag("card_event_milestone_node:$n"),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 MilestoneBox(item.state, if (big) Icons.Rounded.WorkspacePremium else Icons.Rounded.Redeem, box, if (big) 18.dp else 15.dp, animate)
@@ -522,8 +532,8 @@ private fun SpareTag(count: Int, enabled: Boolean) {
 // ---------------------------------------------------------------- milestones
 
 @Composable
-private fun MilestonesCard(view: CardEventPlayerView, pending: Set<Int>, onClaim: (Int) -> Unit) {
-    Column(Modifier.fillMaxWidth().a1Card()) {
+private fun MilestonesCard(view: CardEventPlayerView, pending: Set<Int>, onClaim: (Int) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().a1Card().testTag("card_event_milestones")) {
         Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 4.dp)) {
             SectionTitle(localized(TextKey.CardEventMilestones))
             Text(localized(TextKey.CardEventMilestonesHint), style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), fontWeight = FontWeight.SemiBold,

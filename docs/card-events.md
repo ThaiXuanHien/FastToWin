@@ -68,14 +68,23 @@ Trang **Sự kiện thẻ** trong `/admin/` (`admin-card-events.js`). API dướ
 - **Ngôn ngữ**: app hiện chỉ có tiếng Việt và tiếng Anh (`AppLanguage`), mọi chuỗi mới có đủ hai bản.
 - **Tên danh hiệu ở mốc** lấy từ catalog `GET /api/titles` (#175); khi catalog chưa tải, tên được suy từ mã (`title_noel_2026` → "Noel 2026"). Tên khung trong chip quà vẫn suy từ mã.
 
-### Thông báo đẩy khi sự kiện bắt đầu/kết thúc (chưa làm)
+### Thông báo đẩy khi sự kiện bắt đầu/kết thúc
 
-Cần thêm ở server, không làm trong PR 4:
+`CardEventPushReminderService` chạy cùng nhịp 15 phút của các push hẹn giờ khác (`CompositePushReminderService`), gửi qua FCM/APNs hiện có:
 
-1. Một tác vụ định kỳ (hoặc hẹn giờ theo `startsAt`, `endsAt - 24h`, `claimEndsAt - 24h`) gửi push qua kênh FCM/APNs hiện có, ghi lại đã gửi để không gửi trùng khi restart.
-2. Loại thông báo mới (ví dụ `CARD_EVENT_STARTED`, `CARD_EVENT_ENDING`) trong danh mục cài đặt thông báo để người chơi tắt được; nội dung vi/en lấy từ `nameVi/nameEn` + `themeVi/themeEn`.
-3. Payload mở route `/card-event` (app đã có route này, chạm thông báo là vào màn sự kiện).
-4. Admin (PR 3) có ô bật/tắt push cho từng sự kiện nếu chủ dự án muốn.
+| Loại | Khi nào (cửa sổ tối đa 24 giờ) | Ai nhận |
+|---|---|---|
+| `STARTED` | Từ `startsAt` | Mọi tài khoản đăng ký (không phải khách) |
+| `ENDING` | Từ `endsAt - 24h` đến `endsAt` | Người có 1 thẻ trở lên nhưng chưa đủ bộ; nội dung có "đã có x/8 thẻ" |
+| `CLAIM_ENDING` | Từ `max(endsAt, claimEndsAt - 24h)` đến `claimEndsAt` | Người có mốc đã đạt mà chưa nhận |
+
+- Không gửi từ 22:00 đến 08:00 giờ Việt Nam. Các mốc của Noel đều rơi vào 0 giờ, nên push được gửi lúc 08:00 cùng ngày.
+- Chống gửi trùng: khóa `card-event:{id}:{started|ending|claim-ending}` lưu trong `push_reminder_deliveries`, chỉ ghi khi FCM nhận. Token hỏng thì bị xóa.
+- Người chơi tắt được trong Cài đặt bằng mục "Sự kiện thẻ" (`PushNotificationCategory.CARD_EVENTS`, cột `users.push_card_events_enabled`, migration **V95**, mặc định bật).
+- Admin tắt được cho từng sự kiện bằng ô "Gửi thông báo đẩy cho người chơi" (`CardEventDefinition.pushEnabled`, mặc định bật, sửa được cả khi sự kiện đang chạy).
+- Nội dung có tiếng Việt và tiếng Anh, lấy tên từ `nameVi/nameEn` và chủ đề từ `themeVi/themeEn`. Ví dụ: "Noel 2026 đã bắt đầu!", "thu thập thẻ Noel". Không đặt chủ đề thì dùng "thẻ sự kiện".
+- Chạm thông báo mở `/card-event`. iOS và web đi theo route. Android chuyển qua `fasttowin://card-event` (`AppDeepLinkRouter.cardEventRequested`); app cũ chỉ mở app.
+- Không phải đổi cấu hình Firebase hoặc APNs.
 
 ## Còn lại
 

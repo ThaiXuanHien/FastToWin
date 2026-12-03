@@ -69,7 +69,9 @@ import kotlinx.serialization.Serializable
     val bannerVersion: Int = 0,
     /** Short theme word used in app copy ("Thẻ Noel", "Sự kiện Noel"); blank falls back to generic wording. */
     val themeVi: String = "",
-    val themeEn: String = ""
+    val themeEn: String = "",
+    /** Push when the event starts and before drops and claims end (players can still opt out). */
+    val pushEnabled: Boolean = true
 )
 
 @Serializable data class PlayerCardView(val code: String, val quantity: Int)

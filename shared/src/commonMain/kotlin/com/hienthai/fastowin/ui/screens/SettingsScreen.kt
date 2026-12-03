@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.SupportAgent
 import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material.icons.rounded.Translate
@@ -320,7 +321,8 @@ fun SettingsScreen(
                                     PushToggle(Icons.Rounded.PersonAdd, TextKey.SettingsFriendActivityTitle, prefs.friendActivityEnabled) { prefs.copy(friendActivityEnabled = it) },
                                     PushToggle(Icons.Rounded.CardGiftcard, TextKey.SettingsGiftsTitle, prefs.giftsEnabled) { prefs.copy(giftsEnabled = it) },
                                     PushToggle(Icons.Rounded.MilitaryTech, TextKey.SettingsSeasonUpdatesTitle, prefs.seasonUpdatesEnabled) { prefs.copy(seasonUpdatesEnabled = it) },
-                                    PushToggle(Icons.Rounded.Shield, TextKey.SettingsClanActivityTitle, prefs.clanActivityEnabled) { prefs.copy(clanActivityEnabled = it) }
+                                    PushToggle(Icons.Rounded.Shield, TextKey.SettingsClanActivityTitle, prefs.clanActivityEnabled) { prefs.copy(clanActivityEnabled = it) },
+                                    PushToggle(Icons.Rounded.Style, TextKey.SettingsCardEventsTitle, prefs.cardEventsEnabled) { prefs.copy(cardEventsEnabled = it) }
                                 )
                                 items.forEachIndexed { index, item ->
                                     SettingsSwitchRow(

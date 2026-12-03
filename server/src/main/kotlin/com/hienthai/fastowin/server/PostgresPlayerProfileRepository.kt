@@ -124,6 +124,7 @@ class PostgresPlayerProfileRepository(
                        u.push_gifts_enabled,
                        u.push_season_updates_enabled,
                        u.push_clan_activity_enabled,
+                       u.push_card_events_enabled,
                        cm.clan_id, c.name AS clan_name
                 FROM profiles p
                 JOIN users u ON u.id = p.user_id
@@ -165,7 +166,8 @@ class PostgresPlayerProfileRepository(
                             tournamentRemindersEnabled = result.getBoolean("push_tournament_reminders_enabled"),
                             giftsEnabled = result.getBoolean("push_gifts_enabled"),
                             seasonUpdatesEnabled = result.getBoolean("push_season_updates_enabled"),
-                            clanActivityEnabled = result.getBoolean("push_clan_activity_enabled")
+                            clanActivityEnabled = result.getBoolean("push_clan_activity_enabled"),
+                            cardEventsEnabled = result.getBoolean("push_card_events_enabled")
                         )
                     )
                 }
@@ -1332,6 +1334,7 @@ class PostgresPlayerProfileRepository(
             PushNotificationCategory.GIFTS -> "push_gifts_enabled"
             PushNotificationCategory.SEASON_UPDATES -> "push_season_updates_enabled"
             PushNotificationCategory.CLAN_ACTIVITY -> "push_clan_activity_enabled"
+            PushNotificationCategory.CARD_EVENTS -> "push_card_events_enabled"
         }
         dataSource.connection.use { connection ->
             connection.prepareStatement(
@@ -1368,7 +1371,8 @@ class PostgresPlayerProfileRepository(
                     push_tournament_reminders_enabled = ?,
                     push_gifts_enabled = ?,
                     push_season_updates_enabled = ?,
-                    push_clan_activity_enabled = ?
+                    push_clan_activity_enabled = ?,
+                    push_card_events_enabled = ?
                 WHERE id = ? AND status = 'ACTIVE'
                 """.trimIndent()
             ).use { statement ->
@@ -1381,7 +1385,8 @@ class PostgresPlayerProfileRepository(
                 statement.setBoolean(7, preferences.giftsEnabled)
                 statement.setBoolean(8, preferences.seasonUpdatesEnabled)
                 statement.setBoolean(9, preferences.clanActivityEnabled)
-                statement.setObject(10, UUID.fromString(playerId))
+                statement.setBoolean(10, preferences.cardEventsEnabled)
+                statement.setObject(11, UUID.fromString(playerId))
                 statement.executeUpdate() == 1
             }
         }

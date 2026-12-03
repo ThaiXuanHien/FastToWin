@@ -95,7 +95,7 @@ fun HomeCardEventBanner(view: CardEventPlayerView, bannerUrl: String, now: Long,
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Icon(if (claimOnly) Icons.Rounded.HourglassBottom else Icons.Rounded.Timer, null, tint = Color(0xFFFFE066), modifier = Modifier.size(14.dp))
-                Text(timeLeft, style = MaterialTheme.typography.titleSmall.copy(fontSize = 12.sp, lineHeight = 14.sp), fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
+                Text(timeLeft, style = MaterialTheme.typography.titleSmall.copy(fontSize = 12.sp, lineHeight = 14.sp, fontFeatureSettings = "tnum"), fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
             }
         }
         Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 8.dp, top = 6.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically,

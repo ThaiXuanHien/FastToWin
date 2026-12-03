@@ -13,6 +13,9 @@ import com.hienthai.fastowin.platform.normalizePushToken
 
 internal const val PUSH_DESTINATION = "destination"
 internal const val PUSH_INBOX_PATH = "/notifications"
+internal const val PUSH_CARD_EVENT_PATH = "/card-event"
+/** Push destinations the app opens directly when tapped; others just open the app. */
+internal val PUSH_ROUTED_PATHS = listOf(PUSH_INBOX_PATH, PUSH_CARD_EVENT_PATH)
 
 class MyFirebaseMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
@@ -34,13 +37,13 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         val channel = NotificationChannel(channelId, "Fast To Win Notifications", NotificationManager.IMPORTANCE_DEFAULT)
         notificationManager.createNotificationChannel(channel)
 
-        val opensInbox = remoteMessage.data[PUSH_DESTINATION] == PUSH_INBOX_PATH
+        val destination = remoteMessage.data[PUSH_DESTINATION]?.takeIf { it in PUSH_ROUTED_PATHS }
         val intent = Intent(this, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            if (opensInbox) putExtra(PUSH_DESTINATION, PUSH_INBOX_PATH)
+            destination?.let { putExtra(PUSH_DESTINATION, it) }
         }
         val pendingIntent = PendingIntent.getActivity(
-            this, if (opensInbox) 1 else 0, intent, PendingIntent.FLAG_IMMUTABLE
+            this, PUSH_ROUTED_PATHS.indexOf(destination) + 1, intent, PendingIntent.FLAG_IMMUTABLE
         )
         
         val builder = NotificationCompat.Builder(this, channelId)

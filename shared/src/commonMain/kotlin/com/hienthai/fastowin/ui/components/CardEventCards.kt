@@ -199,10 +199,15 @@ fun EventCardTile(
                 }
             }
             if (size == EventCardSize.FULL) {
-                Box(Modifier.fillMaxWidth().heightIn(min = (nameFontSize * 2.3f + 12f).dp).padding(start = 5.dp, end = 5.dp, top = 5.dp, bottom = 7.dp), contentAlignment = Alignment.Center) {
+                val nameStyle = MaterialTheme.typography.titleSmall.copy(fontSize = nameFontSize.sp, lineHeight = (nameFontSize * 1.15f).sp)
+                Box(Modifier.fillMaxWidth().padding(start = 5.dp, end = 5.dp, top = 5.dp, bottom = 7.dp), contentAlignment = Alignment.Center) {
+                    // Invisible two-line placeholder: every tile reserves two name lines at any font scale, so a
+                    // one-line name ("Kẹo gậy sọc") is as tall as a two-line one and sits centred.
+                    Text(" ", style = nameStyle, fontWeight = FontWeight.ExtraBold, minLines = 2, maxLines = 2,
+                        modifier = Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics { })
                     Text(
                         name,
-                        style = MaterialTheme.typography.titleSmall.copy(fontSize = nameFontSize.sp, lineHeight = (nameFontSize * 1.15f).sp),
+                        style = nameStyle,
                         fontWeight = FontWeight.ExtraBold,
                         color = s.name,
                         textAlign = TextAlign.Center,

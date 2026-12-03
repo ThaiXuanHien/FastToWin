@@ -64,3 +64,22 @@ fun pushOptInA1Design() {
         }
     }
 }
+
+/** Danh sách loại thông báo, gồm mục "Sự kiện thẻ" (#173) mới thêm và đang tắt. */
+@PreviewTest
+@Preview(name = "phone_360", widthDp = 360, heightDp = 1500, showSystemUi = false)
+@Preview(name = "tablet_768", widthDp = 768, heightDp = 1400, showSystemUi = false)
+@Composable
+fun settingsPushCategories() {
+    val preferences = AppPreferences(languageCode = "vi")
+    ProvideLocalization(AppLanguage.VIETNAMESE) {
+        FastToWinTheme(preferences) {
+            SettingsScreen(
+                preferences, {}, {}, {}, {},
+                pushStatus = com.hienthai.fastowin.platform.AppPushStatus.ENABLED,
+                pushPreferences = com.hienthai.fastowin.protocol.PushPreferencesSnapshot(cardEventsEnabled = false),
+                systemLanguageTags = listOf("vi-VN")
+            )
+        }
+    }
+}
