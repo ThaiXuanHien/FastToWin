@@ -218,12 +218,13 @@ class CardEventAdminPostgresTest {
         assertEquals(CardEventPhase.ACTIVE, running.phase)
         assertEquals(CardEventEditScope.SAFE, running.editScope)
         val renamed = running.definition.copy(
-            nameVi = "Noel rực rỡ", descriptionEn = "Collect them all",
+            nameVi = "Noel rực rỡ", descriptionEn = "Collect them all", themeVi = "Giáng sinh", themeEn = "Xmas",
             cards = running.definition.cards.map { if (it.code == "legend") it.copy(nameVi = "Tia Chớp Noel") else it },
             claimEndsAtEpochMillis = running.definition.claimEndsAtEpochMillis + day
         )
         val safe = service.update(admins.operator, draft.id, CardEventDraftRequest(running.version, "Đổi tên, thêm 1 ngày nhận quà", renamed))
         assertEquals("Noel rực rỡ", safe.definition.nameVi)
+        assertEquals("Giáng sinh" to "Xmas", safe.definition.themeVi to safe.definition.themeEn)
         assertEquals(running.definition.claimEndsAtEpochMillis + day, safe.definition.claimEndsAtEpochMillis)
         for (change in listOf(
             safe.definition.copy(cards = safe.definition.cards.map { it.copy(weight = it.weight + 1) }),

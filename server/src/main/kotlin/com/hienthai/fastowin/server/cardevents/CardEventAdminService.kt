@@ -232,18 +232,19 @@ class CardEventAdminService(
     }
 
     /**
-     * Once players can hold cards, the set, odds, milestones and rules are frozen: only texts,
-     * card names, accent colour, artwork and later end times may change.
+     * Once players can hold cards, the set, odds, milestones and rules are frozen: only texts (names,
+     * descriptions, theme words), card names, accent colour, artwork and later end times may change.
      */
     private fun requireSafeChange(old: CardEventDefinition, new: CardEventDefinition) {
         val sameCards = old.cards.map { it.code } == new.cards.map { it.code }
         val allowed = old.copy(
             nameVi = new.nameVi, nameEn = new.nameEn, descriptionVi = new.descriptionVi, descriptionEn = new.descriptionEn,
+            themeVi = new.themeVi, themeEn = new.themeEn,
             accentColor = new.accentColor, endsAtEpochMillis = new.endsAtEpochMillis, claimEndsAtEpochMillis = new.claimEndsAtEpochMillis,
             cards = if (sameCards) old.cards.zip(new.cards) { o, n -> o.copy(nameVi = n.nameVi, nameEn = n.nameEn) } else old.cards
         )
         if (new != allowed || new.endsAtEpochMillis < old.endsAtEpochMillis || new.claimEndsAtEpochMillis < old.claimEndsAtEpochMillis)
-            locked(legacyFallback("Sự kiện đã bắt đầu: chỉ được sửa tên, mô tả, màu nhấn, ảnh và kéo dài thời gian; không đổi bộ thẻ, tỉ lệ, mốc hay thời điểm bắt đầu."))
+            locked(legacyFallback("Sự kiện đã bắt đầu: chỉ được sửa tên, mô tả, chủ đề, màu nhấn, ảnh và kéo dài thời gian; không đổi bộ thẻ, tỉ lệ, mốc hay thời điểm bắt đầu."))
     }
 
     /** Problems beyond [CardEventRules.validate] that block publishing, in Vietnamese for the admin page. */
