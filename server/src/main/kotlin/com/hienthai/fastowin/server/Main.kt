@@ -155,6 +155,7 @@ fun main() {
                 pushReminderService = pushReminderService,
                 adminService = adminService,
                 avatarFrameSource = database?.adminRepository ?: adminService?.repository,
+                titleSource = database?.adminRepository ?: adminService?.repository,
                 announcementService = AnnouncementService(notificationRepository.announcements, adminService,
                     pushConfigured = { pushNotificationService.announcementConfigured }),
                 announcementPushDelivery = database?.let {

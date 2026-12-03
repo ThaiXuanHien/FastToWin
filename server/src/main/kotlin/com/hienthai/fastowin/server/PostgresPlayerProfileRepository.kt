@@ -4,6 +4,8 @@ import com.hienthai.fastowin.server.admin.TestAccountPack
 import com.hienthai.fastowin.server.analytics.AnalyticsFacts
 import com.hienthai.fastowin.server.avatars.builtInAvatarFrames
 import com.hienthai.fastowin.server.avatars.loadAvatarFrameDefinitions
+import com.hienthai.fastowin.server.titles.builtInTitles
+import com.hienthai.fastowin.server.titles.loadManagedTitles
 import com.hienthai.fastowin.server.cardevents.JdbcCardEventStore
 import com.hienthai.fastowin.server.missions.*
 
@@ -638,6 +640,9 @@ class PostgresPlayerProfileRepository(
             // Admin-created frames are unlocked only by an owned FRAME receipt (event reward, grant, backfill).
             val customFrames = connection.loadAvatarFrameDefinitions()
                 .filter { it.id !in builtInAvatarFrames && ownedCosmetics[it.id] == CosmeticType.FRAME }
+            // Admin titles count only once granted (player_cosmetics), e.g. by a card-event milestone.
+            val ownedManagedTitles = connection.loadManagedTitles()
+                .filter { it.id !in builtInTitles && ownedCosmetics[it.id] == CosmeticType.TITLE }
             val unlockedFrames = unlockedFrameIds(
                 level,
                 historicalAchievementCodes,
@@ -657,6 +662,7 @@ class PostgresPlayerProfileRepository(
                 addAll(TITLE_CATALOG.filter { ownedCosmetics[it.id] == CosmeticType.TITLE }.map { it.id })
                 addAll(TestAccountPack.LEGACY_TITLES.filter { ownedCosmetics[it] == CosmeticType.TITLE })
                 addAll(seasonCosmetics.filter { it.type == CosmeticType.TITLE }.map { it.id })
+                addAll(ownedManagedTitles.map { it.id })
             }
             val unlockedAvatars = unlockedAvatarIds(progressionRow.totalDailyCheckIns)
             val equippedFrameId = progressionRow.equippedFrameId.takeIf(unlockedFrames::contains) ?: "frame_default"
@@ -750,6 +756,9 @@ class PostgresPlayerProfileRepository(
             }
             val managedCosmetics = customFrames.map {
                 cosmetic(it.id, it.nameVi, CosmeticType.FRAME, unlocked = true, equippedId = equippedFrameId)
+            } + ownedManagedTitles.map {
+                // Apps from 1.0.28 replace this Vietnamese fallback with the catalog name for their language.
+                cosmetic(it.id, it.nameVi, CosmeticType.TITLE, unlocked = true, equippedId = equippedTitleId)
             }
             val cosmetics = (legacyCosmetics + catalogCosmetics + receiptCosmetics + managedCosmetics)
                 .distinctBy { it.type to it.id }
