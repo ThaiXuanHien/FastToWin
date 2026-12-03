@@ -205,6 +205,7 @@ import com.hienthai.fastowin.ui.components.PlayerAvatar
 import com.hienthai.fastowin.ui.components.RewardAmount
 import com.hienthai.fastowin.ui.components.RewardCurrency
 import com.hienthai.fastowin.ui.components.catalogAvatarFrameName
+import com.hienthai.fastowin.ui.components.catalogTitleName
 import com.hienthai.fastowin.ui.components.nextArcadePageItemCount
 import com.hienthai.fastowin.resources.Res
 import com.hienthai.fastowin.resources.arcade_leaderboard_trophy
@@ -705,7 +706,10 @@ private fun ProfileIdentityPanel(
                         equippedTitle,
                         A1TagTone.PURPLE,
                         icon = Icons.Rounded.WorkspacePremium,
-                        modifier = Modifier.clearAndSetSemantics { contentDescription = titleDescription }
+                        modifier = Modifier.clearAndSetSemantics { contentDescription = titleDescription },
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        minFontSize = 10.sp
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         // Mã luôn hiện đủ: chữ tự thu nhỏ (16 → 11sp) cho vừa một dòng thay vì cắt "…".
@@ -1875,9 +1879,13 @@ internal fun com.hienthai.fastowin.protocol.SeasonCosmeticRewardSnapshot.localiz
 }
 
 @Composable
-internal fun CosmeticSnapshot.localizedName(): String =
-    (if (type == CosmeticType.FRAME) catalogAvatarFrameName(id) else null)
-        ?: localizedNetworkText(nameKey, emptyMap(), name)
+internal fun CosmeticSnapshot.localizedName(): String = when {
+    type == CosmeticType.FRAME -> catalogAvatarFrameName(id) ?: localizedNetworkText(nameKey, emptyMap(), name)
+    // Bundled translations win; admin-created titles (no key) take the server catalog name.
+    type == CosmeticType.TITLE && nameKey.isNullOrBlank() ->
+        catalogTitleName(id) ?: localizedNetworkText(nameKey, emptyMap(), name)
+    else -> localizedNetworkText(nameKey, emptyMap(), name)
+}
 
 @Composable
 internal fun CosmeticSnapshot.localizedUnlockRequirement(): String? =

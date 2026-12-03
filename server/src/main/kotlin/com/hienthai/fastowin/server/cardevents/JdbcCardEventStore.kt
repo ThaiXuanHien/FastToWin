@@ -12,6 +12,7 @@ import com.hienthai.fastowin.protocol.PlayerCardView
 import com.hienthai.fastowin.protocol.ProtocolJson
 import com.hienthai.fastowin.server.CompletedMatch
 import com.hienthai.fastowin.server.admin.AdminException
+import com.hienthai.fastowin.server.titles.grantTitle
 import kotlinx.serialization.encodeToString
 import java.sql.Connection
 import java.sql.ResultSet
@@ -167,11 +168,18 @@ internal class JdbcCardEventStore(private val c: Connection) {
                 after.first, after.second, after.third, user
             )
         }
-        listOfNotNull(milestone.frameId?.let { it to "FRAME" }, milestone.titleId?.let { it to "TITLE" }).forEach { (id, type) ->
+        milestone.frameId?.let { id ->
             update(
-                "INSERT INTO player_cosmetics(user_id,cosmetic_id,cosmetic_type,acquired_at) VALUES (?,?,?,?) ON CONFLICT (user_id,cosmetic_id) DO NOTHING",
-                user, id, type, Timestamp(now)
+                "INSERT INTO player_cosmetics(user_id,cosmetic_id,cosmetic_type,acquired_at) VALUES (?,?,'FRAME',?) ON CONFLICT (user_id,cosmetic_id) DO NOTHING",
+                user, id, Timestamp(now)
             )
+        }
+        // Titles go through the managed-title grant: same transaction, idempotent, and it refuses ids
+        // that are neither built in nor created by an admin, so the whole claim rolls back.
+        milestone.titleId?.let { id ->
+            try { c.grantTitle(user, id, now) } catch (_: IllegalArgumentException) {
+                throw AdminException(409, "CARD_REWARD_UNAVAILABLE", "The milestone title is not available.")
+            }
         }
         return milestone
     }

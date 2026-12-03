@@ -14,6 +14,8 @@ import com.hienthai.fastowin.server.admin.adminAssets
 import com.hienthai.fastowin.server.avatars.AvatarFrameSource
 import com.hienthai.fastowin.server.avatars.avatarFrameRoutes
 import com.hienthai.fastowin.server.cardevents.cardEventAdminRoutes
+import com.hienthai.fastowin.server.titles.TitleSource
+import com.hienthai.fastowin.server.titles.titleRoutes
 import com.hienthai.fastowin.server.cardevents.cardEventRoutes
 import com.hienthai.fastowin.server.announcements.AnnouncementService
 import com.hienthai.fastowin.server.announcements.AnnouncementPushDelivery
@@ -154,7 +156,8 @@ fun Application.gameModule(
     rewardEventService: RewardEventService = RewardEventService(UnavailableRewardEventRepository, adminService),
     compensationIncidentService: CompensationIncidentService? = adminService?.let { CompensationIncidentService(giftService.repository, it) },
     compensationRoundService: CompensationRoundService? = adminService?.let { CompensationRoundService(giftService.repository, it) },
-    avatarFrameSource: AvatarFrameSource? = adminService?.repository
+    avatarFrameSource: AvatarFrameSource? = adminService?.repository,
+    titleSource: TitleSource? = adminService?.repository
 ) {
     authService.useModerationService(engine.moderationService)
     // The first policy and restored aborts must be applied before any handler/timer can serve game.
@@ -251,6 +254,7 @@ fun Application.gameModule(
 
     adminService?.let { service -> routing { adminAssets(); adminRoutes(service); moderationRoutes(engine.moderationService) } }
     routing { avatarFrameRoutes(avatarFrameSource) }
+    routing { titleRoutes(titleSource) }
     if (adminService != null) analyticsService?.let { service -> routing { analyticsRoutes(service) } }
 
     routing { adMobRoutes(adMobService, authService, rateLimiter, rateLimitPolicies) }

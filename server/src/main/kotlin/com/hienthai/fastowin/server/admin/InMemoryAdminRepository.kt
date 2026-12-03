@@ -4,6 +4,7 @@ import com.hienthai.fastowin.server.gifts.*
 import com.hienthai.fastowin.server.PlayerProgression
 import com.hienthai.fastowin.server.legacyFallback
 import com.hienthai.fastowin.server.avatars.StoredAvatarFrame
+import com.hienthai.fastowin.server.titles.StoredTitle
 import java.util.UUID
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -31,12 +32,13 @@ class InMemoryAdminRepository : AdminRepository {
         val mfaChallenges: MutableMap<String, AdminMfaChallenge> = linkedMapOf(),
         val approvals: MutableMap<Triple<String, String, String>, PublishApproval> = linkedMapOf(),
         val frames: MutableMap<String, StoredAvatarFrame> = linkedMapOf(),
-        val framePngs: MutableMap<String, ByteArray> = linkedMapOf()
+        val framePngs: MutableMap<String, ByteArray> = linkedMapOf(),
+        val titles: MutableMap<String, StoredTitle> = linkedMapOf()
     ) {
         fun snapshot() = State(accounts.toMutableMap(), sessions.toMutableMap(), requests.toMutableMap(), audits.toMutableList(),
             users.toMutableMap(), matches.toMutableMap(), wallet.toMutableMap(), announcementPush.toMutableMap(), playerStorageAvailable,
             mfa.toMutableMap(), recoveryCodes.toMutableMap(), mfaChallenges.toMutableMap(), approvals.toMutableMap(),
-            frames.toMutableMap(), framePngs.toMutableMap())
+            frames.toMutableMap(), framePngs.toMutableMap(), titles.toMutableMap())
     }
     suspend fun seedUser(user: UserDetail, matches: List<MatchEntry> = emptyList(), wallet: List<WalletEntry> = emptyList()) = mutex.withLock {
         state.playerStorageAvailable = true; state.users[user.id] = user; state.matches[user.id] = matches; state.wallet[user.id] = wallet
@@ -58,6 +60,8 @@ class InMemoryAdminRepository : AdminRepository {
                 next.frames[frame.id] = frame
                 if (png != null) next.framePngs[frame.id] = png.copyOf()
             }
+            override fun managedTitles() = next.titles.values.sortedBy(StoredTitle::id)
+            override fun saveManagedTitle(title: StoredTitle) { next.titles[title.id] = title }
             override fun announcementPushTarget(userId: String): Pair<String, String>? = next.announcementPush[userId]
             override fun giftPlayers(): List<GiftPlayer> {
                 available()
