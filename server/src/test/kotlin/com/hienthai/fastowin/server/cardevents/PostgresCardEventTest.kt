@@ -145,6 +145,14 @@ class PostgresCardEventTest {
             "SELECT COUNT(*) FROM player_cosmetics WHERE user_id=? AND cosmetic_id='frame_noel_2026'", UUID.fromString(player)))
         dataSource.execute(
             "INSERT INTO managed_titles(id,name_vi,name_en,version) VALUES ('title_noel_2026','Ông Già Noel','Santa',1) ON CONFLICT (id) DO NOTHING")
+        // The milestone frame must be a catalog frame or an admin-created one, else the claim rolls back too.
+        dataSource.execute("DELETE FROM avatar_frames WHERE id='frame_noel_2026'")
+        val missingFrame = assertFailsWith<AdminException> { service.claim(player, eventId, 8, CardEventClaimRequest("claim-8")) }
+        assertEquals("CARD_REWARD_UNAVAILABLE", missingFrame.code)
+        assertEquals(0, dataSource.count(
+            "SELECT COUNT(*) FROM player_cosmetics WHERE user_id=? AND cosmetic_id IN ('frame_noel_2026','title_noel_2026')", UUID.fromString(player)))
+        dataSource.execute(
+            "INSERT INTO avatar_frames(id,name_vi,name_en,version) VALUES ('frame_noel_2026','Khung Noel 2026','Noel 2026 frame',1) ON CONFLICT (id) DO NOTHING")
         service.claim(player, eventId, 8, CardEventClaimRequest("claim-8"))
         service.claim(player, eventId, 8, CardEventClaimRequest("claim-8"))
         assertEquals(2, dataSource.count(
@@ -161,6 +169,8 @@ class PostgresCardEventTest {
                 "INSERT INTO avatar_frames(id,name_vi,name_en,version) VALUES (?,'Khung Noel 2026','Noel 2026 frame',1) ON CONFLICT (id) DO NOTHING"
             ).use { s -> s.setString(1, frameId); s.executeUpdate() == 1 }
         }
+        dataSource.execute(
+            "INSERT INTO managed_titles(id,name_vi,name_en,version) VALUES ('title_noel_2026','Ông Già Noel','Santa',1) ON CONFLICT (id) DO NOTHING")
         try {
             val repository = PostgresCardEventRepository(dataSource)
             val eventId = repository.schedule(noelDefinition(now - 3_600_000, now + 86_400_000, now + 2 * 86_400_000))

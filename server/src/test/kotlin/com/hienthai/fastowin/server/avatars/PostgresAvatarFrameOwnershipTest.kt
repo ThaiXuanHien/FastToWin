@@ -61,6 +61,8 @@ class PostgresAvatarFrameOwnershipTest {
                     assertFalse(connection.grantAvatarFrame(ownerId, frameId, 3_000L))
                     assertFailsWith<IllegalArgumentException> { connection.grantAvatarFrame(ownerId, "frame_missing_xyz") }
                     assertFailsWith<IllegalArgumentException> { connection.grantAvatarFrame(ownerId, "frame_gold") }
+                    // Receipt-backed catalog frames are grantable too (e.g. as an event reward).
+                    connection.grantAvatarFrame(ownerId, com.hienthai.fastowin.protocol.FRAME_CATALOG.first().id, 2_000L)
                     connection.commit()
                     connection.autoCommit = true
                     connection.prepareStatement(

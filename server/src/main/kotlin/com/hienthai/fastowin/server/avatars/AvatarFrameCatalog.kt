@@ -132,12 +132,13 @@ internal fun Connection.loadAvatarFrameImage(id: String): ByteArray? =
     }
 
 /**
- * Grants an admin-created avatar frame (`avatar_frames`, V87) to a player inside the caller's
- * transaction. Admin frames are only unlocked by a `player_cosmetics` receipt; built-in frames keep
- * their progress-based unlock rules and are rejected here. Returns true when a new receipt was written.
+ * Grants an avatar frame to a player inside the caller's transaction: a receipt-backed FRAME_CATALOG
+ * frame or an admin-created one (`avatar_frames`, V87), which is only unlocked by this receipt. Other
+ * built-in frames keep their progress-based unlock rules and are rejected, like unknown ids.
+ * Returns true when a new receipt was written.
  */
 fun Connection.grantAvatarFrame(userId: UUID, frameId: String, acquiredAtMillis: Long = System.currentTimeMillis()): Boolean {
-    val known = frameId !in builtInAvatarFrames && isValidAvatarFrameId(frameId) &&
+    val known = FRAME_CATALOG.any { it.id == frameId } || frameId !in builtInAvatarFrames && isValidAvatarFrameId(frameId) &&
         prepareStatement("SELECT 1 FROM avatar_frames WHERE id = ? FOR SHARE").use { statement ->
             statement.setString(1, frameId)
             statement.executeQuery().use { it.next() }
