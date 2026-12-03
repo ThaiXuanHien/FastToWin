@@ -4,6 +4,9 @@ import com.hienthai.fastowin.server.PlayerProgression
 import com.hienthai.fastowin.server.avatars.StoredAvatarFrame
 import com.hienthai.fastowin.server.avatars.loadAvatarFrameDefinitions
 import com.hienthai.fastowin.server.avatars.loadAvatarFrameImage
+import com.hienthai.fastowin.server.titles.StoredTitle
+import com.hienthai.fastowin.server.titles.loadManagedTitles
+import com.hienthai.fastowin.server.titles.saveManagedTitle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
@@ -20,6 +23,8 @@ class PostgresAdminRepository(private val dataSource: DataSource) : AdminReposit
     override suspend fun avatarFrameDefinitions() = avatarFrameRead(Connection::loadAvatarFrameDefinitions)
 
     override suspend fun avatarFrameImage(id: String) = avatarFrameRead { it.loadAvatarFrameImage(id) }
+
+    override suspend fun managedTitleDefinitions() = avatarFrameRead(Connection::loadManagedTitles)
 
     private suspend fun <T> avatarFrameRead(read: (Connection) -> T): T = withContext(Dispatchers.IO) {
         try { dataSource.connection.use(read) } catch (_: SQLException) { unavailable() }
@@ -51,6 +56,10 @@ internal class JdbcAdminTransaction(private val connection: Connection) : AdminT
     override fun avatarFrames() = connection.loadAvatarFrameDefinitions()
 
     override fun framePng(id: String) = connection.loadAvatarFrameImage(id)
+
+    override fun managedTitles() = connection.loadManagedTitles()
+
+    override fun saveManagedTitle(title: StoredTitle) = connection.saveManagedTitle(title)
 
     override fun saveAvatarFrame(frame: StoredAvatarFrame, png: ByteArray?) {
         connection.prepareStatement("""

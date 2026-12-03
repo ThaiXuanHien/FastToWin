@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -65,7 +66,12 @@ fun A1Tag(
     /** Nhãn to (vd. "Cổ điển · Xếp hạng" ở màn đếm ngược: chữ 16sp, lề 14×5). */
     large: Boolean = false,
     /** Nhãn góc màn trạng thái (BƯỚC 1 / 3, OFFLINE, ĐANG BẢO TRÌ): chữ 13sp, lề 12×4. */
-    medium: Boolean = false
+    medium: Boolean = false,
+    /** Nội dung từ server (danh hiệu admin tạo) có thể dài: cho xuống dòng và kết thúc bằng "…". */
+    maxLines: Int = 1,
+    overflow: TextOverflow = TextOverflow.Clip,
+    /** Khi đặt, chữ tự thu nhỏ tới cỡ này trước khi xuống dòng/cắt (tránh ngắt giữa từ ở cỡ chữ lớn). */
+    minFontSize: androidx.compose.ui.unit.TextUnit? = null
 ) {
     Row(
         modifier = modifier
@@ -79,13 +85,27 @@ fun A1Tag(
         horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
     ) {
         icon?.let { Icon(it, contentDescription = null, tint = tone.content, modifier = Modifier.size(if (medium) 16.dp else 14.dp)) }
-        Text(
-            text,
-            style = MaterialTheme.typography.titleSmall.copy(fontSize = if (large) 16.sp else 13.sp, lineHeight = if (large) 20.sp else 17.sp),
-            fontWeight = FontWeight.ExtraBold,
-            color = tone.content,
-            maxLines = 1
-        )
+        val style = MaterialTheme.typography.titleSmall.copy(fontSize = if (large) 16.sp else 13.sp, lineHeight = if (large) 20.sp else 17.sp)
+        if (minFontSize == null) {
+            Text(
+                text,
+                style = style,
+                fontWeight = FontWeight.ExtraBold,
+                color = tone.content,
+                maxLines = maxLines,
+                overflow = overflow
+            )
+        } else {
+            androidx.compose.foundation.text.BasicText(
+                text,
+                style = style.copy(fontWeight = FontWeight.ExtraBold, color = tone.content),
+                maxLines = maxLines,
+                overflow = overflow,
+                autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
+                    minFontSize = minFontSize, maxFontSize = style.fontSize
+                )
+            )
+        }
     }
 }
 

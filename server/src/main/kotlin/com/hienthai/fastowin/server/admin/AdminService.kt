@@ -14,6 +14,12 @@ import com.hienthai.fastowin.server.avatars.builtInAvatarFrames
 import com.hienthai.fastowin.server.avatars.isValidAvatarFrameId
 import com.hienthai.fastowin.server.avatars.managedAvatarFrames
 import com.hienthai.fastowin.server.avatars.normalizeAvatarFramePng
+import com.hienthai.fastowin.server.titles.MAX_TITLE_NAME_LENGTH
+import com.hienthai.fastowin.server.titles.ManagedTitle
+import com.hienthai.fastowin.server.titles.SaveTitleRequest
+import com.hienthai.fastowin.server.titles.StoredTitle
+import com.hienthai.fastowin.server.titles.isValidManagedTitleId
+import com.hienthai.fastowin.server.titles.managedTitles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.security.MessageDigest
@@ -417,6 +423,35 @@ class AdminService(
                 reason = reason, before = previous?.let { "frameId=$id;version=${it.version}" },
                 after = "frameId=$id;version=${frame.version};imageChanged=${png != null}")
             ManagedAvatarFrame(frame.definition(), builtIn != null, frame.version)
+        }
+    }
+
+    internal suspend fun titles(token: String?): List<ManagedTitle> = repository.readTransaction {
+        principal(token, ownerOnly = true)
+        managedTitles(managedTitles())
+    }
+
+    /** Creates or renames an admin title. Built-in titles are read-only; [SaveTitleRequest.version] guards lost updates. */
+    internal suspend fun saveTitle(
+        token: String?, csrf: String?, origin: String?, id: String, request: SaveTitleRequest
+    ): ManagedTitle {
+        requireOrigin(origin)
+        val nameVi = request.nameVi.trim()
+        val nameEn = request.nameEn.trim()
+        val reason = request.reason.trim()
+        if (!isValidManagedTitleId(id) || (request.version ?: 0) !in 0 until Int.MAX_VALUE ||
+            reason.length !in 1..500 || reason.any(Char::isISOControl) ||
+            listOf(nameVi, nameEn).any { it.length !in 1..MAX_TITLE_NAME_LENGTH || it.any(Char::isISOControl) }) invalid()
+        return repository.transaction {
+            val actor = principal(token, csrf, mutation = true, ownerOnly = true).second.identity
+            val previous = managedTitles().firstOrNull { it.id == id }
+            if (request.version != previous?.version) conflict()
+            val title = StoredTitle(id, nameVi, nameEn, (request.version ?: 0) + 1)
+            saveManagedTitle(title)
+            auditEntry(actor.id, if (previous == null) "TITLE_CREATE" else "TITLE_UPDATE",
+                reason = reason, before = previous?.let { "titleId=$id;version=${it.version};nameVi=${it.nameVi};nameEn=${it.nameEn}" },
+                after = "titleId=$id;version=${title.version};nameVi=$nameVi;nameEn=$nameEn")
+            ManagedTitle(title.definition(), false, title.version)
         }
     }
 

@@ -2,6 +2,7 @@ package com.hienthai.fastowin.server.admin
 
 import com.hienthai.fastowin.server.avatars.MAX_FRAME_REQUEST_BYTES
 import com.hienthai.fastowin.server.avatars.SaveAvatarFrameRequest
+import com.hienthai.fastowin.server.titles.SaveTitleRequest
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.plugins.origin
@@ -43,6 +44,11 @@ fun Route.adminRoutes(service: AdminService) {
             val csrf = call.request.header(ADMIN_CSRF_HEADER)
             service.requireAvatarFrameWriter(token, csrf, call.request.header(HttpHeaders.Origin))
             call.respond(service.saveAvatarFrame(token, csrf, call.adminId(), call.adminBody<SaveAvatarFrameRequest>(MAX_FRAME_REQUEST_BYTES)))
+        } }
+        get("/titles") { call.adminResponse(service) { call.respond(service.titles(call.adminToken())) } }
+        put("/titles/{id}") { call.adminResponse(service) {
+            call.respond(service.saveTitle(call.adminToken(), call.request.header(ADMIN_CSRF_HEADER),
+                call.request.header(HttpHeaders.Origin), call.adminId(), call.adminBody<SaveTitleRequest>()))
         } }
         post("/logout") { call.adminResponse(service) {
             service.logout(call.adminToken(), call.request.header(ADMIN_CSRF_HEADER), call.request.header(HttpHeaders.Origin))

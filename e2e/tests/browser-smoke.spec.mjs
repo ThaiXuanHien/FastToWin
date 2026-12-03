@@ -73,11 +73,16 @@ for (const legacy of [
     expect(saved.fontScale).toBe('LARGE');
     expect(saved.soundEnabled).toBe(false);
     expect(saved.vibrationEnabled).toBe(false);
-    await page.waitForLoadState('networkidle');
+    // Not networkidle: the signed-in app keeps a socket and periodic polls open, so Chromium may
+    // never report idle (CI timed out after 60 s). Fonts are what the evidence screenshot needs.
+    await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: testInfo.outputPath('dark-only-settings.png') });
     await player.navigate(() => page.reload());
     await expect(tag(page, 'settings_screen')).toBeAttached();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    await page.waitForLoadState('networkidle');
+    const reloaded = await page.evaluate(() => JSON.parse(localStorage.getItem('fasttowin.preferences')));
+    expect(reloaded.themeMode).toBe('DARK');
+    expect(reloaded.boardStyle).toBe('OCEAN');
+    expect(reloaded.languageCode).toBe('en');
   });
 }
