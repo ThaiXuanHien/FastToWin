@@ -206,7 +206,7 @@ const server = createServer(async (req, res) => {
     // Preview-only aggregate fixture; this server never connects to production data.
     send(200, { snapshotAt: now, todayFrom: today, todayUntil: now,
       totalPlayers: String(allPlayers.length), registeredPlayers: String(allPlayers.filter(p => p.accountType === 'REGISTERED').length),
-      guestPlayers: String(allPlayers.filter(p => p.accountType === 'GUEST').length), playableAccounts: String(allPlayers.filter(p => p.status === 'ACTIVE').length),
+      playableAccounts: String(allPlayers.filter(p => p.status === 'ACTIVE').length),
       matchesToday: null, recordedParticipations: null, recordedWins: null, recordedLosses: null, recordedDraws: null,
       playedProfiles: null, clanCount: String(new Set(allPlayers.map(p => p.clanName).filter(Boolean)).size),
       clanMembers: String(allPlayers.filter(p => p.clanName).length),

@@ -360,7 +360,7 @@ class AdminService(
         val stats = playerOverview(todayFrom, snapshotAt)
         auditEntry(actor.id, "PLAYER_OVERVIEW")
         PlayerOverviewResponse(snapshotAt, todayFrom, snapshotAt, stats.totalPlayers, stats.registeredPlayers,
-            stats.guestPlayers, stats.playableAccounts, stats.matchesToday, stats.recordedParticipations,
+            stats.playableAccounts, stats.matchesToday, stats.recordedParticipations,
             stats.recordedWins, stats.recordedLosses, stats.recordedDraws, stats.playedProfiles, stats.clanCount,
             stats.clanMembers, stats.averageElo, stats.maxElo, playerCommerce(todayFrom - 6 * 86_400_000L, snapshotAt))
     }

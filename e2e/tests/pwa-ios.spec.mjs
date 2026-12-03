@@ -769,7 +769,10 @@ for (const size of [
   { width: 844, height: 390, fontScale: 'STANDARD' },
   { width: 402, height: 874, fontScale: 'STANDARD', statusBarExcluded: true },
 ]) {
-  test(`iOS tutorial to Home resizes the real Compose canvas (${size.width}x${size.height}, ${size.fontScale})`, async ({ page }, testInfo) => {
+  test(`iOS tutorial to Home resizes the real Compose canvas (${size.width}x${size.height}, ${size.fontScale})`, async ({ actors }, testInfo) => {
+    // Guest play was removed, so a fresh signed-in account reaches the tutorial.
+    const player = await actors('iOS tutorial');
+    const { page } = player;
     await page.setViewportSize(size);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.addInitScript(({ fontScale, statusBarExcluded }) => {
@@ -799,9 +802,7 @@ for (const size of [
       });
       window.__settleTutorialViewport = () => { height = window.innerHeight; };
     }, size);
-    await page.goto('/');
-    await click(page, page.getByRole('button', { name: 'Chơi với tư cách khách', exact: true }));
-    await expect(tag(page, 'tutorial_continue')).toBeAttached();
+    await login(player, { stopAtTutorial: true });
 
     const safeTop = size.statusBarExcluded ? 62 : 47;
     await page.locator('html').evaluate((element, safeTop) => {

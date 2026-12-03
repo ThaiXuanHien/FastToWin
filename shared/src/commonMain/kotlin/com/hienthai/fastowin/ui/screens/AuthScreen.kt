@@ -135,7 +135,6 @@ fun AuthScreen(
     onOpenLogin: () -> Unit,
     onOpenRegister: () -> Unit,
     onOpenPasswordReset: () -> Unit,
-    onPlayAsGuest: () -> Unit,
     onLogin: (String, String) -> Unit,
     onRegister: (String, String, String, PlayerGender) -> Unit,
     onUpgradeGuest: (String, String) -> Unit,
@@ -165,7 +164,7 @@ fun AuthScreen(
     }
     when (state.stage) {
         AuthStage.WELCOME, AuthStage.LOGIN -> LoginContent(
-            state, onLogin, onOpenPasswordReset, onOpenRegister, onPlayAsGuest, languageCode, onLanguageSelected
+            state, onLogin, onOpenPasswordReset, onOpenRegister, languageCode, onLanguageSelected
         )
         AuthStage.REGISTER -> AvatarImageProvider(serverUrl, revision = 0L) {
             RegisterContent(state, onRegister, onBack)
@@ -189,7 +188,7 @@ fun AuthScreen(
 }
 
 // ---------------------------------------------------------------------------------------------
-// Đăng nhập (gộp màn chào mừng): linh vật + ô số, chữ FAST TO WIN, thẻ đăng nhập, Tạo tài khoản, chơi khách.
+// Đăng nhập (gộp màn chào mừng): linh vật + ô số, chữ FAST TO WIN, thẻ đăng nhập, Tạo tài khoản.
 // ---------------------------------------------------------------------------------------------
 
 @Composable
@@ -198,7 +197,6 @@ private fun LoginContent(
     onLogin: (String, String) -> Unit,
     onOpenPasswordReset: () -> Unit,
     onOpenRegister: () -> Unit,
-    onPlayAsGuest: () -> Unit,
     languageCode: String,
     onLanguageSelected: ((String) -> Unit)?
 ) {
@@ -277,24 +275,6 @@ private fun LoginContent(
                     modifier = Modifier.fillMaxWidth().testTag("auth_open_register"),
                     style = ArcadeActionStyle.OUTLINE
                 )
-                Spacer(Modifier.height(14.dp))
-                Box(
-                    Modifier
-                        .heightIn(min = 44.dp)
-                        .clickable(enabled = !state.isLoading, role = Role.Button, onClick = onPlayAsGuest)
-                        .padding(horizontal = 12.dp)
-                        .testTag("auth_play_guest"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        localized(TextKey.PlayAsGuest),
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            shadow = Shadow(A1Palette.GreenDeep, a1ShadowOffset(2.dp), 0f)
-                        ),
-                        color = Color.White
-                    )
-                }
                 Spacer(Modifier.height(24.dp))
             }
         }

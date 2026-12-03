@@ -177,9 +177,9 @@ class PostgresAnalyticsRepository(private val source: DataSource) : AnalyticsRep
             else -> "COUNT(*)"
         }
         private fun filter(metric: AnalyticsMetric, range: AnalyticsRange, dimension: Dimension): Filter {
-            // Internal test accounts never count; their pseudonymous facts are excluded at read time.
+            // Internal test accounts and guests never count; their pseudonymous facts are excluded at read time.
             val conditions = mutableListOf("${timeColumn(metric)}>=?", "${timeColumn(metric)}<?",
-                com.hienthai.fastowin.server.admin.notTestSubject("${table(metric)}.subject_key"))
+                com.hienthai.fastowin.server.admin.countedStatisticsSubject("${table(metric)}.subject_key"))
             val values = mutableListOf<Any?>(Timestamp(range.from), Timestamp(range.until))
             fun add(column: String, value: Any?) { if (value != null) { conditions.add("$column=?"); values.add(value) } }
             if (metric.financial) {
