@@ -95,8 +95,8 @@ class JdbcActivityReader(private val connection: Connection) {
     }
 
     private companion object {
-        // Internal test accounts are excluded from activity counts.
-        val notTest = com.hienthai.fastowin.server.admin.notTestSubject("a.subject_key")
+        // Internal test accounts and guests are excluded from activity counts.
+        val notTest = com.hienthai.fastowin.server.admin.countedStatisticsSubject("a.subject_key")
         const val overlap = "(a.started_at < ? AND a.observed_until > ?) OR (a.started_at = a.observed_until AND a.started_at >= ? AND a.started_at < ?)"
     }
 }

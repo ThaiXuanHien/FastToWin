@@ -75,7 +75,6 @@ class AuthController(
     private val store: AuthSessionStore,
     private val resumeTokenStore: ResumeTokenStore,
     private val devicePlatform: String,
-    private val initialGuestSession: Boolean = false,
     initialLanguage: AppLanguage = AppLanguage.VIETNAMESE,
     private val requestConfigurator: AuthRequestConfigurator = NoOpAuthRequestConfigurator,
     private val api: AuthApiClient = AuthApiClient(serverUrl, requestConfigurator),
@@ -106,7 +105,6 @@ class AuthController(
                 stage = if (initialSession.emailVerified || initialSession.supportEmailVerificationExempt) AuthStage.PLAYING else AuthStage.VERIFY_EMAIL,
                 session = initialSession
             )
-            initialGuestSession -> AuthState(stage = AuthStage.PLAYING, isGuest = true)
             else -> AuthState()
         }
     )
@@ -143,7 +141,6 @@ class AuthController(
         )
     }
     fun backToWelcome() { loginEpoch++; _state.value = AuthState() }
-    fun playAsGuest() { loginEpoch++; _state.value = AuthState(stage = AuthStage.PLAYING, isGuest = true) }
     fun openGuestUpgrade() = _state.update {
         if (it.isGuest) it.copy(stage = AuthStage.UPGRADE_GUEST, error = null) else it
     }

@@ -86,7 +86,6 @@ class CriticalFlowsUiTest {
                     onOpenLogin = {},
                     onOpenRegister = {},
                     onOpenPasswordReset = {},
-                    onPlayAsGuest = {},
                     onLogin = { email, password ->
                         submittedEmail = email
                         submittedPassword = password

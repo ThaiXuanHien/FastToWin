@@ -53,25 +53,7 @@ class AuthControllerTest {
     }
 
     @Test
-    fun initialGuestSession_startsDirectlyInPlayingStage() {
-        val controller = AuthController(
-            serverUrl = SERVER_URL,
-            store = InMemoryAuthSessionStore(),
-            resumeTokenStore = InMemoryResumeTokenStore(),
-            devicePlatform = "test",
-            initialGuestSession = true
-        )
-
-        try {
-            assertEquals(AuthStage.PLAYING, controller.state.value.stage)
-            assertTrue(controller.state.value.isGuest)
-        } finally {
-            controller.close()
-        }
-    }
-
-    @Test
-    fun storedAccount_takesPrecedenceOverRestoredGuestFlag() {
+    fun storedAccount_startsDirectlyInPlayingStage() {
         val account = StoredAuthSession(
             userId = "user-1",
             email = "hien@example.com",
@@ -86,8 +68,7 @@ class AuthControllerTest {
             serverUrl = SERVER_URL,
             store = store,
             resumeTokenStore = InMemoryResumeTokenStore(),
-            devicePlatform = "test",
-            initialGuestSession = true
+            devicePlatform = "test"
         )
 
         try {

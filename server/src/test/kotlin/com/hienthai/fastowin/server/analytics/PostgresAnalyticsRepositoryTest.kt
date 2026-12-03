@@ -103,17 +103,19 @@ class PostgresAnalyticsRepositoryTest {
         assertEquals(10, top.size)
         assertEquals(listOf("gem") + (0..8).map { "tie_${it.toString().padStart(2,'0')}" }, top.map { it.item })
     } }
-    @Test fun internalTestAccountsAreExcludedFromEveryAnalyticsMetric() = runTest { database {
+    @Test fun internalTestAndGuestAccountsAreExcludedFromEveryAnalyticsMetric() = runTest { database {
         coverage("ITEM_PURCHASES"); coverage("FINANCIAL", "GOOGLE_PLAY")
         activityWindow("2026-09-28T17:00:00Z", "2026-10-04T17:00:00Z")
-        for (test in listOf(false, true, false)) {
+        // REGISTERED, internal test, REGISTERED, GUEST: only the two real registered players count.
+        for ((test, type) in listOf(false to "REGISTERED", true to "REGISTERED", false to "REGISTERED", null to "GUEST")) {
             val user = UUID.randomUUID(); val subject = UUID.randomUUID()
-            sql("INSERT INTO users(id,account_type,status,email_normalized,password_hash,is_test_account,created_at,updated_at) VALUES ('$user','REGISTERED','ACTIVE','$user@example.com','unused',$test,now(),now())")
+            val excluded = test != false
+            sql("INSERT INTO users(id,account_type,status,email_normalized,password_hash,is_test_account,created_at,updated_at) VALUES ('$user','$type','ACTIVE','$user@example.com','unused',${test ?: false},now(),now())")
             sql("INSERT INTO analytics_subject_links(user_id,subject_key) VALUES ('$user','$subject')")
             sql("INSERT INTO analytics_registrations(subject_key,registered_at) VALUES ('$subject','2026-10-02T00:00:00Z')")
-            item(subject, "hat", "GOLD", if (test) "1000" else "5", "2026-10-02T00:00:00Z")
+            item(subject, "hat", "GOLD", if (excluded) "1000" else "5", "2026-10-02T00:00:00Z")
             activity(subject, "2026-10-02T00:00:00Z", "2026-10-02T01:00:00Z")
-            sql("INSERT INTO analytics_financial_events(source,environment,event_id,event_type,transaction_id,product_id,subject_key,amount_minor,currency,currency_exponent,occurred_at) VALUES ('GOOGLE_PLAY','LIVE','${UUID.randomUUID()}','PAYMENT','${UUID.randomUUID()}','gems_pack','$subject',${if (test) 99900 else 100},'USD',2,'2026-10-02T01:00:00Z')")
+            sql("INSERT INTO analytics_financial_events(source,environment,event_id,event_type,transaction_id,product_id,subject_key,amount_minor,currency,currency_exponent,occurred_at) VALUES ('GOOGLE_PLAY','LIVE','${UUID.randomUUID()}','PAYMENT','${UUID.randomUUID()}','gems_pack','$subject',${if (excluded) 99900 else 100},'USD',2,'2026-10-02T01:00:00Z')")
         }
         // A deleted identity loses its link; its anonymous facts still count as a real player's.
         sql("INSERT INTO analytics_registrations(subject_key,registered_at) VALUES ('${UUID.randomUUID()}','2026-10-02T00:00:00Z')")

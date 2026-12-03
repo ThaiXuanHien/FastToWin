@@ -426,7 +426,7 @@ export async function fill(page, locator, text, nativeLabel = null) {
   await page.waitForTimeout(250);
 }
 
-export async function login(actor, { onboarding = true } = {}) {
+export async function login(actor, { onboarding = true, stopAtTutorial = false } = {}) {
   const { page, account } = actor;
   await page.goto('/');
   // A1 sign-in shows the login form directly (no separate "open login" step).
@@ -444,6 +444,11 @@ export async function login(actor, { onboarding = true } = {}) {
   await click(page, tag(page, 'auth_login_submit'));
   const loginResponse = await loginResponsePromise;
   expect(loginResponse.ok(), 'Login through the visible Web form').toBeTruthy();
+  // A fresh account opens on the tutorial; some layout tests start from there.
+  if (stopAtTutorial) {
+    await expect(tag(page, 'tutorial_continue')).toBeAttached();
+    return;
+  }
   if (onboarding) await click(page, page.getByRole('button', { name: 'Bỏ qua', exact: true }));
   await expect(tag(page, 'home_screen')).toBeAttached();
   // The shell reaches Home before the authoritative profile snapshot is
