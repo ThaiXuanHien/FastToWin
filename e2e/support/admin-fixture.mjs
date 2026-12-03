@@ -33,7 +33,7 @@ export const test = base.extend({
         res.end(html ? '<!doctype html><title>Game shell</title><p>Game offline shell</p>' : ''); return;
       }
       if (!route.startsWith('/admin/api/')) {
-        const name = { '/admin/': 'index.html', '/admin/index.html': 'index.html', '/admin/admin.css': 'admin.css', '/admin/admin.js': 'admin.js', '/admin/admin-network.js': 'admin-network.js', '/admin/admin-gifts.js': 'admin-gifts.js', '/admin/admin-gift-codes.js': 'admin-gift-codes.js', '/admin/admin-maintenance.js': 'admin-maintenance.js', '/admin/admin-analytics.js': 'admin-analytics.js', '/admin/admin-missions.js': 'admin-missions.js', '/admin/admin-clan-race.js': 'admin-clan-race.js', '/admin/admin-events.js': 'admin-events.js', '/admin/admin-moderation.js': 'admin-moderation.js', '/admin/admin-announcements.js': 'admin-announcements.js' }[route];
+        const name = { '/admin/': 'index.html', '/admin/index.html': 'index.html', '/admin/admin.css': 'admin.css', '/admin/admin.js': 'admin.js', '/admin/admin-network.js': 'admin-network.js', '/admin/admin-gifts.js': 'admin-gifts.js', '/admin/admin-gift-codes.js': 'admin-gift-codes.js', '/admin/admin-maintenance.js': 'admin-maintenance.js', '/admin/admin-analytics.js': 'admin-analytics.js', '/admin/admin-missions.js': 'admin-missions.js', '/admin/admin-clan-race.js': 'admin-clan-race.js', '/admin/admin-events.js': 'admin-events.js', '/admin/admin-card-events.js': 'admin-card-events.js', '/admin/admin-moderation.js': 'admin-moderation.js', '/admin/admin-announcements.js': 'admin-announcements.js' }[route];
         try {
           const body = name && await readFile(assets + name);
           if (!body) throw new Error('missing');
@@ -46,7 +46,7 @@ export const test = base.extend({
       state.calls.push(call);
       const send = (status, body) => { if (!res.destroyed) { res.writeHead(status, { ...securityHeaders, 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); } };
       const override = state.handlers.get(route);
-      if (override && await override(call, send, state)) return;
+      if (override && await override(call, send, state, res)) return;
       const admin = { ...identity, role: state.role };
       if (route.endsWith('/login')) { state.signedIn = true; send(200, { admin, csrfToken: 'fixture-csrf' }); }
       else if (!state.signedIn) send(401, { code: 'UNAUTHORIZED', message: 'Phiên quản trị không hợp lệ hoặc đã hết hạn.' });
