@@ -4,6 +4,7 @@ import com.hienthai.fastowin.server.admin.ADMIN_COOKIE
 import com.hienthai.fastowin.server.admin.ADMIN_CSRF_HEADER
 import com.hienthai.fastowin.server.admin.AdminError
 import com.hienthai.fastowin.server.admin.AdminException
+import com.hienthai.fastowin.server.legacyFallback
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -50,7 +51,7 @@ fun Route.cardEventAdminRoutes(service: CardEventAdminService) {
         // Artwork of drafts is private; the admin page loads it with the session cookie.
         get("/{id}/images/{key}") {
             call.respondAdminCardEvent {
-                val image = service.image(call.context(), call.id(), call.key()) ?: throw AdminException(404, "NOT_FOUND", "Chưa có ảnh.")
+                val image = service.image(call.context(), call.id(), call.key()) ?: throw AdminException(404, "NOT_FOUND", legacyFallback("Chưa có ảnh."))
                 call.respondBytes(image.second, ContentType.Image.PNG)
             }
         }
@@ -64,7 +65,7 @@ private fun ApplicationCall.id() = parameters["id"].orEmpty()
 
 private fun ApplicationCall.key() = parameters["key"]?.takeIf { it.length <= 40 && IMAGE_KEY.matches(it) } ?: invalid()
 
-private fun invalid(): Nothing = throw AdminException(400, "INVALID_REQUEST", "Yêu cầu không hợp lệ.")
+private fun invalid(): Nothing = throw AdminException(400, "INVALID_REQUEST", legacyFallback("Yêu cầu không hợp lệ."))
 
 private suspend inline fun <reified T> ApplicationCall.body(maximumBytes: Int): T {
     if (!request.contentType().match(ContentType.Application.Json)) invalid()

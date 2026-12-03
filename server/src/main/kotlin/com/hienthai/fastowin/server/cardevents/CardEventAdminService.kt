@@ -4,6 +4,7 @@ import com.hienthai.fastowin.protocol.CardEventDefinition
 import com.hienthai.fastowin.protocol.CardEventPhase
 import com.hienthai.fastowin.protocol.CardEventState
 import com.hienthai.fastowin.server.admin.AdminException
+import com.hienthai.fastowin.server.legacyFallback
 import com.hienthai.fastowin.server.admin.AdminIdentity
 import com.hienthai.fastowin.server.admin.AdminRole
 import com.hienthai.fastowin.server.admin.AdminService
@@ -44,7 +45,7 @@ class CardEventAdminService(
         (repository ?: unavailable()).admin(block)
     } catch (error: CancellationException) { throw error } catch (error: SQLException) {
         // The EXCLUDE constraint is the last line of defence when two publishes race.
-        if (error.sqlState == "23P01") throw AdminException(409, "CARD_EVENT_OVERLAP", "Trùng thời gian với một sự kiện thẻ khác đã lên lịch.")
+        if (error.sqlState == "23P01") throw AdminException(409, "CARD_EVENT_OVERLAP", legacyFallback("Trùng thời gian với một sự kiện thẻ khác đã lên lịch."))
         System.err.println("Card event admin storage failed: SQLState=${error.sqlState} ${error.message?.take(300)}")
         unavailable()
     }
@@ -53,7 +54,7 @@ class CardEventAdminService(
         val service = admins ?: unavailable()
         if (mutation) service.requireOrigin(context.origin) else context.origin?.let(service::requireOrigin)
         return service.authorize(admin, context.token, context.csrfToken, mutation, owner).also {
-            if (it.role == AdminRole.SUPPORT) throw AdminException(403, "FORBIDDEN", "Bạn không có quyền thực hiện thao tác này.")
+            if (it.role == AdminRole.SUPPORT) throw AdminException(403, "FORBIDDEN", legacyFallback("Bạn không có quyền thực hiện thao tác này."))
         }
     }
 
@@ -96,7 +97,7 @@ class CardEventAdminService(
         val scope = editScope(before, now)
         var definition = withImages(request.definition, images(id))
         when (scope) {
-            CardEventEditScope.NONE -> locked("Sự kiện đã kết thúc hoặc đã hủy nên không thể sửa.")
+            CardEventEditScope.NONE -> locked(legacyFallback("Sự kiện đã kết thúc hoặc đã hủy nên không thể sửa."))
             CardEventEditScope.SAFE -> requireSafeChange(before.definition, definition)
             CardEventEditScope.FULL -> {
                 if (before.state == CardEventState.DRAFT) {
@@ -122,7 +123,7 @@ class CardEventAdminService(
             val now = nowMillis()
             val before = find(validId(id), forUpdate = true) ?: notFound()
             if (before.version != request.expectedVersion) stale()
-            if (editScope(before, now) == CardEventEditScope.NONE) locked("Sự kiện đã kết thúc hoặc đã hủy nên không thể đổi ảnh.")
+            if (editScope(before, now) == CardEventEditScope.NONE) locked(legacyFallback("Sự kiện đã kết thúc hoặc đã hủy nên không thể đổi ảnh."))
             if (key != CARD_EVENT_BANNER && before.definition.cards.none { it.code == key }) notFound()
             // The new event version doubles as the image cache version, so it only ever grows.
             val version = Math.addExact(before.version, 1)
@@ -139,7 +140,7 @@ class CardEventAdminService(
         val now = nowMillis()
         val row = find(validId(id)) ?: notFound()
         val definition = row.definition
-        val problems = if (row.state == CardEventState.CANCELLED) listOf("Sự kiện đã hủy.") else
+        val problems = if (row.state == CardEventState.CANCELLED) listOf(legacyFallback("Sự kiện đã hủy.")) else
             CardEventRules.validate(definition) + readiness(row.id, definition, now, requireFutureEnd = row.state == CardEventState.DRAFT)
         val total = definition.cards.sumOf { it.weight.toLong() }.coerceAtLeast(1)
         CardEventPreview(
@@ -157,7 +158,7 @@ class CardEventAdminService(
         val now = nowMillis()
         val before = find(validId(id), forUpdate = true) ?: notFound()
         if (before.version != request.expectedVersion) stale()
-        if (before.state != CardEventState.DRAFT) locked("Chỉ phát hành được bản nháp.")
+        if (before.state != CardEventState.DRAFT) locked(legacyFallback("Chỉ phát hành được bản nháp."))
         requireValid(before.definition)
         readiness(id, before.definition, now, requireFutureEnd = true).takeIf { it.isNotEmpty() }?.let(::notReady)
         save(id, Math.addExact(before.version, 1), CardEventState.SCHEDULED, before.definition, now, published = true)
@@ -172,7 +173,7 @@ class CardEventAdminService(
         val now = nowMillis()
         val before = find(validId(id), forUpdate = true) ?: notFound()
         if (before.version != request.expectedVersion) stale()
-        if (editScope(before, now) == CardEventEditScope.NONE) locked("Sự kiện đã kết thúc hoặc đã hủy.")
+        if (editScope(before, now) == CardEventEditScope.NONE) locked(legacyFallback("Sự kiện đã kết thúc hoặc đã hủy."))
         save(id, Math.addExact(before.version, 1), CardEventState.CANCELLED, before.definition, now)
         val after = find(id)!!
         audit(actor, "CARD_EVENT_CANCEL", id, reason, before, after)
@@ -237,21 +238,21 @@ class CardEventAdminService(
             cards = if (sameCards) old.cards.zip(new.cards) { o, n -> o.copy(nameVi = n.nameVi, nameEn = n.nameEn) } else old.cards
         )
         if (new != allowed || new.endsAtEpochMillis < old.endsAtEpochMillis || new.claimEndsAtEpochMillis < old.claimEndsAtEpochMillis)
-            locked("Sự kiện đã bắt đầu: chỉ được sửa tên, mô tả, màu nhấn, ảnh và kéo dài thời gian; không đổi bộ thẻ, tỉ lệ, mốc hay thời điểm bắt đầu.")
+            locked(legacyFallback("Sự kiện đã bắt đầu: chỉ được sửa tên, mô tả, màu nhấn, ảnh và kéo dài thời gian; không đổi bộ thẻ, tỉ lệ, mốc hay thời điểm bắt đầu."))
     }
 
     /** Problems beyond [CardEventRules.validate] that block publishing, in Vietnamese for the admin page. */
     private fun JdbcCardEventAdminStore.readiness(id: String, definition: CardEventDefinition, now: Long, requireFutureEnd: Boolean): List<String> = buildList {
         val images = images(id)
-        definition.cards.filter { it.code !in images }.forEach { add("Thiếu ảnh thẻ ${it.code}.") }
-        if (CARD_EVENT_BANNER !in images) add("Thiếu ảnh banner.")
+        definition.cards.filter { it.code !in images }.forEach { add(legacyFallback("Thiếu ảnh thẻ ${it.code}.")) }
+        if (CARD_EVENT_BANNER !in images) add(legacyFallback("Thiếu ảnh banner."))
         definition.milestones.forEach { milestone ->
-            milestone.frameId?.let { if (!frameExists(it)) add("Khung $it chưa có trong danh mục khung avatar.") }
-            milestone.titleId?.let { if (!titleExists(it)) add("Danh hiệu $it chưa tồn tại.") }
+            milestone.frameId?.let { if (!frameExists(it)) add(legacyFallback("Khung $it chưa có trong danh mục khung avatar.")) }
+            milestone.titleId?.let { if (!titleExists(it)) add(legacyFallback("Danh hiệu $it chưa tồn tại.")) }
         }
-        if (requireFutureEnd && definition.endsAtEpochMillis <= now) add("Thời gian kết thúc đã qua.")
+        if (requireFutureEnd && definition.endsAtEpochMillis <= now) add(legacyFallback("Thời gian kết thúc đã qua."))
         overlaps(definition.startsAtEpochMillis, definition.claimEndsAtEpochMillis, id).forEach {
-            add("Trùng thời gian với sự kiện đã lên lịch \"${it.definition.nameVi}\" (${DISPLAY_TIME.format(Instant.ofEpochMilli(it.definition.startsAtEpochMillis))} – ${DISPLAY_TIME.format(Instant.ofEpochMilli(it.definition.claimEndsAtEpochMillis))}).")
+            add(legacyFallback("Trùng thời gian với sự kiện đã lên lịch \"${it.definition.nameVi}\" (${DISPLAY_TIME.format(Instant.ofEpochMilli(it.definition.startsAtEpochMillis))} – ${DISPLAY_TIME.format(Instant.ofEpochMilli(it.definition.claimEndsAtEpochMillis))})."))
         }
     }
 
@@ -307,17 +308,17 @@ class CardEventAdminService(
     }
 
     private fun reason(value: String): String = value.trim().also {
-        if (it.isEmpty() || it.length > 500 || it.any(Char::isISOControl)) throw AdminException(400, "INVALID_REQUEST", "Cần nhập lý do (tối đa 500 ký tự).")
+        if (it.isEmpty() || it.length > 500 || it.any(Char::isISOControl)) throw AdminException(400, "INVALID_REQUEST", legacyFallback("Cần nhập lý do (tối đa 500 ký tự)."))
     }
 
     private fun validId(value: String): String =
         runCatching { UUID.fromString(value).toString() }.getOrNull()?.takeIf { it == value.lowercase() } ?: notFound()
 
-    private fun notFound(): Nothing = throw AdminException(404, "NOT_FOUND", "Không tìm thấy sự kiện thẻ.")
-    private fun stale(): Nothing = throw AdminException(409, "STALE_VERSION", "Sự kiện vừa được thay đổi. Tải lại trước khi sửa tiếp.")
+    private fun notFound(): Nothing = throw AdminException(404, "NOT_FOUND", legacyFallback("Không tìm thấy sự kiện thẻ."))
+    private fun stale(): Nothing = throw AdminException(409, "STALE_VERSION", legacyFallback("Sự kiện vừa được thay đổi. Tải lại trước khi sửa tiếp."))
     private fun locked(message: String): Nothing = throw AdminException(409, "CARD_EVENT_LOCKED", message)
     private fun notReady(problems: List<String>): Nothing = throw AdminException(409, "CARD_EVENT_NOT_READY", problems.joinToString("\n"))
-    private fun unavailable(): Nothing = throw AdminException(503, "STORAGE_UNAVAILABLE", "Kho dữ liệu sự kiện thẻ chưa sẵn sàng.")
+    private fun unavailable(): Nothing = throw AdminException(503, "STORAGE_UNAVAILABLE", legacyFallback("Kho dữ liệu sự kiện thẻ chưa sẵn sàng."))
 }
 
 /**
@@ -326,11 +327,11 @@ class CardEventAdminService(
  */
 internal fun cardEventPng(encoded: String, banner: Boolean): ByteArray {
     fun bad(message: String): Nothing = throw AdminException(400, "CARD_EVENT_IMAGE_INVALID", message)
-    if (encoded.length > (CARD_EVENT_MAX_PNG_BYTES + 2) / 3 * 4) bad("Ảnh PNG phải nhỏ hơn hoặc bằng 256 KB.")
-    val bytes = try { Base64.getDecoder().decode(encoded) } catch (_: IllegalArgumentException) { bad("Dữ liệu ảnh không hợp lệ.") }
-    if (bytes.isEmpty() || bytes.size > CARD_EVENT_MAX_PNG_BYTES) bad("Ảnh PNG phải nhỏ hơn hoặc bằng 256 KB.")
+    if (encoded.length > (CARD_EVENT_MAX_PNG_BYTES + 2) / 3 * 4) bad(legacyFallback("Ảnh PNG phải nhỏ hơn hoặc bằng 256 KB."))
+    val bytes = try { Base64.getDecoder().decode(encoded) } catch (_: IllegalArgumentException) { bad(legacyFallback("Dữ liệu ảnh không hợp lệ.")) }
+    if (bytes.isEmpty() || bytes.size > CARD_EVENT_MAX_PNG_BYTES) bad(legacyFallback("Ảnh PNG phải nhỏ hơn hoặc bằng 256 KB."))
     val signature = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
-    if (!bytes.copyOf(8).contentEquals(signature)) bad("Tệp không phải PNG.")
+    if (!bytes.copyOf(8).contentEquals(signature)) bad(legacyFallback("Tệp không phải PNG."))
     try {
         MemoryCacheImageInputStream(ByteArrayInputStream(bytes)).use { input ->
             val reader = ImageIO.getImageReadersByFormatName("png").next()
@@ -339,11 +340,11 @@ internal fun cardEventPng(encoded: String, banner: Boolean): ByteArray {
                 val width = reader.getWidth(0); val height = reader.getHeight(0)
                 if (banner) {
                     if (width !in 720..2160 || height * 2 < width * 0.9 || height * 2 > width * 1.1)
-                        bad("Banner phải có tỉ lệ khoảng 2:1, rộng 720–2160 px (ví dụ 1080×540).")
-                } else if (width != height || width !in 256..1024) bad("Ảnh thẻ phải vuông, cạnh 256–1024 px (ví dụ 512×512).")
+                        bad(legacyFallback("Banner phải có tỉ lệ khoảng 2:1, rộng 720–2160 px (ví dụ 1080×540)."))
+                } else if (width != height || width !in 256..1024) bad(legacyFallback("Ảnh thẻ phải vuông, cạnh 256–1024 px (ví dụ 512×512)."))
                 reader.read(0)
             } finally { reader.dispose() }
         }
-    } catch (_: IOException) { bad("Không đọc được ảnh PNG.") }
+    } catch (_: IOException) { bad(legacyFallback("Không đọc được ảnh PNG.")) }
     return bytes
 }
