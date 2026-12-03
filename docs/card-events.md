@@ -35,7 +35,7 @@ Mã lỗi (`CardEventApiError`): `UNAUTHORIZED`, `INVALID_REQUEST`, `NOT_FOUND`,
 - **Kết quả trận**: ô "Thẻ Noel · bộ sưu tập" dưới phần thưởng; trận không rơi thẻ thì ô báo nhẹ.
 - **Lịch sử ví**: nguồn `CARD_EVENT` hiện "Sự kiện thẻ".
 - **Ngôn ngữ**: app hiện chỉ có tiếng Việt và tiếng Anh (`AppLanguage`), mọi chuỗi mới có đủ hai bản.
-- **Tên khung/danh hiệu**: đến khi app đọc catalog danh hiệu của #175, tên được suy từ mã (`title_noel_2026` → "Noel 2026").
+- **Tên danh hiệu ở mốc** lấy từ catalog `GET /api/titles` (#175); khi catalog chưa tải, tên được suy từ mã (`title_noel_2026` → "Noel 2026"). Tên khung trong chip quà vẫn suy từ mã.
 
 ### Thông báo đẩy khi sự kiện bắt đầu/kết thúc (chưa làm)
 
@@ -51,4 +51,3 @@ Cần thêm ở server, không làm trong PR 4:
 - PR 2: danh hiệu do admin tạo. Mốc có `titleId` mới chỉ hiển thị đúng tên khi app có catalog danh hiệu từ server.
 - PR 3: admin tạo nháp, tải hình, xem trước, phát hành hoặc hủy, thống kê. Hiện chỉ có `PostgresCardEventRepository.schedule` dùng cho test và nạp dữ liệu.
 - Admin (PR 3) cần thêm ô nhập `themeVi`/`themeEn` vào form sự kiện.
-- Khi #175 merge: app đọc tên danh hiệu từ `/api/titles` thay cho tên suy từ mã.

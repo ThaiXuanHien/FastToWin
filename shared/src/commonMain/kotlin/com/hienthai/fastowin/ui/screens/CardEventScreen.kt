@@ -63,6 +63,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -585,15 +586,22 @@ internal fun MilestoneChips(m: CardEventMilestone, plus: Boolean) {
         }
     }
     m.titleId?.let { title ->
-        RewardChip(localized(TextKey.CardEventTitleReward, "name" to cosmeticLabel(title, "title_")), special = true) {
+        RewardChip(localized(TextKey.CardEventTitleReward, "name" to milestoneTitleName(title)), special = true) {
             Icon(Icons.Rounded.WorkspacePremium, null, tint = Color(0xFFE09A00), modifier = Modifier.size(18.dp))
         }
     }
 }
 
+/** Milestone title name from the server catalog (`GET /api/titles`); before it loads, the id turned into words. */
+@Composable
+internal fun milestoneTitleName(titleId: String): String {
+    val titles by com.hienthai.fastowin.data.cosmetics.ServerTitleCatalog.titles.collectAsState()
+    return titles[titleId]?.name(LocalLocalization.current.language)?.takeIf { it.isNotBlank() } ?: cosmeticLabel(titleId, "title_")
+}
+
 /**
- * Display name of an admin-made frame or title. Until the app reads the server title catalog (PR #175),
- * the id is turned into words: "title_noel_2026" → "Noel 2026".
+ * Display name made from a frame or title id when no catalog name is known: "title_noel_2026" → "Noel 2026".
+ * Frames have no event-specific catalog name yet, so the frame chip always uses this.
  */
 internal fun cosmeticLabel(id: String, prefix: String): String =
     id.removePrefix(prefix).split('_').filter { it.isNotBlank() }.joinToString(" ") { part -> part.replaceFirstChar { it.uppercaseChar() } }
@@ -890,7 +898,7 @@ fun CardMilestoneDialogContent(
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Icon(Icons.Rounded.WorkspacePremium, null, tint = Color(0xFFE09A00), modifier = Modifier.size(18.dp))
-                        Text(cosmeticLabel(title, "title_"), style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp), fontWeight = FontWeight.ExtraBold, color = A1Palette.PurpleDeep)
+                        Text(milestoneTitleName(title), style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp), fontWeight = FontWeight.ExtraBold, color = A1Palette.PurpleDeep)
                     }
                 }
             }

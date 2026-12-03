@@ -137,6 +137,8 @@ private fun CardEventFrame(
     binding: CardEventBinding? = null,
     content: @Composable () -> Unit
 ) {
+    // Milestone title names come from the server title catalog (GET /api/titles), as in the app.
+    com.hienthai.fastowin.data.cosmetics.ServerTitleCatalog.update(listOf(TitleDefinition("title_noel_2026", "Noel 2026", "Noel 2026")))
     ProvideLocalization(language) {
         FastToWinTheme(preferences = AppPreferences(visualEffectsEnabled = false, soundEnabled = false, vibrationEnabled = false)) {
             CompositionLocalProvider(
