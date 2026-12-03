@@ -47,6 +47,12 @@ class WalletHistorySourceTest {
     }
 
     @Test
+    fun cardEventMilestoneRewardsHaveTheirOwnTitle() {
+        assertEquals("Sự kiện thẻ", title("CARD_EVENT"))
+        assertEquals("Card event", title("CARD_EVENT", AppLanguage.ENGLISH))
+    }
+
+    @Test
     fun unknownLegacySourcesKeepAnHonestFallback() {
         listOf("", "LEGACY_ADJUSTMENT", "FUTURE_REWARD", "compensation").forEach { source ->
             assertEquals("Điều chỉnh tài sản", title(source))

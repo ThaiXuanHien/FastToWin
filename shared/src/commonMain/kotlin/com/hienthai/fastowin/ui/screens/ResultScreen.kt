@@ -364,6 +364,7 @@ fun ResultScreen(
                     })
                 )
                 ResultRewardRow(state = state, outcome = outcome)
+                ResultCardEventRow(state.currentMatchId)
                 ResultActions(
                     state = state,
                     outcome = outcome,
@@ -403,6 +404,25 @@ fun ResultScreen(
         ) {
             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = localized(TextKey.Back), tint = A1Palette.Ink)
         }
+    }
+}
+
+/**
+ * Ô "Thẻ Noel" dưới phần thưởng (thiết kế NoelPlay): thẻ vừa rơi ở trận này, hoặc lời nhắc nhẹ khi hòa/thua
+ * không rơi thẻ. Chưa đọc xong sự kiện thì chưa hiện gì để bố cục không nhảy hai lần.
+ */
+@Composable
+private fun ResultCardEventRow(matchId: String?) {
+    val binding = com.hienthai.fastowin.ui.components.LocalCardEvent.current ?: return
+    val view = binding.state.visibleEvent ?: return
+    when (val status = binding.state.match?.takeIf { it.matchId == matchId }) {
+        is com.hienthai.fastowin.state.MatchCardStatus.Granted -> status.reveals.forEach { reveal ->
+            val card = view.definition.cards.firstOrNull { it.code == reveal.cardCode }
+            com.hienthai.fastowin.ui.components.CardEventResultRow(view, reveal,
+                card?.let { binding.imageUrl(view, it.code, it.imageVersion) }.orEmpty(), onOpen = binding.onOpen)
+        }
+        is com.hienthai.fastowin.state.MatchCardStatus.NoCard -> com.hienthai.fastowin.ui.components.CardEventResultRow(view, null, "", onOpen = binding.onOpen)
+        else -> Unit
     }
 }
 

@@ -106,6 +106,13 @@ fun A1CheckInContent(
             CycleStrip(checkIn, LocalDate(today.year, today.month, today.day))
             MonthCalendar(checkIn, today, onOpenDetails)
         }
+        // Sự kiện thẻ đang rơi thẻ: thêm dòng "Sự kiện Noel · +1 thẻ" và "+1 [thẻ]" trên nút (thiết kế "Điểm danh · có sự kiện thẻ").
+        val cardEvent = com.hienthai.fastowin.ui.components.LocalCardEvent.current?.state?.visibleEvent
+            ?.takeIf { it.phase == com.hienthai.fastowin.protocol.CardEventPhase.ACTIVE && it.definition.drops.checkInCards > 0 }
+        if (cardEvent != null) {
+            Spacer(Modifier.height(14.dp))
+            com.hienthai.fastowin.ui.components.CheckInCardEventRow(cardEvent)
+        }
         Spacer(Modifier.height(14.dp))
         if (checkIn.claimedToday) {
             ArcadeActionButton(
@@ -121,7 +128,11 @@ fun A1CheckInContent(
                 enabled = !isClaiming,
                 style = ArcadeActionStyle.GOLD,
                 large = true,
-                trailing = if (isClaiming) null else ({ A1CoinIcon(size = 26.dp) }),
+                trailing = when {
+                    isClaiming -> null
+                    cardEvent != null -> ({ com.hienthai.fastowin.ui.components.CheckInCardTrailing(cardEvent.definition.drops.checkInCards) })
+                    else -> ({ A1CoinIcon(size = 26.dp) })
+                },
                 modifier = Modifier.fillMaxWidth().testTag("daily_check_in_claim")
             )
         }

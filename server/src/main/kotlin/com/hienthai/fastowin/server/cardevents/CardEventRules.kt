@@ -2,6 +2,7 @@ package com.hienthai.fastowin.server.cardevents
 
 import com.hienthai.fastowin.protocol.CardEventCard
 import com.hienthai.fastowin.protocol.CardEventDefinition
+import com.hienthai.fastowin.protocol.PlayerCardView
 import com.hienthai.fastowin.protocol.CardEventPhase
 import com.hienthai.fastowin.protocol.MatchType
 import com.hienthai.fastowin.server.MatchOutcome
@@ -10,6 +11,7 @@ import java.security.MessageDigest
 
 internal const val CARD_EVENT_MIN_CARDS = 4
 internal const val CARD_EVENT_MAX_CARDS = 12
+private const val MAX_THEME = 16
 private const val MAX_NAME = 80
 private const val MAX_DESCRIPTION = 2000
 private val CARD_CODE = Regex("^[a-z0-9]+(_[a-z0-9]+)*$")
@@ -41,6 +43,9 @@ internal object CardEventRules {
         if (!(definition.startsAtEpochMillis < definition.endsAtEpochMillis && definition.endsAtEpochMillis <= definition.claimEndsAtEpochMillis))
             add("Times must satisfy start < end <= claim end.")
         if (!COLOR.matches(definition.accentColor)) add("accentColor must be #RRGGBB.")
+        listOf(definition.themeVi to "themeVi", definition.themeEn to "themeEn").forEach { (value, field) ->
+            if (value.length > MAX_THEME || value != value.trim() || value.any { it.isISOControl() }) add("$field must be at most $MAX_THEME characters.")
+        }
         val cards = definition.cards
         if (cards.size !in CARD_EVENT_MIN_CARDS..CARD_EVENT_MAX_CARDS) add("An event needs $CARD_EVENT_MIN_CARDS-$CARD_EVENT_MAX_CARDS cards.")
         if (cards.map { it.code }.toSet().size != cards.size) add("Card codes must be unique.")
@@ -115,6 +120,22 @@ internal object CardEventRules {
             consumed[next] = (consumed[next] ?: 0) + 1
         }
         return consumed
+    }
+
+    /**
+     * Validates a player's own choice of spare copies: known cards, positive counts, never the last copy,
+     * and exactly `exchange.cost` in total. Returns null when the choice is not allowed.
+     */
+    fun chosenConsumption(definition: CardEventDefinition, owned: Map<String, Int>, choice: List<PlayerCardView>): Map<String, Int>? {
+        if (choice.isEmpty() || choice.size > definition.cards.size) return null
+        val codes = definition.cards.map { it.code }.toSet()
+        val consumed = linkedMapOf<String, Int>()
+        for (item in choice) {
+            if (item.code !in codes || item.quantity !in 1..definition.exchange.cost || item.code in consumed) return null
+            consumed[item.code] = item.quantity
+        }
+        if (consumed.values.sum() != definition.exchange.cost) return null
+        return consumed.takeIf { it.all { (code, count) -> (owned[code] ?: 0) - 1 >= count } }
     }
 
     fun exchangePick(candidates: List<CardEventCard>, eventId: String, playerId: String, requestId: String): CardEventCard =

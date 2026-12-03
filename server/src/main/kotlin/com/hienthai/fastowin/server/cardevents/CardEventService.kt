@@ -63,7 +63,7 @@ class CardEventService(
         val now = nowMillis()
         return storage {
             val event = byId(uuid(eventId)) ?: missing()
-            val (granted, consumed) = exchange(event, playerId, request.requestId, now)
+            val (granted, consumed) = exchange(event, playerId, request.requestId, now, request.consume)
             CardEventExchangeResponse(granted, consumed.map { PlayerCardView(it.key, it.value) }, view(event, playerId, now))
         }
     }

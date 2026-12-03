@@ -137,6 +137,7 @@ import com.hienthai.fastowin.localization.localized
 import com.hienthai.fastowin.localization.platformLanguageTags
 import com.hienthai.fastowin.localization.resolveSavedLanguage
 import com.hienthai.fastowin.platform.epochMillis
+import com.hienthai.fastowin.data.network.toAvatarImageUrl
 import com.hienthai.fastowin.platform.RoomDeepLink
 import com.hienthai.fastowin.platform.AppDeepLinkRouter
 import com.hienthai.fastowin.platform.RoomDeepLinkRouter
@@ -636,6 +637,50 @@ private fun GameContent(
         if (raceOpen) raceController?.refresh()
     }
     DisposableEffect(raceController) { onDispose { raceController?.close() } }
+    // #173 card collection event: one controller per signed-in account; guests see no event.
+    var showCardEvent by rememberSaveable(accountUserId) { mutableStateOf(false) }
+    val cardEventScope = rememberCoroutineScope()
+    val currentCardPreferences by rememberUpdatedState(appPreferences)
+    val currentCardPreferencesChange by rememberUpdatedState(onPreferencesChange)
+    val cardEventController = remember(serverUrl, accountUserId, isGuest, authRequestConfigurator, controller) {
+        if (isGuest || accountUserId == null || accessTokenProvider == null) null else
+            com.hienthai.fastowin.state.CardEventController(
+                gateway = com.hienthai.fastowin.data.network.CardEventApiClient(serverUrl,
+                    { force -> if (currentMissionOwner == accountUserId) currentRaceTokenProvider?.invoke(force) else null }, authRequestConfigurator),
+                seenStore = object : com.hienthai.fastowin.state.CardGrantSeenStore {
+                    override fun load(): Set<String> = currentCardPreferences.seenCardGrants.toSet()
+                    override fun save(keys: Set<String>) {
+                        currentCardPreferencesChange(currentCardPreferences.copy(seenCardGrants = keys.toList()))
+                    }
+                },
+                refreshProfile = { if (currentMissionOwner == accountUserId) controller.refreshProfileAfterGiftClaim() },
+                nowMillis = ::epochMillis
+            )
+    }
+    val cardEventState by key(cardEventController) {
+        cardEventController?.state?.collectAsState() ?: remember { mutableStateOf(com.hienthai.fastowin.state.CardEventUiState()) }
+    }
+    androidx.compose.runtime.SideEffect { cardEventController?.setContext(accountUserId) }
+    DisposableEffect(cardEventController) { onDispose { cardEventController?.close() } }
+    val cardEventOpen = showCardEvent && !state.isMatchStarted && !state.isGameOver && cardEventController != null
+    // Drops come only from finished online casual/ranked matches that were not tournament or bot matches.
+    val finishedCardMatchId = state.currentMatchId?.takeIf {
+        state.isGameOver && !state.isBotMatch && state.currentTournamentMatchId == null && !state.didForfeitLastMatch &&
+            cardEventState.visibleEvent?.definition?.drops?.matchTypes?.contains(state.matchType) != false
+    }
+    LaunchedEffect(cardEventController, finishedCardMatchId) {
+        val matchId = finishedCardMatchId ?: return@LaunchedEffect
+        cardEventController?.onMatchFinished(matchId)
+    }
+    LaunchedEffect(cardEventController, state.isGameOver) {
+        if (!state.isGameOver) cardEventController?.clearMatch()
+    }
+    val claimedCheckIn = state.dailyCheckInResult?.takeIf { it.claimed }
+    LaunchedEffect(cardEventController, claimedCheckIn) {
+        if (claimedCheckIn == null) return@LaunchedEffect
+        val date = state.profile?.progression?.dailyCheckIn?.todayDate ?: return@LaunchedEffect
+        cardEventController?.onCheckInClaimed(date)
+    }
     val personalMissionsOpen = profileSection == ProfileSection.MISSIONS && !profileSectionExternal
     val clanMissionsOpen = state.isClanOpen && state.profile?.clanId != null && state.currentClan?.id == state.profile?.clanId
     // Context changes fence suspended HTTP completions before launching a new request.
@@ -687,6 +732,7 @@ private fun GameContent(
     val closeLocalScreens = {
         accountPage = null
         showClanRace = false
+        showCardEvent = false
         selectedAnnouncementId = null
         showAnnouncementUpdate = false
         showRewardEvents = false
@@ -1487,6 +1533,7 @@ private fun GameContent(
             }
         }
         if (route != "/clan/race") showClanRace = false
+        if (route != "/card-event") showCardEvent = false
         if (route != "/events" && !route.startsWith("/events/")) {
             showRewardEvents = false
             selectedRewardEventId = null
@@ -1541,6 +1588,12 @@ private fun GameContent(
                     controller.backToModeSelection()
                     controller.openClan()
                 }
+            }
+            route == "/card-event" -> {
+                closeLocalScreens()
+                controller.backToModeSelection()
+                controller.openHome()
+                showCardEvent = true
             }
             route == "/clan/race" -> {
                 closeLocalScreens()
@@ -1745,6 +1798,7 @@ private fun GameContent(
 
     val screenStateKey = when {
         raceOpen -> "clan_race"
+        cardEventOpen -> "card_event"
         selectedAnnouncementId != null && !state.isMatchStarted -> "announcement:$selectedAnnouncementId"
         showAnnouncementUpdate && !state.isMatchStarted -> "announcement_update"
         showRewardEvents && !state.isMatchStarted && !state.isGameOver -> "reward_events"
@@ -1778,6 +1832,7 @@ private fun GameContent(
     val profileEditor = rememberProfileEditorState(controller, state.profileNotice, screenStateKey == "profile")
     val appRoute = when {
         raceOpen -> "/clan/race"
+        cardEventOpen -> "/card-event"
         selectedAnnouncementId != null && !state.isMatchStarted -> "/announcements/$selectedAnnouncementId"
         showAnnouncementUpdate && !state.isMatchStarted -> "/announcements/update"
         showRewardEvents && !state.isMatchStarted && !state.isGameOver -> selectedRewardEventId?.let { "/events/$it" } ?: "/events"
@@ -1806,6 +1861,18 @@ private fun GameContent(
         showPracticeLauncher || showPracticeModePicker -> "/practice"
         state.lobbyStage == com.hienthai.fastowin.state.LobbyStage.ROOM_BROWSER -> "/rooms"
         else -> "/"
+    }
+    val cardEventBinding = cardEventController?.let { events ->
+        com.hienthai.fastowin.ui.components.CardEventBinding(
+            state = cardEventState,
+            imageUrl = events::imageUrl,
+            onOpen = { navigateToAppRoute("/card-event") { closeLocalScreens(); controller.openHome(); showCardEvent = true } }
+        )
+    }
+    // The home banner and the event screen read fresh progress; other screens keep the last copy.
+    val cardEventRefreshView = appRoute == "/" || appRoute == "/card-event"
+    LaunchedEffect(cardEventController, cardEventRefreshView, missionSessionEpoch, state.connectionStatus) {
+        if (cardEventRefreshView) cardEventController?.refresh()
     }
     val personalMissionView = if (sessionUsable && (appRoute == "/" || appRoute == "/missions")) "open" else "closed"
     androidx.compose.runtime.SideEffect {
@@ -1890,6 +1957,7 @@ private fun GameContent(
             onGold = { openShopTab(ShopTab.GOLD) },
             onGems = { openShopTab(ShopTab.GEMS) }
         ) {
+            androidx.compose.runtime.CompositionLocalProvider(com.hienthai.fastowin.ui.components.LocalCardEvent provides cardEventBinding) {
             screenStateHolder.SaveableStateProvider(screenStateKey) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     ArcadeBackdrop(modifier = Modifier.fillMaxSize()) {
@@ -1900,6 +1968,15 @@ private fun GameContent(
                     onRefresh = { rewardEventScope.launch { selectedRewardEventId?.let { rewardEventController.select(it) } ?: rewardEventController.refresh() } },
                     onSelect = { id -> navigateToAppRoute("/events/$id") { selectedRewardEventId = id } },
                     onMore = { rewardEventScope.launch { rewardEventController.loadMore() } }
+                )
+                cardEventOpen -> com.hienthai.fastowin.ui.screens.CardEventScreen(
+                    state = cardEventState,
+                    imageUrl = { view, imageKey, version -> cardEventController.imageUrl(view, imageKey, version) },
+                    onBack = { navigateBack { showCardEvent = false } },
+                    onRefresh = { cardEventScope.launch { cardEventController.refresh() } },
+                    onExchange = { consume -> cardEventScope.launch { cardEventController.exchange(consume) } },
+                    onClaim = { distinct -> cardEventScope.launch { cardEventController.claim(distinct) } },
+                    onDismissError = { cardEventController.clearActionError() }
                 )
                 raceOpen -> com.hienthai.fastowin.ui.screens.ClanRaceScreen(
                     state = raceState, isGuest = isGuest,
@@ -2511,6 +2588,20 @@ private fun GameContent(
                         )
                     }
                 }
+            }
+            if (cardEventController != null) com.hienthai.fastowin.ui.components.CardEventOverlays(
+                state = cardEventState,
+                imageUrl = cardEventController::imageUrl,
+                checkInReward = state.dailyCheckInResult?.takeIf { it.claimed },
+                holdReveals = state.isMatchStarted && !state.isGameOver,
+                displayName = state.profile?.displayName ?: state.player.name,
+                avatarId = state.profile?.avatarId ?: state.player.avatarId,
+                avatarImageUrl = state.profile?.userId?.let { serverUrl.toAvatarImageUrl(it, state.avatarRevision) }.orEmpty(),
+                onDismissReveal = cardEventController::dismissReveal,
+                onCheckInRevealsDone = controller::clearDailyCheckInResult,
+                onDismissMilestone = cardEventController::dismissMilestone,
+                onEquipFrame = { frameId -> controller.equipCosmetic(frameId); cardEventController.dismissMilestone() }
+            )
             }
         }
     }

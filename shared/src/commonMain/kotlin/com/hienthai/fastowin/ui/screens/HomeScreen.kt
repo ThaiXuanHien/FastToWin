@@ -183,7 +183,11 @@ internal fun HomeDashboard(
     modifier: Modifier = Modifier
 ) {
     val profile = state.profile
-    state.dailyCheckInResult?.let { result ->
+    val cardEvent = com.hienthai.fastowin.ui.components.LocalCardEvent.current
+    val cardEventView = cardEvent?.state?.visibleEvent
+    // A check-in that also drops an event card shows the card flip (with these amounts) instead of the plain receipt.
+    val checkInCardPending = cardEvent?.state?.let { it.awaitingCheckIn || it.checkInReveal } == true
+    state.dailyCheckInResult?.takeIf { !checkInCardPending }?.let { result ->
         RewardReceiptDialog(
             RewardReceiptAmounts(
                 gold = result.rewardGold.toLong(),
@@ -276,8 +280,9 @@ internal fun HomeDashboard(
                     tint = Color(0xFFE0401A),
                     onClick = onOpenRewardEvents,
                     highlight = true,
-                    badgeText = if (activeEvents > 0) activeEvents.toString() else null,
-                    badgeColor = A1Palette.Purple2,
+                    // A claimable card milestone wins over the event count: red "!" as in the design.
+                    badgeText = if (cardEvent?.state?.hasClaimableMilestone == true) "!" else if (activeEvents > 0) activeEvents.toString() else null,
+                    badgeColor = if (cardEvent?.state?.hasClaimableMilestone == true) Color(0xFFD0303A) else A1Palette.Purple2,
                     modifier = Modifier.testTag("home_events")
                 )
                 HomeSideShortcut(
@@ -331,7 +336,8 @@ internal fun HomeDashboard(
                         leftShortcuts()
                         rightShortcuts()
                     }
-                    HomeMascot(greeting, mascotSize = 96.dp)
+                    if (cardEventView != null) HomeEventStage(cardEvent, cardEventView, mascotSize = 96.dp)
+                    else HomeMascot(greeting, mascotSize = 96.dp)
                 }
             } else {
                 Row(
@@ -347,7 +353,8 @@ internal fun HomeDashboard(
                         modifier = Modifier.weight(1f).heightIn(min = 280.dp),
                         contentAlignment = Alignment.BottomCenter
                     ) {
-                        HomeMascot(greeting, mascotSize = if (compactWidth) 110.dp else 140.dp)
+                        if (cardEventView != null) HomeEventStage(cardEvent, cardEventView, mascotSize = if (compactWidth) 96.dp else 110.dp)
+                        else HomeMascot(greeting, mascotSize = if (compactWidth) 110.dp else 140.dp)
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) { rightShortcuts() }
                 }
@@ -425,6 +432,33 @@ internal fun HomeDashboard(
             }
             Spacer(modifier = Modifier.height(24.dp))
         }
+    }
+}
+
+/**
+ * Có sự kiện thẻ: banner sự kiện thay chỗ bong bóng lời thoại phía trên linh vật (thiết kế NoelPlay
+ * "Trang chủ · banner sự kiện"), để nút CHƠI NGAY không bị đẩy xuống ở màn 360dp.
+ */
+@Composable
+private fun HomeEventStage(
+    binding: com.hienthai.fastowin.ui.components.CardEventBinding,
+    view: com.hienthai.fastowin.protocol.CardEventPlayerView,
+    mascotSize: androidx.compose.ui.unit.Dp
+) {
+    val now = rememberEventNow(binding.state, binding.frozenNow)
+    Column(
+        modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        com.hienthai.fastowin.ui.components.HomeCardEventBanner(
+            view = view,
+            bannerUrl = binding.imageUrl(view, "banner", view.definition.bannerVersion),
+            now = now,
+            onOpen = binding.onOpen,
+            modifier = Modifier.widthIn(max = 260.dp)
+        )
+        TiaMascot(TiaMood.CHEER, size = mascotSize)
     }
 }
 
