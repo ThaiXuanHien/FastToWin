@@ -498,6 +498,14 @@ class AuthenticationService(
         } else invalidAccountSession()
     }
 
+    /** Admin-initiated deletion: the same erasure as [deleteAccount], without the player's token. */
+    suspend fun deleteAccountById(userId: UUID): Boolean {
+        repository.findActiveAccountById(userId) ?: return false
+        return repository.deleteAccount(userId).also { deleted ->
+            if (deleted) moderationService?.erasePlayer(userId.toString())
+        }
+    }
+
     private fun issueTokens(
         userId: UUID,
         displayName: String,

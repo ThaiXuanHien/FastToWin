@@ -1346,6 +1346,7 @@ p {
 }
 .test-account-heading h2 { margin: 0; font-size: 1.125rem; }
 .test-account-panel .toolbar { margin: 0; justify-content: flex-start; }
+.danger-zone { border-color: #fca5a5; }
 
 /* Pagination */
 .pagination {

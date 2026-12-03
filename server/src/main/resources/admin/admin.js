@@ -28,7 +28,7 @@ const labels = {
   ADMIN_LIST: 'Xem tài khoản quản trị', AUDIT_READ: 'Xem nhật ký kiểm toán', USER_SEARCH: 'Tra cứu người chơi',
   PLAYER_OVERVIEW: 'Xem tổng quan người chơi', USER_DETAIL: 'Xem hồ sơ người chơi', USER_MATCHES: 'Xem lịch sử trận', USER_WALLET: 'Xem lịch sử ví', USER_GIFTS: 'Xem nguồn quà',
   PLAYER_SUPPORT_CREATE: 'Tạo tài khoản người chơi để hỗ trợ',
-  PLAYER_TEST_ACCOUNT: 'Đổi cờ tài khoản test', PLAYER_TEST_PACK: 'Cấp gói full cho tài khoản test', ADMIN_TEST_PACK: 'Gói full tài khoản test',
+  PLAYER_TEST_ACCOUNT: 'Đổi cờ tài khoản test', PLAYER_DELETE: 'Xoá tài khoản người chơi', PLAYER_TEST_PACK: 'Cấp gói full cho tài khoản test', ADMIN_TEST_PACK: 'Gói full tài khoản test',
   ADMIN_MFA_ENROLL: 'Bật xác thực hai lớp', ADMIN_MFA_FAILED: 'Mã xác thực sai', ADMIN_MFA_RESET: 'Đặt lại xác thực hai lớp',
   ADMIN_MFA_RECOVERY_CODE_USED: 'Đăng nhập bằng mã khôi phục', ADMIN_OFFLINE_RECOVERY: 'Khôi phục tài khoản ngoại tuyến',
   PUBLISH_APPROVAL_REQUESTED: 'Yêu cầu duyệt công bố vượt trần', PUBLISH_APPROVAL_GRANTED: 'Duyệt công bố vượt trần',
@@ -1038,6 +1038,7 @@ function detail(id) {
       const facts = node('dl', null, { class: 'facts' });
       for (const [name, value] of [['Loại tài khoản', label(user.accountType)], ['Trạng thái', label(user.status)], ['Ngày tạo', utcDate(user.createdAtEpochMillis)], ['Hoạt động gần nhất', utcDate(user.lastActivityAtEpochMillis)], ['Bang', user.clanName ?? 'Không có bang'], ['ID bang', user.clanId ?? '—']]) append(facts, append(node('div'), node('dt', name), node('dd', value)));
       append(content, metrics, facts); histories(content, id);
+      const removal = deleteAccountPanel(user); if (removal) content.append(removal);
     } catch (error) { if (task.current() && error.name !== 'AbortError') notices.fail(error); }
   }
   load();
@@ -1076,6 +1077,30 @@ function testAccountPanel(user, reload) {
   function pack() {
     reasonModal('Cấp gói full', 'Nâng Vàng lên 1.000.000, Gem lên 100.000, cấp độ lên 30 và mở toàn bộ khung avatar, danh hiệu. Không tạo lịch sử trận, thành tích, điểm danh hay dữ liệu mùa. Có thể cấp lại khi số dư đã giảm.',
       path('test-pack'), {}, 'Cấp gói full', reload);
+  }
+  return panel;
+}
+// Owner-only and irreversible: same erasure as in-app account deletion. The typed player code guards the row.
+function deleteAccountPanel(user) {
+  if (session?.admin.role !== 'OWNER' || user.accountType !== 'REGISTERED' || user.status !== 'ACTIVE') return null;
+  const panel = node('section', null, { class: 'test-account-panel danger-zone', 'aria-label': 'Xoá tài khoản' });
+  append(panel, node('h2', 'Xoá tài khoản'),
+    node('p', 'Xoá vĩnh viễn tài khoản và dữ liệu cá nhân, giống khi người chơi tự xoá trong ứng dụng. Không thể hoàn tác.', { class: 'muted' }));
+  const actions = node('div', null, { class: 'toolbar' }); panel.append(actions);
+  actions.append(button('Xoá tài khoản', open, { class: 'danger' }));
+  function open() {
+    const surface = modal('Xoá vĩnh viễn tài khoản');
+    const form = node('form', null, { class: 'stack modal-form' }); surface.dialog.append(form);
+    form.append(node('p', `${user.displayName} (${user.playerCode}) sẽ bị xoá cùng dữ liệu cá nhân. Thao tác không thể hoàn tác và được ghi nhật ký kiểm toán.`, { class: 'muted' }));
+    const code = field(form, `Nhập mã ${user.playerCode} để xác nhận`, 'delete-account-code', 'text', { required: '', autocomplete: 'off', spellcheck: 'false' });
+    const reason = field(form, 'Lý do', 'delete-account-reason', 'textarea', { required: '', maxlength: '500' });
+    const notices = feedback(form), submit = node('button', 'Xoá vĩnh viễn', { type: 'submit', class: 'danger', disabled: '' });
+    const matches = () => code.value.trim().toUpperCase() === user.playerCode.toUpperCase();
+    form.addEventListener('input', () => { submit.disabled = !matches(); });
+    form.append(append(node('div', null, { class: 'modal-actions' }), surface.cancel, submit));
+    mutationForm(form, submit, notices, `/users/${encodeURIComponent(user.id)}/delete`,
+      () => ({ playerCode: code.value.trim(), reason: reason.value.trim() }), () => { surface.finish(); directory(); }, value => surface.pending(value));
+    surface.show(code);
   }
   return panel;
 }
