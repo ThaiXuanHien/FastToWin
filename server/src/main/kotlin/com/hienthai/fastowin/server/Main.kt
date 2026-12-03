@@ -46,6 +46,7 @@ fun main() {
             ?.let { RedisPresenceStore(it) }
         val (adminService, moderationService) = createModerationRuntime(database, adminConfiguration, rateLimitRuntime)
         val authService = AuthenticationService(database?.authRepository ?: InMemoryAuthRepository(), moderationService = moderationService)
+        adminService?.accountEraser = authService::deleteAccountById
         val authEmailSender = MeteredAuthEmailSender(
             configuredAuthEmailSender(),
             database?.emailDailyBudget ?: InMemoryEmailDailyBudget(),

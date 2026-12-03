@@ -11,6 +11,9 @@ import com.hienthai.fastowin.server.legacyFallback
 @Serializable data class CreatePlayerRequest(val email: String, val displayName: String, val password: String, val reason: String, val requestId: String)
 /** Owner-only: turns the internal test-account flag on or off for one player. */
 @Serializable data class SetTestAccountRequest(val enabled: Boolean, val reason: String, val requestId: String)
+/** Owner-only, irreversible: [playerCode] must repeat the target's public code as a typed confirmation. */
+@Serializable data class DeletePlayerRequest(val playerCode: String, val reason: String, val requestId: String)
+@Serializable data class DeletePlayerResponse(val id: String, val playerCode: String, val deleted: Boolean)
 /** Owner-only: tops a flagged test account up to the full test pack (see [TestAccountPack]). */
 @Serializable data class GrantTestPackRequest(val reason: String, val requestId: String)
 data class PlayerCreationReceipt(val fingerprint: String, val userId: String)

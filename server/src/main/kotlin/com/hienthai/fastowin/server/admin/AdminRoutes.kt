@@ -66,6 +66,10 @@ fun Route.adminRoutes(service: AdminService) {
             service.requireOrigin(call.request.header(HttpHeaders.Origin))
             call.respond(service.setTestAccount(call.adminToken(), call.request.header(ADMIN_CSRF_HEADER), call.request.header(HttpHeaders.Origin), call.adminId(), call.adminBody<SetTestAccountRequest>()))
         } }
+        post("/users/{id}/delete") { call.adminResponse(service) {
+            service.requireOrigin(call.request.header(HttpHeaders.Origin))
+            call.respond(service.deletePlayer(call.adminToken(), call.request.header(ADMIN_CSRF_HEADER), call.request.header(HttpHeaders.Origin), call.adminId(), call.adminBody<DeletePlayerRequest>()))
+        } }
         post("/users/{id}/test-pack") { call.adminResponse(service) {
             service.requireOrigin(call.request.header(HttpHeaders.Origin))
             call.respond(service.grantTestPack(call.adminToken(), call.request.header(ADMIN_CSRF_HEADER), call.request.header(HttpHeaders.Origin), call.adminId(), call.adminBody<GrantTestPackRequest>()))
