@@ -80,4 +80,4 @@ Cần thêm ở server, không làm trong PR 4:
 ## Còn lại
 
 - Khung avatar do admin tạo chỉ mở khóa khi người chơi sở hữu (#178, migration V94, `grantAvatarFrame`); trang admin chỉ kiểm tra khung tồn tại.
-- Admin (PR 3) cần thêm ô nhập `themeVi`/`themeEn` vào form sự kiện.
+- Form sự kiện trong admin có ô "Chủ đề tiếng Việt/tiếng Anh (tùy chọn)" (tối đa 16 ký tự); sửa được cả khi sự kiện đang chạy.

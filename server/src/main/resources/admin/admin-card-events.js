@@ -24,12 +24,13 @@ function status(item) {
 
 /** Server rule messages are English; show them in Vietnamese where they are known. */
 function translate(message) {
-  const names = { nameVi: 'Tên tiếng Việt', nameEn: 'Tên tiếng Anh', descriptionVi: 'Mô tả tiếng Việt', descriptionEn: 'Mô tả tiếng Anh' };
+  const names = { nameVi: 'Tên tiếng Việt', nameEn: 'Tên tiếng Anh', descriptionVi: 'Mô tả tiếng Việt', descriptionEn: 'Mô tả tiếng Anh', themeVi: 'Chủ đề tiếng Việt', themeEn: 'Chủ đề tiếng Anh' };
   const rules = [
     [/^card (\S+) (name(?:Vi|En)) is required\.$/, (_, c, f) => `Thẻ ${c}: thiếu ${names[f].toLowerCase()}.`],
     [/^(\w+) is required\.$/, (_, f) => `${names[f] ?? f}: bắt buộc.`],
     [/^(.+) is longer than (\d+) characters\.$/, (_, f, n) => `${names[f] ?? f}: tối đa ${n} ký tự.`],
     [/^(.+) contains control characters\.$/, (_, f) => `${names[f] ?? f}: có ký tự điều khiển.`],
+    [/^(theme(?:Vi|En)) must be at most (\d+) characters\.$/, (_, f, n) => `${names[f]}: tối đa ${n} ký tự, không có khoảng trắng ở đầu/cuối.`],
     [/^Times must satisfy/, () => 'Thời gian phải theo thứ tự: bắt đầu < kết thúc ≤ hết hạn nhận quà.'],
     [/^accentColor/, () => 'Màu nhấn phải có dạng #RRGGBB.'],
     [/^An event needs (\d+)-(\d+) cards\.$/, (_, a, b) => `Sự kiện cần ${a}–${b} thẻ.`],
@@ -59,7 +60,7 @@ function noelTemplate() {
   const start = Date.UTC(2026, 11, 20) - vietnam, end = Date.UTC(2027, 0, 4) - vietnam;
   const card = (code, nameVi, nameEn, rarity, weight) => ({ code, nameVi, nameEn, rarity, weight, imageVersion: 0 });
   return {
-    nameVi: 'Noel 2026', nameEn: 'Christmas 2026',
+    nameVi: 'Noel 2026', nameEn: 'Christmas 2026', themeVi: 'Noel', themeEn: 'Christmas',
     descriptionVi: 'Chơi trận đấu thường hoặc đấu hạng và điểm danh mỗi ngày để nhận thẻ Noel. Đủ 8 thẻ nhận khung Noel 2026 và danh hiệu.',
     descriptionEn: 'Play casual or ranked matches and check in daily to collect Christmas cards. Complete all 8 for the Noel 2026 frame and a title.',
     startsAtEpochMillis: start, endsAtEpochMillis: end, claimEndsAtEpochMillis: end + 3 * day,
@@ -205,7 +206,7 @@ export function openCardEvents(ui) {
         const cancel = button('Hủy sự kiện', () => confirmAction(event, 'cancel', cancel), { class: 'danger' }); actions.append(cancel);
       }
       actions.append(iconButton('Làm mới sự kiện', () => detail(id), 'refresh'));
-      if (event.editScope === 'SAFE') body.append(node('p', 'Sự kiện đã bắt đầu: chỉ sửa được tên, mô tả, màu nhấn, ảnh và kéo dài thời gian. Bộ thẻ, tỉ lệ và mốc thưởng đã khóa.', { class: 'card-event-note' }));
+      if (event.editScope === 'SAFE') body.append(node('p', 'Sự kiện đã bắt đầu: chỉ sửa được tên, mô tả, chủ đề, màu nhấn, ảnh và kéo dài thời gian. Bộ thẻ, tỉ lệ và mốc thưởng đã khóa.', { class: 'card-event-note' }));
 
       // Readiness
       const ready = section(body, event.state === 'DRAFT' ? 'Kiểm tra trước khi phát hành' : 'Kiểm tra cấu hình');
@@ -242,6 +243,7 @@ export function openCardEvents(ui) {
       facts(rules, [
         ['Bắt đầu (giờ VN)', vnTime(d.startsAtEpochMillis)], ['Kết thúc rơi thẻ', vnTime(d.endsAtEpochMillis)],
         ['Hết hạn nhận quà', vnTime(d.claimEndsAtEpochMillis)], ['Màu nhấn', d.accentColor],
+        ['Chủ đề trong app', d.themeVi || d.themeEn ? `${d.themeVi || '—'} · ${d.themeEn || '—'}` : 'Không đặt (app dùng câu chung)'],
         ['Rơi thẻ sau trận', `Thắng ${d.drops.winChancePercent}% · Hòa ${d.drops.drawChancePercent}% · Thua ${d.drops.lossChancePercent}%, mỗi lần ${d.drops.cardsPerMatchDrop} thẻ`],
         ['Chế độ', d.drops.matchTypes.map(mode => modes[mode] ?? mode).join(' · ')],
         ['Điểm danh', `${d.drops.checkInCards} thẻ mỗi ngày`],
@@ -314,6 +316,11 @@ export function openCardEvents(ui) {
     const nameEn = field(pair1, 'Tên tiếng Anh', 'ce-name-en', 'text', { required: '', maxlength: '80', lang: 'en' }); nameEn.value = d.nameEn;
     const descVi = field(texts, 'Mô tả tiếng Việt', 'ce-desc-vi', 'textarea', { required: '', maxlength: '2000', rows: '3' }); descVi.value = d.descriptionVi;
     const descEn = field(texts, 'Mô tả tiếng Anh', 'ce-desc-en', 'textarea', { required: '', maxlength: '2000', rows: '3', lang: 'en' }); descEn.value = d.descriptionEn;
+    const pair2 = node('div', null, { class: 'event-field-pair' }); texts.append(pair2);
+    const themeVi = field(pair2, 'Chủ đề tiếng Việt (tùy chọn)', 'ce-theme-vi', 'text', { maxlength: '16', 'aria-describedby': 'ce-theme-help' }); themeVi.value = d.themeVi ?? '';
+    const themeEn = field(pair2, 'Chủ đề tiếng Anh (tùy chọn)', 'ce-theme-en', 'text', { maxlength: '16', lang: 'en', 'aria-describedby': 'ce-theme-help' }); themeEn.value = d.themeEn ?? '';
+    texts.append(node('p', 'Một từ ngắn app chèn vào câu chữ và thông báo đẩy, ví dụ "Noel" → "Sự kiện Noel", "Nhận thẻ Noel!". Để trống thì app dùng câu chung "Sự kiện thẻ".',
+      { id: 'ce-theme-help', class: 'muted' }));
     const color = field(texts, 'Màu nhấn', 'ce-accent', 'color', {}); color.value = d.accentColor.toLowerCase();
     form.append(texts);
 
@@ -437,6 +444,7 @@ export function openCardEvents(ui) {
       if (tooHigh) throw new Error(`Mốc ${tooHigh.distinctCards} vượt quá số thẻ của bộ (${cards.length}).`);
       return {
         ...d, nameVi: nameVi.value.trim(), nameEn: nameEn.value.trim(), descriptionVi: descVi.value.trim(), descriptionEn: descEn.value.trim(),
+        themeVi: themeVi.value.trim(), themeEn: themeEn.value.trim(),
         accentColor: color.value.toUpperCase(), startsAtEpochMillis: startMs, endsAtEpochMillis: endMs, claimEndsAtEpochMillis: claimMs,
         cards: safe ? d.cards.map((card, i) => ({ ...card, nameVi: cards[i].nameVi, nameEn: cards[i].nameEn })) : cards,
         milestones: safe ? d.milestones : milestones,

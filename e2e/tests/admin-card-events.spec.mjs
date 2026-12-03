@@ -14,6 +14,7 @@ const names = [['Người tuyết tí hon', 'Tiny Snowman'], ['Kẹo gậy sọc
 function definition(start, overrides = {}) {
   return {
     nameVi: 'Noel 2026', nameEn: 'Christmas 2026', descriptionVi: 'Thu thập 8 thẻ Noel để nhận khung và danh hiệu.', descriptionEn: 'Collect all 8 Christmas cards for a frame and a title.',
+    themeVi: 'Noel', themeEn: 'Christmas',
     startsAtEpochMillis: start, endsAtEpochMillis: start + 15 * day, claimEndsAtEpochMillis: start + 18 * day,
     cards: codes.map((code, i) => ({ code, nameVi: names[i][0], nameEn: names[i][1], rarity: i < 5 ? 'COMMON' : i < 7 ? 'RARE' : 'LEGENDARY', weight: i < 5 ? 1630 : i < 7 ? 850 : 150, imageVersion: 3 })),
     milestones: [{ distinctCards: 3, gold: 0, gems: 2, xp: 0 }, { distinctCards: 6, gold: 500, gems: 0, xp: 100 }, { distinctCards: 8, gold: 0, gems: 0, xp: 0, frameId: 'frame_noel_2026', titleId: 'title_noel_2026' }],
@@ -124,6 +125,14 @@ test('Owner reviews, edits and publishes a draft; desktop and 360dp captures', a
   await page.setViewportSize({ width: 360, height: 800 });
   await noOverflow(page);
   await page.screenshot({ path: testInfo.outputPath('card-events-form-360.png') });
+  const content = dialog.locator('fieldset').filter({ hasText: 'Nội dung' });
+  await expect(content.getByLabel('Chủ đề tiếng Việt (tùy chọn)')).toHaveValue('Noel');
+  await content.getByLabel('Chủ đề tiếng Anh (tùy chọn)').scrollIntoViewIfNeeded();
+  await noOverflow(page);
+  await page.screenshot({ path: testInfo.outputPath('card-events-content-360.png') });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await content.screenshot({ path: testInfo.outputPath('card-events-content-1440.png') });
+  await page.setViewportSize({ width: 360, height: 800 });
   // Milestone frames and titles are picked from the catalog, not typed.
   const lastTitle = dialog.getByLabel('Danh hiệu', { exact: true }).last();
   await expect(lastTitle.locator('option')).toHaveText(['Không', 'Tân binh · title_rookie', 'Sứ giả Noel · title_noel_2026', 'Lộc Xuân · title_tet_2027']);
@@ -186,12 +195,15 @@ test('running event locks the card set and shows statistics', async ({ page, fix
   await expect(dialog.getByLabel('Bắt đầu', { exact: true })).toBeDisabled();
   await expect(dialog.getByRole('button', { name: 'Thêm thẻ' })).toBeDisabled();
   await expect(dialog.getByLabel('Hết hạn đổi thẻ và nhận quà')).toBeEnabled();
+  await expect(dialog.getByLabel('Chủ đề tiếng Việt (tùy chọn)')).toBeEnabled();
+  await dialog.getByLabel('Chủ đề tiếng Việt (tùy chọn)').fill('  Giáng sinh ');
   await dialog.getByLabel('Lý do thay đổi (ghi vào nhật ký kiểm toán)').fill('Thêm 1 ngày nhận quà');
   await dialog.getByLabel('Hết hạn đổi thẻ và nhận quà').fill('2027-01-08T00:00');
   await dialog.getByRole('button', { name: 'Lưu thay đổi' }).click();
   await expect(page.getByText('Đã lưu thay đổi.')).toBeVisible();
   const put = fixture.calls.find(call => call.route === `${base}/${liveId}` && call.method === 'PUT');
   expect(put.body.definition.claimEndsAtEpochMillis).toBe(Date.parse('2027-01-07T17:00:00Z'));
+  expect(put.body.definition.themeVi).toBe('Giáng sinh');
   expect(put.body.definition.cards.map(card => card.weight)).toEqual([1630, 1630, 1630, 1630, 1630, 850, 850, 150]);
 });
 
@@ -204,12 +216,16 @@ test('new event starts from the Noel template and artwork uploads chain versions
   await expect(dialog.getByLabel('Mã thẻ')).toHaveCount(8);
   await expect(dialog.getByLabel('Bắt đầu', { exact: true })).toHaveValue('2026-12-20T00:00');
   await expect(dialog.getByLabel('Hết hạn đổi thẻ và nhận quà')).toHaveValue('2027-01-07T00:00');
+  await expect(dialog.getByLabel('Chủ đề tiếng Việt (tùy chọn)')).toHaveValue('Noel');
+  await expect(dialog.getByLabel('Chủ đề tiếng Anh (tùy chọn)')).toHaveValue('Christmas');
+  await expect(dialog.getByLabel('Chủ đề tiếng Việt (tùy chọn)')).toHaveAttribute('maxlength', '16');
   await dialog.getByRole('button', { name: 'Tạo bản nháp' }).click();
   await expect(page.getByText('Đã tạo bản nháp. Tiếp theo: tải ảnh thẻ và banner.')).toBeVisible();
   const create = fixture.calls.find(call => call.route === base && call.method === 'POST');
   expect(create.body.expectedVersion).toBe(0);
   expect(create.body.definition.cards.map(card => card.code)).toEqual(codes);
   expect(create.body.definition.milestones.map(m => m.distinctCards)).toEqual([3, 6, 8]);
+  expect([create.body.definition.themeVi, create.body.definition.themeEn]).toEqual(['Noel', 'Christmas']);
   expect(create.body.definition.claimEndsAtEpochMillis - create.body.definition.endsAtEpochMillis).toBe(3 * day);
 
   await page.getByRole('button', { name: 'Tải ảnh', exact: true }).click();
