@@ -17,7 +17,7 @@ private fun AuthFrame(state: AuthState) {
         FastToWinTheme {
             AuthScreen(
                 state = state,
-                onOpenLogin = {}, onOpenRegister = {}, onOpenPasswordReset = {}, onPlayAsGuest = {},
+                onOpenLogin = {}, onOpenRegister = {}, onOpenPasswordReset = {},
                 onLogin = { _, _ -> }, onRegister = { _, _, _, _ -> }, onUpgradeGuest = { _, _ -> },
                 onRequestPasswordReset = {}, onConfirmPasswordReset = { _, _, _ -> },
                 onRequestEmailVerification = {}, onConfirmEmailVerification = {},

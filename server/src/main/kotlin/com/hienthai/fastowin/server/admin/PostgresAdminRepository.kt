@@ -190,11 +190,11 @@ internal class JdbcAdminTransaction(private val connection: Connection) : AdminT
         return page.result(items,count("SELECT count(*) $from",values))
     }
     override fun playerCommerce(from: Long, until: Long): PlayerCommerceOverview = rows("""
-        SELECT (SELECT count(*)::text FROM store_purchases sp WHERE verified_at>=? AND verified_at<? AND ${notTestAccount("sp.user_id")}) AS purchases,
-            (SELECT count(DISTINCT user_id)::text FROM store_purchases sp WHERE verified_at>=? AND verified_at<? AND ${notTestAccount("sp.user_id")}) AS buyers,
-            (SELECT count(*)::text FROM rewarded_ad_grants ag WHERE verified_at>=? AND verified_at<? AND ${notTestAccount("ag.user_id")}) AS ads,
-            (SELECT max(verified_at) FROM (SELECT verified_at FROM store_purchases sp WHERE verified_at<? AND ${notTestAccount("sp.user_id")}
-                UNION ALL SELECT verified_at FROM rewarded_ad_grants ag WHERE verified_at<? AND ${notTestAccount("ag.user_id")}) recorded) AS freshness
+        SELECT (SELECT count(*)::text FROM store_purchases sp WHERE verified_at>=? AND verified_at<? AND ${countedInStatistics("sp.user_id")}) AS purchases,
+            (SELECT count(DISTINCT user_id)::text FROM store_purchases sp WHERE verified_at>=? AND verified_at<? AND ${countedInStatistics("sp.user_id")}) AS buyers,
+            (SELECT count(*)::text FROM rewarded_ad_grants ag WHERE verified_at>=? AND verified_at<? AND ${countedInStatistics("ag.user_id")}) AS ads,
+            (SELECT max(verified_at) FROM (SELECT verified_at FROM store_purchases sp WHERE verified_at<? AND ${countedInStatistics("sp.user_id")}
+                UNION ALL SELECT verified_at FROM rewarded_ad_grants ag WHERE verified_at<? AND ${countedInStatistics("ag.user_id")}) recorded) AS freshness
         """, listOf(Timestamp(from),Timestamp(until),Timestamp(from),Timestamp(until),Timestamp(from),Timestamp(until),Timestamp(until),Timestamp(until))) {
         PlayerCommerceOverview(from,until,it.getString("purchases"),it.getString("buyers"),it.getString("ads"),freshness=it.getTimestamp("freshness")?.time)
     }.single()
@@ -223,14 +223,14 @@ internal class JdbcAdminTransaction(private val connection: Connection) : AdminT
                 COALESCE(ps.wins,0) AS wins,COALESCE(ps.losses,0) AS losses,COALESCE(ps.draws,0) AS draws,
                 COALESCE(ps.elo_rating,1000) AS elo
             FROM users u JOIN profiles p ON p.user_id=u.id LEFT JOIN player_stats ps ON ps.user_id=u.id
-            WHERE NOT u.is_test_account
+            WHERE NOT u.is_test_account AND u.account_type<>'GUEST'
         )
         SELECT count(*)::text AS total_players,
             (count(*) FILTER (WHERE account_type='REGISTERED'))::text AS registered_players,
-            (count(*) FILTER (WHERE account_type='GUEST'))::text AS guest_players,
             (count(*) FILTER (WHERE status='ACTIVE'))::text AS playable_accounts,
             (SELECT count(*)::text FROM matches m WHERE ended_at>=? AND ended_at<? AND NOT EXISTS (
-                SELECT 1 FROM match_players tmp JOIN users tu ON tu.id=tmp.user_id WHERE tmp.match_id=m.id AND tu.is_test_account)) AS matches_today,
+                SELECT 1 FROM match_players tmp JOIN users tu ON tu.id=tmp.user_id
+                WHERE tmp.match_id=m.id AND (tu.is_test_account OR tu.account_type='GUEST'))) AS matches_today,
             COALESCE(sum(total_matches::numeric),0)::text AS recorded_participations,
             COALESCE(sum(wins::numeric),0)::text AS recorded_wins,
             COALESCE(sum(losses::numeric),0)::text AS recorded_losses,
@@ -241,7 +241,7 @@ internal class JdbcAdminTransaction(private val connection: Connection) : AdminT
             round(avg(elo::numeric),1)::text AS average_elo,max(elo) AS max_elo
         FROM population
         """, listOf(Timestamp(todayFrom), Timestamp(todayUntil))) {
-        PlayerOverviewStats(it.getString("total_players"),it.getString("registered_players"),it.getString("guest_players"),
+        PlayerOverviewStats(it.getString("total_players"),it.getString("registered_players"),
             it.getString("playable_accounts"),it.getString("matches_today"),it.getString("recorded_participations"),
             it.getString("recorded_wins"),it.getString("recorded_losses"),it.getString("recorded_draws"),
             it.getString("played_profiles"),it.getString("clan_count"),it.getString("clan_members"),

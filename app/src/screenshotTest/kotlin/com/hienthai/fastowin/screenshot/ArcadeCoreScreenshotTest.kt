@@ -24,7 +24,6 @@ fun login() = ArcadeScreenshotFrame {
         onOpenLogin = {},
         onOpenRegister = {},
         onOpenPasswordReset = {},
-        onPlayAsGuest = {},
         onLogin = { _, _ -> },
         onRegister = { _, _, _, _ -> },
         onUpgradeGuest = { _, _ -> },

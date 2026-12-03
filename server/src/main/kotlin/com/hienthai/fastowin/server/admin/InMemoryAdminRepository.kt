@@ -127,14 +127,14 @@ class InMemoryAdminRepository : AdminRepository {
             override fun createSupportPlayer(id: String, email: String, displayName: String, passwordHash: String, now: Long): UserDetail = unavailable()
             override fun playerOverview(todayFrom: Long, todayUntil: Long): PlayerOverviewStats {
                 available()
-                val users = next.users.values.filterNot { it.testAccount }
+                val users = next.users.values.filterNot { it.testAccount || it.accountType == "GUEST" }
                 fun total(value: (UserDetail) -> Int?): String? {
                     if (users.any { value(it) == null }) return null
                     return users.fold(java.math.BigInteger.ZERO) { sum, user -> sum + java.math.BigInteger.valueOf(value(user)!!.toLong()) }.toString()
                 }
                 // Seeded per-user history cannot establish global match/clan totals or complete lifetime results.
                 return PlayerOverviewStats(users.size.toString(),users.count { it.accountType == "REGISTERED" }.toString(),
-                    users.count { it.accountType == "GUEST" }.toString(),users.count { it.status == "ACTIVE" }.toString(),
+                    users.count { it.status == "ACTIVE" }.toString(),
                     null,total { it.totalMatches },total { it.wins },total { it.losses },total { it.draws },
                     if (users.all { it.totalMatches != null }) users.count { it.totalMatches!! > 0 }.toString() else null,
                     null,users.count { it.clanId != null }.toString(),

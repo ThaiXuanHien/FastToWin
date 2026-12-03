@@ -63,7 +63,7 @@ ClanRaceTitle, ClanRacePrizes, ClanRacePerMember, ClanRaceEligibility, ClanRaceW
 
     VerifyEmailTitle, VerifyEmailDescription, DevVerificationCode, VerificationCode,
     Verifying, Verify, ResendCode, Logout,
-    AuthWelcomeDescription, AuthLoginTitle, Login, LoggingIn, CreateAccount, PlayAsGuest, Password,
+    AuthWelcomeDescription, AuthLoginTitle, Login, LoggingIn, CreateAccount, Password,
     ForgotPassword, ResetPasswordTitle, ResetPasswordDescription, Sending, SendResetCode,
     DevResetCode, ResetCode, NewPassword, ConfirmNewPassword, Updating, ResetPasswordAction,
     UseDifferentEmail, DisplayName, GenderDefaultAvatar, Male, Female, Player,
