@@ -306,6 +306,7 @@ export function openCardEvents(ui) {
     if (safe) form.append(node('p', 'Sự kiện đã bắt đầu: bộ thẻ, độ hiếm, trọng số, tỉ lệ rơi và mốc thưởng đã khóa. Thời gian chỉ được kéo dài.', { class: 'card-event-note' }));
     const locked = [];
     const lock = control => { locked.push(control); return control; };
+    const rewardTask = modalTask(surface);
 
     const texts = append(node('fieldset', null, { class: 'stack card-event-fieldset' }), node('legend', 'Nội dung (bắt buộc cả hai ngôn ngữ)'));
     const pair1 = node('div', null, { class: 'event-field-pair' }); texts.append(pair1);
@@ -370,7 +371,33 @@ export function openCardEvents(ui) {
 
     // Milestones
     const mileSet = append(node('fieldset', null, { class: 'stack card-event-fieldset' }), node('legend', 'Mốc thưởng'));
-    mileSet.append(node('p', 'Mốc tính theo số thẻ khác nhau. Khung phải có trong “Khung avatar”, danh hiệu phải có sẵn (danh hiệu do admin tạo cần PR #175).', { class: 'muted' }));
+    mileSet.append(node('p', 'Mốc tính theo số thẻ khác nhau. Khung và danh hiệu chọn từ trang “Khung avatar” và “Danh hiệu”; người chơi chỉ được mở khóa khi nhận mốc.', { class: 'muted' }));
+    const rewardHint = node('p', 'Đang tải danh sách khung và danh hiệu…', { class: 'muted', 'aria-live': 'polite' }); mileSet.append(rewardHint);
+    const rewardPickers = [];
+    // Each picker keeps its saved id even when it is missing from the catalog, so saving never drops a reward silently.
+    function rewardSelect(parent, label, name, kind, value) {
+      const control = select(parent, label, name, { '': 'Không' }, '');
+      if (value) { control.append(node('option', value, { value })); control.value = value; }
+      control.kind = kind; rewardPickers.push(control); if (catalog) fillPicker(control); return control;
+    }
+    let catalog = null;
+    function fillPicker(control) {
+      const value = control.value; control.replaceChildren(node('option', 'Không', { value: '' }));
+      for (const item of catalog[control.kind]) control.append(node('option', `${item.nameVi} · ${item.id}`, { value: item.id }));
+      if (value && !catalog[control.kind].some(item => item.id === value)) control.append(node('option', `${value} (không còn trong danh sách)`, { value }));
+      control.value = value;
+    }
+    (async () => {
+      const task = rewardTask();
+      try {
+        const loaded = await api(base + '/rewards', task); if (!task.current()) return;
+        catalog = loaded; rewardPickers.filter(control => control.isConnected).forEach(fillPicker);
+        rewardHint.textContent = `${catalog.frames.length} khung · ${catalog.titles.length} danh hiệu có thể chọn.`;
+      } catch (error) {
+        if (!task.current() || error.name === 'AbortError') return;
+        rewardHint.textContent = 'Không tải được danh sách khung và danh hiệu; mốc giữ nguyên lựa chọn đã lưu. Đóng và mở lại biểu mẫu để thử lại.';
+      }
+    })();
     const mileRows = node('div', null, { class: 'stack card-event-rows' }); mileSet.append(mileRows);
     let mileSequence = 0;
     function addMilestone(m = { distinctCards: 1, gold: 0, gems: 0, xp: 0, frameId: null, titleId: null }) {
@@ -378,10 +405,10 @@ export function openCardEvents(ui) {
       const num = (label, name, value, min, max) => { const input = lock(field(row, label, `${name}-${n}`, 'number', { required: '', min, max, step: '1', inputmode: 'numeric' })); input.value = value; return input; };
       const distinct = num('Số thẻ khác nhau', 'ce-ms-count', m.distinctCards, '1', '12');
       const gold = num('Vàng', 'ce-ms-gold', m.gold, '0', '1000000'), gems = num('Gem', 'ce-ms-gems', m.gems, '0', '1000000'), xp = num('XP', 'ce-ms-xp', m.xp, '0', '1000000');
-      const frame = lock(field(row, 'Mã khung (tùy chọn)', `ce-ms-frame-${n}`, 'text', { maxlength: '32', pattern: 'frame_' + codePattern, placeholder: 'frame_noel_2026', autocapitalize: 'none', spellcheck: 'false' })); frame.value = m.frameId ?? '';
-      const title = lock(field(row, 'Mã danh hiệu (tùy chọn)', `ce-ms-title-${n}`, 'text', { maxlength: '32', pattern: 'title_' + codePattern, placeholder: 'title_noel_2026', autocapitalize: 'none', spellcheck: 'false' })); title.value = m.titleId ?? '';
+      const frame = lock(rewardSelect(row, 'Khung avatar', `ce-ms-frame-${n}`, 'frames', m.frameId));
+      const title = lock(rewardSelect(row, 'Danh hiệu', `ce-ms-title-${n}`, 'titles', m.titleId));
       row.append(lock(iconButton(`Xóa mốc ${n}`, () => row.remove(), 'close')));
-      row.read = () => ({ distinctCards: Number(distinct.value), gold: Number(gold.value), gems: Number(gems.value), xp: Number(xp.value), frameId: frame.value.trim() || null, titleId: title.value.trim() || null });
+      row.read = () => ({ distinctCards: Number(distinct.value), gold: Number(gold.value), gems: Number(gems.value), xp: Number(xp.value), frameId: frame.value || null, titleId: title.value || null });
       mileRows.append(row); return distinct;
     }
     const addMileButton = lock(button('Thêm mốc', () => addMilestone().focus(), { class: 'secondary' }));

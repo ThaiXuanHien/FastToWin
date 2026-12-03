@@ -72,6 +72,16 @@ function install(fixture, overrides = {}) {
       });
     }
   }
+  fixture.handlers.set(`${base}/rewards`, (_, send) => {
+    send(200, {
+      frames: [{ id: 'frame_gold', nameVi: 'Khung vàng', nameEn: 'Gold frame', imagePath: '/avatar-frames/frame_gold.png' },
+        { id: 'frame_noel_2026', nameVi: 'Khung Noel 2026', nameEn: 'Noel 2026 frame', imagePath: '/avatar-frames/frame_noel_2026.png' }],
+      titles: [{ id: 'title_rookie', nameVi: 'Tân binh', nameEn: 'Rookie', builtIn: true },
+        { id: 'title_noel_2026', nameVi: 'Sứ giả Noel', nameEn: 'Noel Envoy', builtIn: false },
+        { id: 'title_tet_2027', nameVi: 'Lộc Xuân', nameEn: 'Spring Fortune', builtIn: false }],
+    });
+    return true;
+  });
   Object.keys(events).forEach(routes);
   return events;
 }
@@ -114,6 +124,19 @@ test('Owner reviews, edits and publishes a draft; desktop and 360dp captures', a
   await page.setViewportSize({ width: 360, height: 800 });
   await noOverflow(page);
   await page.screenshot({ path: testInfo.outputPath('card-events-form-360.png') });
+  // Milestone frames and titles are picked from the catalog, not typed.
+  const lastTitle = dialog.getByLabel('Danh hiệu', { exact: true }).last();
+  await expect(lastTitle.locator('option')).toHaveText(['Không', 'Tân binh · title_rookie', 'Sứ giả Noel · title_noel_2026', 'Lộc Xuân · title_tet_2027']);
+  await expect(lastTitle).toHaveValue('title_noel_2026');
+  await expect(dialog.getByLabel('Khung avatar', { exact: true }).last()).toHaveValue('frame_noel_2026');
+  await expect(dialog.getByLabel('Danh hiệu', { exact: true }).first()).toHaveValue('');
+  await lastTitle.selectOption('title_tet_2027');
+  await lastTitle.scrollIntoViewIfNeeded();
+  await noOverflow(page);
+  await page.screenshot({ path: testInfo.outputPath('card-events-milestones-360.png') });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await dialog.locator('fieldset').filter({ hasText: 'Mốc thưởng' }).screenshot({ path: testInfo.outputPath('card-events-milestones-1440.png') });
+  await page.setViewportSize({ width: 360, height: 800 });
   await dialog.getByLabel('Tên tiếng Việt', { exact: true }).first().fill('Tết 2027');
   await dialog.getByLabel('Lý do thay đổi (ghi vào nhật ký kiểm toán)').fill('Đổi tên');
   await dialog.getByRole('button', { name: 'Lưu thay đổi' }).click();
@@ -124,6 +147,8 @@ test('Owner reviews, edits and publishes a draft; desktop and 360dp captures', a
   expect(put.body.reason).toBe('Đổi tên');
   expect(put.body.definition.nameVi).toBe('Tết 2027');
   expect(put.body.definition.cards).toHaveLength(8);
+  expect(put.body.definition.milestones.map(m => m.titleId)).toEqual([null, null, 'title_tet_2027']);
+  expect(put.body.definition.milestones[2].frameId).toBe('frame_noel_2026');
   expect(put.body.definition.startsAtEpochMillis).toBe(Date.parse('2027-02-05T17:00:00Z'));
 
   await page.setViewportSize({ width: 1440, height: 1000 });

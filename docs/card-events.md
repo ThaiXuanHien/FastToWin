@@ -34,6 +34,7 @@ Trang **Sự kiện thẻ** trong `/admin/` (`admin-card-events.js`). API dướ
 |---|---|---|
 | GET | `/admin/api/card-events` | `CardEventAdminList` (mọi sự kiện, mới nhất trước) |
 | POST | `/admin/api/card-events` | `CardEventDraftRequest{expectedVersion=0, reason, definition}` → `CardEventAdminView` (DRAFT, version 1) |
+| GET | `/rewards` | `CardEventRewardCatalog{frames, titles}`: khung avatar và danh hiệu (có sẵn + do admin tạo) cho ô chọn của mốc |
 | GET | `/{id}` | `CardEventAdminView` (có `editScope`, `images` theo khóa) |
 | PUT | `/{id}` | `CardEventDraftRequest` → view |
 | PUT | `/{id}/images/{key}` | `CardEventImageRequest{expectedVersion, reason, pngBase64}`; `key` là mã thẻ hoặc `banner` |
@@ -45,16 +46,16 @@ Trang **Sự kiện thẻ** trong `/admin/` (`admin-card-events.js`). API dướ
 - **Phiên bản**: mọi thay đổi (kể cả thay ảnh) tăng `version`; gửi `expectedVersion` cũ → 409 `STALE_VERSION`. Phiên bản ảnh = version sự kiện sau khi tải, nên chỉ tăng và app luôn lấy ảnh mới qua `?v=`. `imageVersion`/`bannerVersion` trong definition do server ghi, giá trị client gửi bị bỏ qua.
 - **Ảnh**: PNG ≤ 256 KiB, lưu nguyên tệp. Thẻ vuông 256–1024 px; banner tỉ lệ ~2:1, rộng 720–2160 px. Sai → 400 `CARD_EVENT_IMAGE_INVALID`. Bỏ thẻ khỏi nháp thì ảnh của thẻ đó bị xóa. Trang admin tải nhiều tệp một lần, khớp theo tên tệp (`noel26_snowman.png`, tệp đuôi `_banner` là banner).
 - **Phạm vi sửa** (`editScope`): `FULL` với nháp và sự kiện đã lên lịch nhưng chưa bắt đầu; `SAFE` khi đang diễn ra hoặc chỉ nhận quà: chỉ đổi tên/mô tả sự kiện, tên thẻ, màu nhấn, ảnh và **kéo dài** kết thúc/hết hạn nhận quà; đổi gì khác → 409 `CARD_EVENT_LOCKED`. `NONE` khi đã kết thúc hoặc đã hủy.
-- **Phát hành** (DRAFT → SCHEDULED): cần `CardEventRules.validate` sạch, đủ ảnh mọi thẻ + banner, khung trong mốc có trong danh mục khung avatar, danh hiệu có trong danh mục (danh hiệu có sẵn, hoặc bảng `managed_titles` của PR #175 khi đã có), thời gian kết thúc chưa qua, và không trùng khoảng `[startsAt, claimEndsAt)` của sự kiện SCHEDULED khác. Thiếu → 409 `CARD_EVENT_NOT_READY` với từng lý do (tiếng Việt, ví dụ “Trùng thời gian với sự kiện đã lên lịch "Noel 2026" (20/12/2026 00:00 – 07/01/2027 00:00).”). Ràng buộc `EXCLUDE` của database vẫn là lớp chặn cuối (409 `CARD_EVENT_OVERLAP`). Sự kiện đã lên lịch khi sửa cũng phải luôn đạt các điều kiện này.
+- **Phát hành** (DRAFT → SCHEDULED): cần `CardEventRules.validate` sạch, đủ ảnh mọi thẻ + banner, khung trong mốc có trong danh mục khung avatar, danh hiệu có trong danh mục (danh hiệu có sẵn hoặc do admin tạo, bảng `managed_titles`), thời gian kết thúc chưa qua, và không trùng khoảng `[startsAt, claimEndsAt)` của sự kiện SCHEDULED khác. Thiếu → 409 `CARD_EVENT_NOT_READY` với từng lý do (tiếng Việt, ví dụ “Trùng thời gian với sự kiện đã lên lịch "Noel 2026" (20/12/2026 00:00 – 07/01/2027 00:00).”). Ràng buộc `EXCLUDE` của database vẫn là lớp chặn cuối (409 `CARD_EVENT_OVERLAP`). Sự kiện đã lên lịch khi sửa cũng phải luôn đạt các điều kiện này.
 - **Hủy**: nháp hoặc sự kiện chưa kết thúc → CANCELLED; sự kiện biến mất khỏi app ngay, người chơi không đổi thẻ/nhận quà được nữa, quà đã nhận giữ nguyên.
 - **Nhân bản**: chép definition và ảnh của bất kỳ sự kiện nào thành nháp mới (ví dụ dùng Noel năm nay làm mẫu năm sau).
 - **Thống kê**: số người tham gia (đã nhận ít nhất 1 thẻ), phân bố số thẻ khác nhau, số lượt nhận mỗi mốc, số lần đổi, số lượt nhận thẻ theo nguồn, số người sở hữu và tổng số bản mỗi thẻ.
+- Khung và danh hiệu của mốc chọn từ danh sách `/rewards` (“Không” = không thưởng). Mã đã lưu nhưng không còn trong danh sách vẫn được giữ và hiện “(không còn trong danh sách)”, kiểm tra phát hành sẽ báo lỗi.
 - Form “Tạo sự kiện thẻ” điền sẵn mẫu Noel 2026 đã duyệt (20/12/2026 00:00 – 04/01/2027 00:00 giờ VN, thêm 3 ngày nhận quà, 8 thẻ, mốc 3/6/8). Thời gian nhập theo giờ Việt Nam (UTC+7).
 - Test: `CardEventAdminPostgresTest` (Postgres), `e2e/tests/admin-card-events.spec.mjs` (`pnpm test:admin`). Ảnh chụp: `docs/design/card-events/admin/` (1440 px và 360 px).
 - `PostgresCardEventRepository.schedule` đã bỏ; test dùng helper `schedule` trong `CardEventTestSupport.kt`.
 
 ## Còn lại
 
-- Ô danh hiệu của mốc đang là ô nhập mã (`title_…`). Khi PR #175 (danh hiệu do admin tạo, `/api/titles`) đã merge, đổi thành ô chọn từ danh sách; kiểm tra phát hành đã tự nhận bảng `managed_titles`.
 - Khung avatar do admin tạo đang được chuyển sang chỉ mở khóa khi người chơi sở hữu (phiên riêng, migration V94, hàm `grantAvatarFrame`). Trang admin chỉ kiểm tra khung tồn tại, không giả định khung mở khóa cho mọi người.
 - PR 4: app hiển thị nhãn lịch sử ví cho `CARD_EVENT`; bản app cũ hiện nguồn này theo dạng mặc định.

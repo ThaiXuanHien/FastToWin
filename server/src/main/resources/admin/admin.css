@@ -2494,7 +2494,11 @@ button.danger:disabled, button.secondary:disabled { color: var(--on-disabled); b
   border-radius: var(--radius-sm);
   background: var(--surface);
 }
-.card-event-row-fields.milestone { grid-template-columns: repeat(4, minmax(0, 0.7fr)) minmax(0, 1.3fr) minmax(0, 1.3fr) 48px; }
+.card-event-row-fields.milestone { grid-template-columns: repeat(4, minmax(0, 1fr)) 48px; }
+/* Desktop: amounts on the first line, the frame and title pickers share the second one. */
+.card-event-row-fields.milestone > .field:nth-of-type(5) { grid-column: 1 / 3; grid-row: 2; }
+.card-event-row-fields.milestone > .field:nth-of-type(6) { grid-column: 3 / 5; grid-row: 2; }
+.card-event-row-fields.milestone > .icon-button { grid-column: 5; grid-row: 1; }
 .card-event-row-fields .field { margin-top: 0; min-width: 0; }
 .card-event-triple { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .card-event-modal input[type="color"] { width: 96px; padding: 4px; }
@@ -2504,6 +2508,8 @@ button.danger:disabled, button.secondary:disabled { color: var(--on-disabled); b
 @media (max-width: 900px) {
   .card-event-row-fields, .card-event-row-fields.milestone { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .card-event-row-fields > .icon-button { justify-self: end; grid-column: 2; }
+  .card-event-row-fields.milestone > .field:nth-of-type(n) { grid-column: auto; grid-row: auto; }
+  .card-event-row-fields.milestone > .icon-button { grid-column: 2; grid-row: auto; }
   .card-event-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .card-event-stat-grid { grid-template-columns: minmax(0, 1fr); }
 }
@@ -2514,7 +2520,7 @@ button.danger:disabled, button.secondary:disabled { color: var(--on-disabled); b
   .card-event-milestones li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .card-event-triple { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .card-event-row-fields, .card-event-row-fields.milestone { grid-template-columns: minmax(0, 1fr); }
-  .card-event-row-fields > .icon-button { grid-column: 1; }
+  .card-event-row-fields > .icon-button, .card-event-row-fields.milestone > .icon-button { grid-column: 1; }
   .card-event-top .event-actions { margin-left: 0; }
   .card-event-modal { padding: 20px 16px; }
   .card-event-modal fieldset { padding: 10px; }

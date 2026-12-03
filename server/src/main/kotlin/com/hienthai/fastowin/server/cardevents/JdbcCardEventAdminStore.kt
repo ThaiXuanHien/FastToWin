@@ -3,10 +3,14 @@ package com.hienthai.fastowin.server.cardevents
 import com.hienthai.fastowin.protocol.CardEventDefinition
 import com.hienthai.fastowin.protocol.CardEventState
 import com.hienthai.fastowin.protocol.ProtocolJson
-import com.hienthai.fastowin.protocol.TITLE_CATALOG
+import com.hienthai.fastowin.protocol.AvatarFrameDefinition
+import com.hienthai.fastowin.protocol.TitleDefinition
 import com.hienthai.fastowin.server.admin.AdminTransaction
 import com.hienthai.fastowin.server.admin.JdbcAdminTransaction
-import com.hienthai.fastowin.server.avatars.builtInAvatarFrames
+import com.hienthai.fastowin.server.avatars.loadAvatarFrameDefinitions
+import com.hienthai.fastowin.server.avatars.managedAvatarFrames
+import com.hienthai.fastowin.server.titles.loadManagedTitles
+import com.hienthai.fastowin.server.titles.managedTitles
 import kotlinx.serialization.encodeToString
 import java.sql.Connection
 import java.sql.ResultSet
@@ -93,15 +97,15 @@ internal class JdbcCardEventAdminStore(private val c: Connection) {
         )
     }
 
-    fun frameExists(id: String): Boolean = id in builtInAvatarFrames ||
-        rows("SELECT 1 FROM avatar_frames WHERE id=?", id) { true }.isNotEmpty()
+    /** Built-in and admin-created avatar frames that a milestone may award. */
+    fun frames(): List<AvatarFrameDefinition> = managedAvatarFrames(c.loadAvatarFrameDefinitions()).map { it.definition }
 
-    /** Built-in titles, plus admin-created ones once the managed title catalog exists (issue #173 PR 2). */
-    fun titleExists(id: String): Boolean {
-        if (TITLE_CATALOG.any { it.id == id }) return true
-        val managed = rows("SELECT to_regclass('managed_titles') IS NOT NULL") { it.getBoolean(1) }.single()
-        return managed && rows("SELECT 1 FROM managed_titles WHERE id=?", id) { true }.isNotEmpty()
-    }
+    /** Built-in and admin-created titles (issue #173 PR 2) that a milestone may award. */
+    fun titles(): List<TitleDefinition> = managedTitles(c.loadManagedTitles()).map { it.definition }
+
+    fun frameExists(id: String): Boolean = frames().any { it.id == id }
+
+    fun titleExists(id: String): Boolean = titles().any { it.id == id }
 
     fun stats(id: String): StatsRows {
         val event = UUID.fromString(id)

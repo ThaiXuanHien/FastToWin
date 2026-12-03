@@ -64,6 +64,11 @@ class CardEventAdminService(
         CardEventAdminList(list().map { summary(it, now) }, now)
     }
 
+    suspend fun rewards(context: CardEventAdminContext): CardEventRewardCatalog = storage {
+        authorize(context)
+        CardEventRewardCatalog(frames(), titles())
+    }
+
     suspend fun detail(context: CardEventAdminContext, id: String): CardEventAdminView = storage {
         authorize(context)
         view(find(validId(id)) ?: notFound(), nowMillis())

@@ -36,6 +36,7 @@ fun Route.cardEventAdminRoutes(service: CardEventAdminService) {
     route("/admin/api/card-events") {
         get { call.respondAdminCardEvent { call.respond(service.list(call.context())) } }
         post { call.respondAdminCardEvent { call.respond(service.create(call.context(), call.body(MAX_DEFINITION_BYTES))) } }
+        get("/rewards") { call.respondAdminCardEvent { call.respond(service.rewards(call.context())) } }
         get("/{id}") { call.respondAdminCardEvent { call.respond(service.detail(call.context(), call.id())) } }
         put("/{id}") { call.respondAdminCardEvent { call.respond(service.update(call.context(), call.id(), call.body(MAX_DEFINITION_BYTES))) } }
         get("/{id}/preview") { call.respondAdminCardEvent { call.respond(service.preview(call.context(), call.id())) } }

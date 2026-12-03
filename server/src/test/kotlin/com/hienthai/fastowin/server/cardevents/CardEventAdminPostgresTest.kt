@@ -122,6 +122,10 @@ class CardEventAdminPostgresTest {
         var admins = login()
         val forbidden = assertFailsWith<AdminException> { service.list(admins.support) }
         assertEquals(403, forbidden.status)
+        val rewards = service.rewards(admins.operator)
+        assertTrue(rewards.frames.any { it.id == "frame_gold" })
+        assertTrue(rewards.titles.any { it.id == "title_master" })
+        assertEquals(403, assertFailsWith<AdminException> { service.rewards(admins.support) }.status)
         assertFailsWith<AdminException> { service.create(admins.owner.copy(csrfToken = null), CardEventDraftRequest(0, "Noel", definition())) }
 
         val draft = service.create(admins.operator, CardEventDraftRequest(0, "Noel 2026", definition()))
