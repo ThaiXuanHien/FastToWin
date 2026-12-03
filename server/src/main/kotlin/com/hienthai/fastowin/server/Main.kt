@@ -119,7 +119,8 @@ fun main() {
             productionPresenceFailClosed = environment == "prod",
             clanChatRepository = database?.clanChatRepository ?: InMemoryClanChatRepository(),
             clanLogoService = clanLogoService ?: com.hienthai.fastowin.server.avatars.inMemoryClanLogoService(clanRepository),
-            tournamentReadyWindowMillis = TOURNAMENT_READY_WINDOW_MILLIS
+            tournamentReadyWindowMillis = TOURNAMENT_READY_WINDOW_MILLIS,
+            guestSignupEnabled = guestSignupEnabled(environment, System.getenv("FASTTOWIN_GUEST_SIGNUP"))
         )
         runBlocking {
             seasonLifecycleRepository.maintain()

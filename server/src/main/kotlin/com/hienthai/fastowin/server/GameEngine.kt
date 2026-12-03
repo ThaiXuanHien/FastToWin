@@ -110,6 +110,17 @@ data class ConnectedPlayer(
 
 class InvalidResumeTokenException : RuntimeException()
 
+/** Guest play was retired: new guest identities are refused; existing guests may still resume. */
+class GuestSignupClosedException : RuntimeException()
+
+/**
+ * Whether `connect_guest` without a resume token may create a guest. Explicit
+ * `FASTTOWIN_GUEST_SIGNUP=true|false` wins; otherwise only non-production runtimes allow it, so
+ * local development, tests and CI keep working while production refuses new guests.
+ */
+internal fun guestSignupEnabled(environment: String, configured: String?): Boolean =
+    configured?.trim()?.lowercase()?.toBooleanStrictOrNull() ?: (environment != "prod")
+
 /** SẴN SÀNG window before a tournament match after round 1 (design: "Bắt đầu sau 0:45"). */
 internal const val TOURNAMENT_READY_WINDOW_MILLIS = 45_000L
 
@@ -148,6 +159,8 @@ class GameEngine(
     private val clanChatRepository: ClanChatRepository = InMemoryClanChatRepository(),
     /** Tests run background work inline; production uses the engine's supervisor scope. */
     private val backgroundRunner: ((suspend () -> Unit) -> Unit)? = null,
+    /** False refuses new guest identities (see [GuestSignupClosedException]); resumes still work. */
+    private val guestSignupEnabled: Boolean = true,
     // Keep a non-function parameter last so `GameEngine { now }` still selects the clock constructor.
     val clanLogoService: ClanLogoService = inMemoryClanLogoService(clanRepository, nowMillis)
 ) {
@@ -304,6 +317,7 @@ class GameEngine(
         messageKey = TextKey.MaintenanceDefaultMessage.name), setOf(playerId))
 
     suspend fun connectGuest(displayName: String, resumeToken: String?, acceptedContentTermsVersion: String? = null): ConnectedPlayer {
+        if (resumeToken == null && !guestSignupEnabled) throw GuestSignupClosedException()
         if (resumeToken == null || acceptedContentTermsVersion != null) moderationService.validateAcceptedVersion(acceptedContentTermsVersion)
         restoreActiveRooms()
         val safeName = displayName.trim().take(MAX_PLAYER_NAME_LENGTH)
