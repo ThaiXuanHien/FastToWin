@@ -4,6 +4,7 @@ import com.hienthai.fastowin.protocol.CardEventClaimRequest
 import com.hienthai.fastowin.protocol.CardEventExchangeRequest
 import com.hienthai.fastowin.protocol.CardGrantSource
 import com.hienthai.fastowin.protocol.CardMilestoneState
+import com.hienthai.fastowin.protocol.CosmeticType
 import com.hienthai.fastowin.protocol.MatchType
 import com.hienthai.fastowin.protocol.ProtocolGameMode
 import com.hienthai.fastowin.server.CompletedMatch
@@ -25,6 +26,7 @@ import javax.sql.DataSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -143,12 +145,54 @@ class PostgresCardEventTest {
             "SELECT COUNT(*) FROM player_cosmetics WHERE user_id=? AND cosmetic_id='frame_noel_2026'", UUID.fromString(player)))
         dataSource.execute(
             "INSERT INTO managed_titles(id,name_vi,name_en,version) VALUES ('title_noel_2026','Ông Già Noel','Santa',1) ON CONFLICT (id) DO NOTHING")
+        // The milestone frame must be a catalog frame or an admin-created one, else the claim rolls back too.
+        dataSource.execute("DELETE FROM avatar_frames WHERE id='frame_noel_2026'")
+        val missingFrame = assertFailsWith<AdminException> { service.claim(player, eventId, 8, CardEventClaimRequest("claim-8")) }
+        assertEquals("CARD_REWARD_UNAVAILABLE", missingFrame.code)
+        assertEquals(0, dataSource.count(
+            "SELECT COUNT(*) FROM player_cosmetics WHERE user_id=? AND cosmetic_id IN ('frame_noel_2026','title_noel_2026')", UUID.fromString(player)))
+        dataSource.execute(
+            "INSERT INTO avatar_frames(id,name_vi,name_en,version) VALUES ('frame_noel_2026','Khung Noel 2026','Noel 2026 frame',1) ON CONFLICT (id) DO NOTHING")
         service.claim(player, eventId, 8, CardEventClaimRequest("claim-8"))
         service.claim(player, eventId, 8, CardEventClaimRequest("claim-8"))
         assertEquals(2, dataSource.count(
             "SELECT COUNT(*) FROM player_cosmetics WHERE user_id=? AND cosmetic_id IN ('frame_noel_2026','title_noel_2026')", UUID.fromString(player)))
         val conflict = assertFailsWith<AdminException> { service.claim(player, eventId, 6, CardEventClaimRequest("claim-8")) }
         assertEquals("CONFLICT", conflict.code)
+    }
+
+    @Test
+    fun `a milestone frame that is an admin frame becomes visible and equippable for the claimer only`() = withDatabase { dataSource ->
+        val frameId = "frame_noel_2026"
+        val insertedFrame = dataSource.connection.use { c ->
+            c.prepareStatement(
+                "INSERT INTO avatar_frames(id,name_vi,name_en,version) VALUES (?,'Khung Noel 2026','Noel 2026 frame',1) ON CONFLICT (id) DO NOTHING"
+            ).use { s -> s.setString(1, frameId); s.executeUpdate() == 1 }
+        }
+        dataSource.execute(
+            "INSERT INTO managed_titles(id,name_vi,name_en,version) VALUES ('title_noel_2026','Ông Già Noel','Santa',1) ON CONFLICT (id) DO NOTHING")
+        try {
+            val repository = PostgresCardEventRepository(dataSource)
+            val eventId = repository.schedule(noelDefinition(now - 3_600_000, now + 86_400_000, now + 2 * 86_400_000))
+            val claimer = guest(dataSource, "Frame claimer"); val other = guest(dataSource, "No claim")
+            val profiles = PostgresPlayerProfileRepository(dataSource)
+            assertFalse(profiles.equipCosmetics(claimer, frameId, "title_rookie"), "admin frames are not free")
+
+            dataSource.setCards(eventId, claimer, noelDefinition().cards.associate { it.code to 1 })
+            CardEventService(repository) { now }.claim(claimer, eventId, 8, CardEventClaimRequest("frame-8"))
+
+            val owned = profiles.findByPlayerId(claimer)!!.progression.cosmetics
+                .single { it.type == CosmeticType.FRAME && it.id == frameId }
+            assertTrue(owned.unlocked)
+            assertTrue(profiles.equipCosmetics(claimer, frameId, "title_rookie"))
+            assertTrue(profiles.findByPlayerId(claimer)!!.progression.cosmetics.single { it.type == CosmeticType.FRAME && it.equipped }.id == frameId)
+            assertNull(profiles.findByPlayerId(other)!!.progression.cosmetics.firstOrNull { it.id == frameId && it.unlocked })
+            assertFalse(profiles.equipCosmetics(other, frameId, "title_rookie"))
+        } finally {
+            if (insertedFrame) dataSource.connection.use { c ->
+                c.prepareStatement("DELETE FROM avatar_frames WHERE id=?").use { s -> s.setString(1, frameId); s.executeUpdate() }
+            }
+        }
     }
 
     @Test

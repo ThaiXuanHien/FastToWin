@@ -637,7 +637,9 @@ class PostgresPlayerProfileRepository(
             val experiencePoints = progressionRow.experiencePoints
             val levelProgress = PlayerProgression.progress(experiencePoints)
             val level = levelProgress.level
-            val customFrames = connection.loadAvatarFrameDefinitions().filter { it.id !in builtInAvatarFrames }
+            // Admin-created frames are unlocked only by an owned FRAME receipt (event reward, grant, backfill).
+            val customFrames = connection.loadAvatarFrameDefinitions()
+                .filter { it.id !in builtInAvatarFrames && ownedCosmetics[it.id] == CosmeticType.FRAME }
             // Admin titles count only once granted (player_cosmetics), e.g. by a card-event milestone.
             val ownedManagedTitles = connection.loadManagedTitles()
                 .filter { it.id !in builtInTitles && ownedCosmetics[it.id] == CosmeticType.TITLE }
