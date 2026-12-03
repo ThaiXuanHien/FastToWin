@@ -459,7 +459,7 @@ ClanRaceTitle, ClanRacePrizes, ClanRacePerMember, ClanRaceEligibility, ClanRaceW
     CardEventCountdownDays, CardEventCountdownTime, CardEventStartsIn, CardEventClaimUntil, CardEventDropsOverDays, CardEventDropsOverTime,
     CardEventClaimUntilFull, CardEventBannerA11y, CardEventCollection, CardEventCollectionCount, CardEventCardCount, CardEventCardsUnit,
     CardEventProgressA11y, CardEventExchangeButton, CardEventSpareTag, CardEventExchangeHint, CardEventExchangeOnlyLegendary,
-    CardEventExchangeNotEnough, CardEventExchangeComplete, CardEventExchangeClosed, CardEventMilestones, CardEventMilestonesHint,
+    CardEventExchangeNotEnough, CardEventExchangeComplete, CardEventExchangeClosed, CardEventMilestones, CardEventMilestonesHint, CardEventViewMilestones,
     CardEventClaim, CardEventClaimed, CardEventMilestoneA11y, CardEventFrameReward, CardEventTitleReward, CardEventRulesTitle,
     CardEventModesBoth, CardEventModeCasual, CardEventModeRanked, CardEventRuleWinCertain, CardEventRuleWinChance, CardEventRuleDrawLoss,
     CardEventRuleDraw, CardEventRuleLoss, CardEventRuleLeave, CardEventRuleCheckIn, CardEventRuleNoDrop, CardEventRuleExchange,
