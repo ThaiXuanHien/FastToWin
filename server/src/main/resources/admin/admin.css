@@ -2529,3 +2529,38 @@ button.danger:disabled, button.secondary:disabled { color: var(--on-disabled); b
   .card-event-card { padding: 6px; border-width: 2px; }
   .card-event-card figcaption { font-size: 0.8125rem; }
 }
+
+/* Titles (issue #175): own layout, not the frame row grid (no image column). */
+.title-section { display: grid; gap: 12px; margin-top: 24px; }
+.title-section h2 { display: flex; align-items: center; gap: 8px; margin: 0; }
+.title-section-note { margin: -4px 0 0; font-size: 0.875rem; }
+.title-count {
+  min-width: 24px; padding: 2px 8px; border-radius: 999px; background: var(--raised);
+  color: var(--muted); font-size: 0.8125rem; font-weight: 600; text-align: center;
+}
+.title-list { display: grid; gap: 8px; }
+.title-row, .title-card {
+  display: flex; align-items: center; gap: 12px; padding: 14px 16px;
+  border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--canvas);
+  box-shadow: var(--shadow-xs);
+}
+.title-row { justify-content: space-between; }
+.title-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.title-card { background: var(--surface); box-shadow: none; }
+.title-name { display: grid; gap: 6px; min-width: 0; justify-items: start; }
+.title-chip {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+  padding: 4px 12px 4px 8px; border-radius: 999px;
+  background: var(--warning-bg); border: 1px solid #fde68a; color: #92400e;
+  font-weight: 700; line-height: 1.4;
+}
+.title-chip .icon { width: 16px; height: 16px; flex: none; fill: #f59e0b; stroke: #b45309; }
+.title-chip > span { overflow-wrap: anywhere; }
+.title-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; color: var(--muted); font-size: 0.875rem; }
+.title-meta code { font-size: 0.8125rem; overflow-wrap: anywhere; }
+.title-edit { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 44px; }
+.title-edit .icon { width: 16px; height: 16px; }
+@media (max-width: 480px) {
+  .title-row { flex-wrap: wrap; }
+  .title-edit { width: 100%; justify-content: center; }
+}

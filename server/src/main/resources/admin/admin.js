@@ -445,7 +445,7 @@ async function titles() {
   try {
     const { openTitles } = await import('./admin-titles.js');
     if (!task.current()) return;
-    openTitles({ node, append, button, field, modal, feedback, shell, channel,
+    openTitles({ node, append, button, field, modal, feedback, shell, channel, icon,
       api: (path, request, payload, method) => api(path, request, payload, session?.csrfToken, method),
     });
   } catch (error) {
