@@ -324,6 +324,36 @@ class AdminService(
         return detail
     }
 
+    /**
+     * Erases a registered account through the same path as in-app account deletion. Wired at startup
+     * (see Main.kt); null when the runtime has no account store, which makes deletion unavailable.
+     */
+    @Volatile var accountEraser: (suspend (UUID) -> Boolean)? = null
+
+    /**
+     * Owner-only, CSRF-checked and irreversible: deletes an ACTIVE registered account and its personal
+     * data with the in-app deletion path. The typed player code must match, so a wrong row is refused.
+     */
+    suspend fun deletePlayer(token: String?, csrfToken: String?, origin: String?, id: String, request: DeletePlayerRequest): DeletePlayerResponse {
+        requireOrigin(origin); uuid(id); val userId = UUID.fromString(id); validateMutation(request.reason, request.requestId)
+        val eraser = accountEraser ?: unavailable()
+        val (actorId, target) = repository.transaction {
+            val actor = principal(token, csrfToken, true, ownerOnly = true).second.identity
+            val target = user(id) ?: missing()
+            if (!target.playerCode.equals(request.playerCode.trim(), ignoreCase = true)) invalid()
+            if (target.accountType != "REGISTERED" || target.status != "ACTIVE")
+                throw AdminException(409, "NOT_DELETABLE", legacyFallback("Chỉ xoá được tài khoản đã đăng ký đang hoạt động."))
+            actor.id to target
+        }
+        if (!eraser(userId)) conflict()
+        repository.transaction {
+            auditEntry(actorId, "PLAYER_DELETE", id, request.requestId, request.reason,
+                before = "playerCode=${target.playerCode};accountType=${target.accountType};status=${target.status}", after = "deleted")
+        }
+        alert(legacyFallback("Xoá tài khoản người chơi"), legacyFallback("Người chơi") to target.playerCode, legacyFallback("Lý do") to request.reason)
+        return DeletePlayerResponse(id, target.playerCode, true)
+    }
+
     /** Owner-only: raises a flagged test account to [TestAccountPack]; never creates play history. */
     suspend fun grantTestPack(token: String?, csrfToken: String?, origin: String?, id: String, request: GrantTestPackRequest): UserDetail {
         requireOrigin(origin); uuid(id); validateMutation(request.reason, request.requestId)
