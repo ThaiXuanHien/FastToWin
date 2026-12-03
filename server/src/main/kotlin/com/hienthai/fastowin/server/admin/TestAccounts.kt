@@ -44,6 +44,19 @@ fun notTestSubject(subjectColumn: String) =
     "NOT EXISTS (SELECT 1 FROM analytics_subject_links test_l JOIN users test_u ON test_u.id = test_l.user_id " +
         "WHERE test_l.subject_key = $subjectColumn AND test_u.is_test_account)"
 
+/**
+ * SQL predicate for admin statistics: true unless [userColumn] is an internal test account or a guest.
+ * Guest play was retired; leftover guest accounts stay usable but never count in metrics or charts.
+ */
+fun countedInStatistics(userColumn: String) =
+    "NOT EXISTS (SELECT 1 FROM users stat_u WHERE stat_u.id = $userColumn " +
+        "AND (stat_u.is_test_account OR stat_u.account_type = 'GUEST'))"
+
+/** [countedInStatistics] for pseudonymous analytics rows linked through [subjectColumn]. */
+fun countedStatisticsSubject(subjectColumn: String) =
+    "NOT EXISTS (SELECT 1 FROM analytics_subject_links stat_l JOIN users stat_u ON stat_u.id = stat_l.user_id " +
+        "WHERE stat_l.subject_key = $subjectColumn AND (stat_u.is_test_account OR stat_u.account_type = 'GUEST'))"
+
 internal fun Connection.setTestAccountFlag(id: String, enabled: Boolean): Boolean? {
     val userId = UUID.fromString(id)
     val previous = prepareStatement("SELECT is_test_account FROM users WHERE id=? AND status<>'DELETED' FOR UPDATE").use { s ->

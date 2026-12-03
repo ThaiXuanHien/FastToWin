@@ -193,13 +193,11 @@ fun FastToWinApp(
     pushBridge: AppPushBridge = NoOpAppPushBridge,
     authDiagnosticSink: AuthDiagnosticSink = NoOpAuthDiagnosticSink
 ) {
-    var restoreGuestSession by rememberSaveable { mutableStateOf(false) }
     val serviceStatusClient = remember(serverUrl) { ServiceStatusClient(serverUrl) }
     var serviceObservation by remember(serverUrl) { mutableStateOf(com.hienthai.fastowin.data.network.ServiceStatusState()) }
     val serviceStatus = serviceObservation.status
     val serviceReachable = serviceObservation.reachable
     var serviceStatusRefreshKey by rememberSaveable(serverUrl) { mutableStateOf(0) }
-    var launchOfflinePractice by rememberSaveable { mutableStateOf(false) }
     val authController = remember(serverUrl, authSessionStore, devicePlatform, authRequestConfigurator) {
         // Must run before AuthController reads the store, so a domain move keeps players signed in.
         com.hienthai.fastowin.data.network.migrateServerScopedSessions(serverUrl,
@@ -210,7 +208,6 @@ fun FastToWinApp(
             resumeTokenStore = resumeTokenStore,
             devicePlatform = devicePlatform,
             requestConfigurator = authRequestConfigurator,
-            initialGuestSession = restoreGuestSession,
             diagnosticSink = authDiagnosticSink
         )
     }
@@ -283,12 +280,6 @@ fun FastToWinApp(
         }
     }
 
-    LaunchedEffect(authState.isGuest, authState.session, authState.stage) {
-        if (authState.session != null || authState.stage == AuthStage.WELCOME) {
-            restoreGuestSession = false
-        }
-    }
-
     val resolvedLanguage = resolveSavedLanguage(appPreferences.languageCode, platformLanguageTags())
     LaunchedEffect(resolvedLanguage) {
         applyPlatformLanguageTag(resolvedLanguage.languageTag)
@@ -329,14 +320,8 @@ fun FastToWinApp(
                 }
             } else if (serviceReachable == false && authState.stage != AuthStage.PLAYING) {
                 ArcadeBackdrop(modifier = Modifier.fillMaxSize()) {
-                    OfflineScreen(
-                        onRetry = { serviceStatusRefreshKey += 1 },
-                        onPractice = {
-                            restoreGuestSession = true
-                            launchOfflinePractice = true
-                            authController.playAsGuest()
-                        }
-                    )
+                    // Chưa đăng nhập thì không còn lối chơi khách (kể cả luyện tập offline).
+                    OfflineScreen(onRetry = { serviceStatusRefreshKey += 1 })
                 }
             } else if (authState.stage != AuthStage.PLAYING) {
                 val entryState by authController.contentEntryConsent.state.collectAsState()
@@ -360,10 +345,6 @@ fun FastToWinApp(
                     onOpenLogin = authController::openLogin,
                     onOpenRegister = authController::openRegister,
                     onOpenPasswordReset = authController::openPasswordReset,
-                    onPlayAsGuest = {
-                        restoreGuestSession = true
-                        authController.playAsGuest()
-                    },
                     onLogin = authController::login,
                     onRegister = authController::register,
                     onUpgradeGuest = authController::upgradeGuest,
@@ -394,10 +375,7 @@ fun FastToWinApp(
                     storeBillingGateway = storeBillingGateway,
                     storeFinalization = storeFinalization,
                     newCheckoutAllowed = serviceObservation.newIntentAllowed,
-                    onLogout = {
-                        restoreGuestSession = false
-                        authController.logout()
-                    },
+                    onLogout = authController::logout,
                     isGuest = authState.isGuest,
                     fcmToken = fcmToken,
                     onUpgradeGuest = authController::openGuestUpgrade,
@@ -421,8 +399,6 @@ fun FastToWinApp(
                     installBridge = installBridge,
                     serviceReachable = serviceReachable,
                     onRetryService = { serviceStatusRefreshKey += 1 },
-                    launchOfflinePractice = launchOfflinePractice,
-                    onOfflinePracticeLaunched = { launchOfflinePractice = false },
                     pushBridge = pushBridge,
                     language = resolvedLanguage,
                     updateUrl = com.hienthai.fastowin.platform.PublicEndpoints.updateUrl(devicePlatform)
@@ -470,8 +446,6 @@ private fun GameContent(
     installBridge: AppInstallBridge,
     serviceReachable: Boolean?,
     onRetryService: () -> Unit,
-    launchOfflinePractice: Boolean,
-    onOfflinePracticeLaunched: () -> Unit,
     pushBridge: AppPushBridge,
     language: com.hienthai.fastowin.localization.AppLanguage,
     updateUrl: String?
@@ -810,17 +784,6 @@ private fun GameContent(
         if (rewardEventController.state.value.load == com.hienthai.fastowin.state.RewardEventLoad.ERROR) {
             rewardEventScope.launch { rewardEventController.refresh() }
         }
-    }
-
-    LaunchedEffect(launchOfflinePractice) {
-        if (!launchOfflinePractice) return@LaunchedEffect
-        continueOffline = true
-        controller.backToModeSelection()
-        controller.openHome()
-        // A first-run guest would otherwise land on the tutorial, which covers Mode select.
-        showTutorial = false
-        openPracticeModeSelect = true
-        onOfflinePracticeLaunched()
     }
 
     LaunchedEffect(pendingRoomLink?.roomId, controller) {

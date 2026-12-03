@@ -5,7 +5,7 @@ const now = Date.parse('2026-10-15T12:00:00+07:00');
 const today = Date.parse('2026-10-15T00:00:00+07:00');
 const overview = {
   snapshotAt: now, todayFrom: today, todayUntil: now,
-  totalPlayers: '42', registeredPlayers: '30', guestPlayers: '12', playableAccounts: '40', matchesToday: '9',
+  totalPlayers: '42', registeredPlayers: '30', playableAccounts: '40', matchesToday: '9',
   recordedParticipations: '100', recordedWins: '45', recordedLosses: '45', recordedDraws: '10',
   playedProfiles: '20', clanCount: '3', clanMembers: '10', averageElo: '1456.5', maxElo: 2100,
   commerce: { from: today - 6 * day, until: now, iapPurchases: '7', iapBuyers: '4', rewardedAdViews: '14' },

@@ -123,24 +123,30 @@ class PostgresAdminRepositoryTest {
                     for (finished in listOf(start - 1, start, now - 1, now, now + 1)) {
                         val match = UUID.randomUUID(); s.setObject(1, match); s.setTimestamp(2, java.sql.Timestamp(finished - 100)); s.setTimestamp(3, java.sql.Timestamp(finished)); s.executeUpdate()
                         c.prepareStatement("INSERT INTO match_players(match_id,user_id,display_name,score,outcome) VALUES (?,?,'Player',10,'DRAW')").use { p ->
-                            for (id in users.take(2)) { p.setObject(1, match); p.setObject(2, id); p.executeUpdate() }
+                            for (id in listOf(users[0], users[2])) { p.setObject(1, match); p.setObject(2, id); p.executeUpdate() }
                         }
+                    }
+                    // A match today with a guest participant is left out of the statistics.
+                    val guestMatch = UUID.randomUUID(); s.setObject(1, guestMatch); s.setTimestamp(2, java.sql.Timestamp(now - 101)); s.setTimestamp(3, java.sql.Timestamp(now - 1)); s.executeUpdate()
+                    c.prepareStatement("INSERT INTO match_players(match_id,user_id,display_name,score,outcome) VALUES (?,?,'Player',10,'DRAW')").use { p ->
+                        for (id in listOf(users[0], users[1])) { p.setObject(1, guestMatch); p.setObject(2, id); p.executeUpdate() }
                     }
                 }
             }
             val result = service.playerOverview(owner.token)
             assertEquals(now, result.snapshotAt); assertEquals(start, result.todayFrom); assertEquals(now, result.todayUntil)
-            assertEquals("3", result.totalPlayers); assertEquals("2", result.registeredPlayers); assertEquals("1", result.guestPlayers)
+            // The guest (users[1]) is excluded from every count, sum and average.
+            assertEquals("2", result.totalPlayers); assertEquals("2", result.registeredPlayers)
             assertEquals("1", result.playableAccounts); assertEquals("2", result.matchesToday)
-            assertEquals("2147483653", result.recordedParticipations); assertEquals("2147483647", result.recordedWins)
-            assertEquals("3", result.recordedLosses); assertEquals("3", result.recordedDraws); assertEquals("3", result.playedProfiles)
-            assertEquals("1", result.clanCount); assertEquals("3", result.clanMembers)
+            assertEquals("2147483650", result.recordedParticipations); assertEquals("2147483646", result.recordedWins)
+            assertEquals("2", result.recordedLosses); assertEquals("2", result.recordedDraws); assertEquals("2", result.playedProfiles)
+            assertEquals("1", result.clanCount); assertEquals("2", result.clanMembers)
             assertEquals("1100.0", result.averageElo); assertEquals(1200, result.maxElo)
             val detail = service.user(owner.token, users[0].toString())
             assertEquals(3, detail.level); assertEquals(3, service.users(owner.token, users[0].toString(), PageRequest()).items.single().level)
             assertEquals(Int.MAX_VALUE, detail.totalMatches); assertEquals(Int.MAX_VALUE - 2, detail.wins)
             assertEquals(1, detail.losses); assertEquals(1, detail.draws)
-            assertEquals(5, service.matches(owner.token, users[0].toString(), PageRequest(pageSize = 1)).total)
+            assertEquals(6, service.matches(owner.token, users[0].toString(), PageRequest(pageSize = 1)).total)
             assertEquals(1, service.audit(owner.token, PageRequest(pageSize = 100)).items.count { it.action == "PLAYER_OVERVIEW" })
             source.connection.use { c -> c.createStatement().use { it.execute("ALTER TABLE admin_audit ADD CONSTRAINT reject_overview CHECK(action <> 'PLAYER_OVERVIEW') NOT VALID") } }
             assertEquals(503, assertFailsWith<AdminException> { service.playerOverview(owner.token) }.status)

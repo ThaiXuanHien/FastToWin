@@ -30,19 +30,19 @@ data class PlayerCreationReceipt(val fingerprint: String, val userId: String)
 ) {
     fun summary() = UserSummary(id, displayName, email, accountType, status, createdAtEpochMillis, playerCode, level, testAccount)
 }
-/** Profile population matches the directory, including DELETED accounts. Counts are decimal strings;
+/** Profile population matches the directory, including DELETED accounts, minus test and guest accounts. Counts are decimal strings;
  * null means the storage cannot supply that metric. Matches are unique completed persisted matches.
  * Recorded results are participant totals, not unique match totals. Elo includes unplayed profiles
  * with the same default rating (1000) as player details. Clan count includes empty clans. */
 data class PlayerOverviewStats(
-    val totalPlayers: String?, val registeredPlayers: String?, val guestPlayers: String?, val playableAccounts: String?,
+    val totalPlayers: String?, val registeredPlayers: String?, val playableAccounts: String?,
     val matchesToday: String?, val recordedParticipations: String?, val recordedWins: String?, val recordedLosses: String?,
     val recordedDraws: String?, val playedProfiles: String?, val clanCount: String?, val clanMembers: String?,
     val averageElo: String?, val maxElo: Int?
 )
 @Serializable data class PlayerOverviewResponse(
     val snapshotAt: Long, val todayFrom: Long, val todayUntil: Long,
-    val totalPlayers: String?, val registeredPlayers: String?, val guestPlayers: String?, val playableAccounts: String?,
+    val totalPlayers: String?, val registeredPlayers: String?, val playableAccounts: String?,
     val matchesToday: String?, val recordedParticipations: String?, val recordedWins: String?, val recordedLosses: String?,
     val recordedDraws: String?, val playedProfiles: String?, val clanCount: String?, val clanMembers: String?,
     val averageElo: String?, val maxElo: Int?, val commerce: PlayerCommerceOverview? = null
