@@ -3,18 +3,15 @@ package com.hienthai.fastowin.server.cardevents
 import com.hienthai.fastowin.protocol.CardEventClaimRequest
 import com.hienthai.fastowin.protocol.CardEventClaimResponse
 import com.hienthai.fastowin.protocol.CardEventCurrentResponse
-import com.hienthai.fastowin.protocol.CardEventDefinition
 import com.hienthai.fastowin.protocol.CardEventExchangeRequest
 import com.hienthai.fastowin.protocol.CardEventExchangeResponse
 import com.hienthai.fastowin.protocol.PlayerCardView
-import com.hienthai.fastowin.protocol.ProtocolJson
+import com.hienthai.fastowin.server.admin.AdminAuthorizationLock
 import com.hienthai.fastowin.server.admin.AdminException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.encodeToString
 import java.sql.SQLException
-import java.sql.Timestamp
 import java.util.UUID
 import javax.sql.DataSource
 
@@ -27,36 +24,18 @@ class PostgresCardEventRepository(private val source: DataSource) {
     }
 
     /**
-     * Stores a validated definition as SCHEDULED. The admin pages (issue #173, PR 3) build their
-     * draft/preview/publish workflow on top; tests and the Noel seed use this directly.
+     * Admin work (drafts, artwork, publishing): holds the admin authorization lock shared, so a
+     * revoked session cannot slip a change through, and serialises card event admin writes.
      */
-    internal suspend fun schedule(definition: CardEventDefinition, images: Map<String, ByteArray> = emptyMap()): String {
-        val problems = CardEventRules.validate(definition)
-        require(problems.isEmpty()) { problems.joinToString(" ") }
-        val id = UUID.randomUUID()
-        return withContext(Dispatchers.IO) {
-            source.connection.use { c ->
-                c.autoCommit = false
-                try {
-                    c.prepareStatement(
-                        """INSERT INTO card_events(id,version,state,definition,starts_at,ends_at,claim_ends_at,published_at)
-                           VALUES (?,1,'SCHEDULED',CAST(? AS jsonb),?,?,?,CURRENT_TIMESTAMP)"""
-                    ).use { s ->
-                        s.setObject(1, id); s.setString(2, ProtocolJson.encodeToString(definition))
-                        s.setTimestamp(3, Timestamp(definition.startsAtEpochMillis))
-                        s.setTimestamp(4, Timestamp(definition.endsAtEpochMillis))
-                        s.setTimestamp(5, Timestamp(definition.claimEndsAtEpochMillis))
-                        s.executeUpdate()
-                    }
-                    images.forEach { (key, png) ->
-                        c.prepareStatement("INSERT INTO card_event_images(event_id,image_key,version,png) VALUES (?,?,1,?)").use { s ->
-                            s.setObject(1, id); s.setString(2, key); s.setBytes(3, png); s.executeUpdate()
-                        }
-                    }
-                    c.commit()
-                } catch (error: Throwable) { c.rollback(); throw error }
-            }
-            id.toString()
+    internal suspend fun <T> admin(block: JdbcCardEventAdminStore.() -> T): T = withContext(Dispatchers.IO) {
+        source.connection.use { c ->
+            c.autoCommit = false
+            try {
+                AdminAuthorizationLock.shared(c)
+                val store = JdbcCardEventAdminStore(c)
+                store.lock()
+                store.block().also { c.commit() }
+            } catch (error: Throwable) { c.rollback(); throw error }
         }
     }
 }

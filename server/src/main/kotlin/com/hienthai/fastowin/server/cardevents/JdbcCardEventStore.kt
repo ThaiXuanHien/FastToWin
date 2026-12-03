@@ -12,6 +12,7 @@ import com.hienthai.fastowin.protocol.PlayerCardView
 import com.hienthai.fastowin.protocol.ProtocolJson
 import com.hienthai.fastowin.server.CompletedMatch
 import com.hienthai.fastowin.server.admin.AdminException
+import com.hienthai.fastowin.server.avatars.grantAvatarFrame
 import com.hienthai.fastowin.server.titles.grantTitle
 import kotlinx.serialization.encodeToString
 import java.sql.Connection
@@ -171,11 +172,12 @@ internal class JdbcCardEventStore(private val c: Connection) {
                 after.first, after.second, after.third, user
             )
         }
+        // Frames and titles go through their grant functions: same transaction, idempotent, and they refuse
+        // ids that are neither receipt-backed catalog items nor created by an admin, so the claim rolls back.
         milestone.frameId?.let { id ->
-            update(
-                "INSERT INTO player_cosmetics(user_id,cosmetic_id,cosmetic_type,acquired_at) VALUES (?,?,'FRAME',?) ON CONFLICT (user_id,cosmetic_id) DO NOTHING",
-                user, id, Timestamp(now)
-            )
+            try { c.grantAvatarFrame(user, id, now) } catch (_: IllegalArgumentException) {
+                throw AdminException(409, "CARD_REWARD_UNAVAILABLE", "The milestone frame is not available.")
+            }
         }
         // Titles go through the managed-title grant: same transaction, idempotent, and it refuses ids
         // that are neither built in nor created by an admin, so the whole claim rolls back.

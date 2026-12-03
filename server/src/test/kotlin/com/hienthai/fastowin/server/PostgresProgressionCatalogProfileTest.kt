@@ -2,6 +2,7 @@ package com.hienthai.fastowin.server
 
 import com.hienthai.fastowin.server.admin.PostgresAdminRepository
 import com.hienthai.fastowin.server.avatars.StoredAvatarFrame
+import com.hienthai.fastowin.server.avatars.grantAvatarFrame
 import com.hienthai.fastowin.protocol.FRAME_CATALOG
 import com.hienthai.fastowin.protocol.TITLE_CATALOG
 import com.hienthai.fastowin.protocol.CosmeticType
@@ -18,7 +19,7 @@ import kotlin.test.assertTrue
 
 class PostgresProgressionCatalogProfileTest {
     @Test
-    fun `a managed frame persists and can be equipped on an existing profile`() = runTest {
+    fun `a managed frame persists and can be equipped once the player owns it`() = runTest {
         val url = System.getenv("TEST_DATABASE_URL") ?: return@runTest
         testDataSource(url).use { dataSource ->
             Flyway.configure().dataSource(dataSource).locations("classpath:db/migration").load().migrate()
@@ -37,6 +38,9 @@ class PostgresProgressionCatalogProfileTest {
                 val reopened = PostgresAdminRepository(dataSource)
                 assertEquals(changed, reopened.avatarFrameDefinitions().single { it.id == frameId })
                 assertContentEquals(png, checkNotNull(reopened.avatarFrameImage(frameId)))
+                // Admin frames are no longer free: only an owned receipt unlocks them (#173).
+                assertFalse(profiles.equipCosmetics(player.playerId, frameId, "title_rookie"))
+                dataSource.connection.use { it.grantAvatarFrame(UUID.fromString(player.playerId), frameId) }
                 assertTrue(profiles.equipCosmetics(player.playerId, frameId, "title_rookie"))
                 val equipped = checkNotNull(profiles.findByPlayerId(player.playerId)).progression.cosmetics
                     .single { it.type == CosmeticType.FRAME && it.equipped }

@@ -13,6 +13,7 @@ import com.hienthai.fastowin.server.admin.adminRoutes
 import com.hienthai.fastowin.server.admin.adminAssets
 import com.hienthai.fastowin.server.avatars.AvatarFrameSource
 import com.hienthai.fastowin.server.avatars.avatarFrameRoutes
+import com.hienthai.fastowin.server.cardevents.cardEventAdminRoutes
 import com.hienthai.fastowin.server.titles.TitleSource
 import com.hienthai.fastowin.server.titles.titleRoutes
 import com.hienthai.fastowin.server.cardevents.cardEventRoutes
@@ -147,6 +148,8 @@ fun Application.gameModule(
     },
     missionService: MissionService = MissionService(null, adminService),
     cardEventService: com.hienthai.fastowin.server.cardevents.CardEventService = com.hienthai.fastowin.server.cardevents.CardEventService(null),
+    cardEventAdminService: com.hienthai.fastowin.server.cardevents.CardEventAdminService =
+        com.hienthai.fastowin.server.cardevents.CardEventAdminService(null, adminService),
     clanRaceService: ClanRaceService = ClanRaceService(null, adminService),
     clanRaceSettlement: ClanRaceSettlement? = null,
     clanRaceDelivery: ClanRaceDelivery? = null,
@@ -200,6 +203,7 @@ fun Application.gameModule(
             path == "/admin/api/announcements" || path.startsWith("/admin/api/announcements/") ||
             path == "/api/events" || path.startsWith("/api/events/") ||
             path == "/admin/api/events" || path.startsWith("/admin/api/events/") ||
+            path == "/admin/api/card-events" || path.startsWith("/admin/api/card-events/") ||
             path == "/admin/api/incidents" || path.startsWith("/admin/api/incidents/")) {
             call.response.header(HttpHeaders.CacheControl, "no-store")
         }
@@ -262,6 +266,7 @@ fun Application.gameModule(
     routing { missionRoutes(missionService, authService, adminService != null); clanRaceRoutes(clanRaceService,authService,adminService != null) }
     routing { rewardEventRoutes(rewardEventService, adminService != null) }
     routing { cardEventRoutes(cardEventService, authService) }
+    if (adminService != null) routing { cardEventAdminRoutes(cardEventAdminService) }
     routing { announcementRoutes(announcementService, authService, adminService != null) }
     if (adminService != null) maintenanceService?.let { service -> routing { maintenanceRoutes(service) } }
     if (giftDeliveryEnabled) startGiftDelivery(giftService)
