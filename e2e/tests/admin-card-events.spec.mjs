@@ -223,6 +223,13 @@ test('new event starts from the Noel template and artwork uploads chain versions
   await expect(dialog.getByLabel('Chủ đề tiếng Anh (tùy chọn)')).toHaveValue('Christmas');
   await expect(dialog.getByLabel('Chủ đề tiếng Việt (tùy chọn)')).toHaveAttribute('maxlength', '16');
   await expect(dialog.getByLabel('Gửi thông báo đẩy cho người chơi')).toBeChecked();
+  const timesSet = dialog.locator('fieldset').filter({ hasText: 'Thời gian (giờ Việt Nam' });
+  await timesSet.screenshot({ path: test.info().outputPath('card-events-push-1440.png') });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await dialog.getByLabel('Gửi thông báo đẩy cho người chơi').scrollIntoViewIfNeeded();
+  await noOverflow(page);
+  await page.screenshot({ path: test.info().outputPath('card-events-push-360.png') });
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await dialog.getByRole('button', { name: 'Tạo bản nháp' }).click();
   await expect(page.getByText('Đã tạo bản nháp. Tiếp theo: tải ảnh thẻ và banner.')).toBeVisible();
   const create = fixture.calls.find(call => call.route === base && call.method === 'POST');
