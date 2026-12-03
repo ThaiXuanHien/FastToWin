@@ -38,6 +38,46 @@ internal class JdbcCardEventStore(private val c: Connection) {
         Timestamp(at), Timestamp(at)
     ).singleOrNull()
 
+    /** The scheduled event that has started and is still claimable at [now]. */
+    fun startedAt(now: Long): StoredCardEvent? = events(
+        "SELECT id,version,definition FROM card_events WHERE state='SCHEDULED' AND starts_at<=? AND claim_ends_at>? ORDER BY starts_at LIMIT 1",
+        Timestamp(now), Timestamp(now)
+    ).singleOrNull()
+
+    /**
+     * One page of registered players due the [kind] push of [event] under [reminderKey]: device
+     * token present, card event pushes on, not yet delivered. ENDING only reaches players part way
+     * through the set; CLAIM_ENDING only players with a reached milestone still unclaimed.
+     */
+    fun pushTargets(event: StoredCardEvent, kind: CardEventPushKind, reminderKey: String, limit: Int): List<CardEventPushTarget> {
+        val eligible = """
+            u.status = 'ACTIVE' AND u.account_type = 'REGISTERED'
+              AND u.fcm_token IS NOT NULL AND BTRIM(u.fcm_token) <> '' AND u.push_card_events_enabled = TRUE
+              AND NOT EXISTS (SELECT 1 FROM push_reminder_deliveries d WHERE d.user_id = u.id AND d.reminder_key = ?)
+        """.trimIndent()
+        val owned = "WITH owned AS (SELECT user_id, COUNT(*) FILTER (WHERE quantity > 0)::int AS n FROM card_event_player_cards WHERE event_id = ? GROUP BY user_id)"
+        val eventId = UUID.fromString(event.id)
+        val (sql, args) = when (kind) {
+            CardEventPushKind.STARTED ->
+                "SELECT u.id, u.fcm_token, u.notification_language, 0 AS owned FROM users u WHERE $eligible ORDER BY u.id LIMIT ?" to
+                    listOf<Any>(reminderKey, limit)
+            CardEventPushKind.ENDING ->
+                "$owned SELECT u.id, u.fcm_token, u.notification_language, o.n AS owned FROM owned o JOIN users u ON u.id = o.user_id " +
+                    "WHERE o.n BETWEEN 1 AND ? AND $eligible ORDER BY u.id LIMIT ?" to
+                    listOf<Any>(eventId, event.definition.cards.size - 1, reminderKey, limit)
+            CardEventPushKind.CLAIM_ENDING ->
+                "$owned SELECT u.id, u.fcm_token, u.notification_language, o.n AS owned FROM owned o JOIN users u ON u.id = o.user_id " +
+                    "WHERE EXISTS (SELECT 1 FROM unnest(?::int[]) m(n) WHERE m.n <= o.n AND NOT EXISTS (" +
+                    "SELECT 1 FROM card_event_milestone_claims mc WHERE mc.event_id = ? AND mc.user_id = u.id AND mc.distinct_cards = m.n)) " +
+                    "AND $eligible ORDER BY u.id LIMIT ?" to
+                    listOf<Any>(eventId, c.createArrayOf("integer", event.definition.milestones.map { it.distinctCards }.toTypedArray()),
+                        eventId, reminderKey, limit)
+        }
+        return rows(sql, *args.toTypedArray()) {
+            CardEventPushTarget(it.getObject(1, UUID::class.java).toString(), it.getString(2), it.getString(3), it.getInt(4))
+        }
+    }
+
     fun byId(id: String): StoredCardEvent? =
         events("SELECT id,version,definition FROM card_events WHERE id=? AND state='SCHEDULED'", UUID.fromString(id)).singleOrNull()
 

@@ -366,7 +366,8 @@ enum class PushNotificationCategory {
     TOURNAMENT_REMINDERS,
     GIFTS,
     SEASON_UPDATES,
-    CLAN_ACTIVITY
+    CLAN_ACTIVITY,
+    CARD_EVENTS
 }
 
 @Serializable
@@ -380,7 +381,8 @@ data class PushPreferencesSnapshot(
     val tournamentRemindersEnabled: Boolean = true,
     val giftsEnabled: Boolean = true,
     val seasonUpdatesEnabled: Boolean = true,
-    val clanActivityEnabled: Boolean = true
+    val clanActivityEnabled: Boolean = true,
+    val cardEventsEnabled: Boolean = true
 )
 
 @Serializable

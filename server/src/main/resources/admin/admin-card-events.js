@@ -243,6 +243,7 @@ export function openCardEvents(ui) {
       facts(rules, [
         ['Bắt đầu (giờ VN)', vnTime(d.startsAtEpochMillis)], ['Kết thúc rơi thẻ', vnTime(d.endsAtEpochMillis)],
         ['Hết hạn nhận quà', vnTime(d.claimEndsAtEpochMillis)], ['Màu nhấn', d.accentColor],
+        ['Thông báo đẩy', d.pushEnabled === false ? 'Tắt' : 'Bật: lúc bắt đầu, trước khi ngừng rơi thẻ và trước khi hết hạn nhận quà'],
         ['Chủ đề trong app', d.themeVi || d.themeEn ? `${d.themeVi || '—'} · ${d.themeEn || '—'}` : 'Không đặt (app dùng câu chung)'],
         ['Rơi thẻ sau trận', `Thắng ${d.drops.winChancePercent}% · Hòa ${d.drops.drawChancePercent}% · Thua ${d.drops.lossChancePercent}%, mỗi lần ${d.drops.cardsPerMatchDrop} thẻ`],
         ['Chế độ', d.drops.matchTypes.map(mode => modes[mode] ?? mode).join(' · ')],
@@ -332,6 +333,9 @@ export function openCardEvents(ui) {
       const ms = fromInput(end.value); if (Number.isFinite(ms)) claimEnd.value = toInput(ms + 3 * day);
     }, { class: 'text-button' });
     times.append(plusThree);
+    const push = field(times, 'Gửi thông báo đẩy cho người chơi', 'ce-push', 'checkbox', { 'aria-describedby': 'ce-push-help' }); push.checked = d.pushEnabled !== false;
+    times.append(node('p', 'Lúc sự kiện bắt đầu, khi còn dưới 24 giờ rơi thẻ (người chưa đủ bộ) và khi còn dưới 24 giờ nhận quà (người còn quà mốc). Không gửi từ 22:00 đến 08:00; người chơi tắt được trong Cài đặt.',
+      { id: 'ce-push-help', class: 'muted' }));
     form.append(times);
 
     // Cards
@@ -444,7 +448,7 @@ export function openCardEvents(ui) {
       if (tooHigh) throw new Error(`Mốc ${tooHigh.distinctCards} vượt quá số thẻ của bộ (${cards.length}).`);
       return {
         ...d, nameVi: nameVi.value.trim(), nameEn: nameEn.value.trim(), descriptionVi: descVi.value.trim(), descriptionEn: descEn.value.trim(),
-        themeVi: themeVi.value.trim(), themeEn: themeEn.value.trim(),
+        themeVi: themeVi.value.trim(), themeEn: themeEn.value.trim(), pushEnabled: push.checked,
         accentColor: color.value.toUpperCase(), startsAtEpochMillis: startMs, endsAtEpochMillis: endMs, claimEndsAtEpochMillis: claimMs,
         cards: safe ? d.cards.map((card, i) => ({ ...card, nameVi: cards[i].nameVi, nameEn: cards[i].nameEn })) : cards,
         milestones: safe ? d.milestones : milestones,

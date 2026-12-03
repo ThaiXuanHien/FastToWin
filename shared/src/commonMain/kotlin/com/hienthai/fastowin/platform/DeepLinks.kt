@@ -11,9 +11,14 @@ import kotlinx.coroutines.flow.asStateFlow
 
 data class RoomDeepLink(val roomId: String)
 
+const val CARD_EVENT_DEEP_LINK = "fasttowin://card-event"
+
 object AppDeepLinkRouter {
     private val mutableNotificationInboxRequested = MutableStateFlow(false)
     internal val notificationInboxRequested = mutableNotificationInboxRequested.asStateFlow()
+    private val mutableCardEventRequested = MutableStateFlow(false)
+    /** A card event push was tapped (Android); iOS and web reach `/card-event` as a route. */
+    internal val cardEventRequested = mutableCardEventRequested.asStateFlow()
 
     fun openUri(uri: String): Boolean =
         when (uri) {
@@ -21,11 +26,18 @@ object AppDeepLinkRouter {
                 mutableNotificationInboxRequested.value = true
                 true
             }
+            CARD_EVENT_DEEP_LINK -> {
+                mutableCardEventRequested.value = true
+                true
+            }
             else -> RoomDeepLinkRouter.openUri(uri) || ChallengeDeepLinkRouter.openUri(uri)
         }
 
     internal fun consumeNotificationInboxRequest(): Boolean =
         mutableNotificationInboxRequested.compareAndSet(expect = true, update = false)
+
+    internal fun consumeCardEventRequest(): Boolean =
+        mutableCardEventRequested.compareAndSet(expect = true, update = false)
 }
 
 object RoomDeepLinkRouter {

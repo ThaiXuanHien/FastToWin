@@ -86,7 +86,9 @@ fun main() {
         } else {
             CompositePushReminderService(listOf(
                 DailyPushReminderService(playerProfileRepository, pushNotificationService),
-                ScheduledPushReminderService(playerProfileRepository, pushNotificationService)
+                ScheduledPushReminderService(playerProfileRepository, pushNotificationService),
+                com.hienthai.fastowin.server.cardevents.CardEventPushReminderService(
+                    database.cardEventRepository, playerProfileRepository, pushNotificationService)
             ))
         }
         val storePurchaseService = StorePurchaseService(playerProfileRepository, storePurchaseVerifier)

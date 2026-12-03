@@ -197,6 +197,8 @@ test('running event locks the card set and shows statistics', async ({ page, fix
   await expect(dialog.getByLabel('Hết hạn đổi thẻ và nhận quà')).toBeEnabled();
   await expect(dialog.getByLabel('Chủ đề tiếng Việt (tùy chọn)')).toBeEnabled();
   await dialog.getByLabel('Chủ đề tiếng Việt (tùy chọn)').fill('  Giáng sinh ');
+  await expect(dialog.getByLabel('Gửi thông báo đẩy cho người chơi')).toBeEnabled();
+  await dialog.getByLabel('Gửi thông báo đẩy cho người chơi').uncheck();
   await dialog.getByLabel('Lý do thay đổi (ghi vào nhật ký kiểm toán)').fill('Thêm 1 ngày nhận quà');
   await dialog.getByLabel('Hết hạn đổi thẻ và nhận quà').fill('2027-01-08T00:00');
   await dialog.getByRole('button', { name: 'Lưu thay đổi' }).click();
@@ -204,6 +206,7 @@ test('running event locks the card set and shows statistics', async ({ page, fix
   const put = fixture.calls.find(call => call.route === `${base}/${liveId}` && call.method === 'PUT');
   expect(put.body.definition.claimEndsAtEpochMillis).toBe(Date.parse('2027-01-07T17:00:00Z'));
   expect(put.body.definition.themeVi).toBe('Giáng sinh');
+  expect(put.body.definition.pushEnabled).toBe(false);
   expect(put.body.definition.cards.map(card => card.weight)).toEqual([1630, 1630, 1630, 1630, 1630, 850, 850, 150]);
 });
 
@@ -219,6 +222,7 @@ test('new event starts from the Noel template and artwork uploads chain versions
   await expect(dialog.getByLabel('Chủ đề tiếng Việt (tùy chọn)')).toHaveValue('Noel');
   await expect(dialog.getByLabel('Chủ đề tiếng Anh (tùy chọn)')).toHaveValue('Christmas');
   await expect(dialog.getByLabel('Chủ đề tiếng Việt (tùy chọn)')).toHaveAttribute('maxlength', '16');
+  await expect(dialog.getByLabel('Gửi thông báo đẩy cho người chơi')).toBeChecked();
   await dialog.getByRole('button', { name: 'Tạo bản nháp' }).click();
   await expect(page.getByText('Đã tạo bản nháp. Tiếp theo: tải ảnh thẻ và banner.')).toBeVisible();
   const create = fixture.calls.find(call => call.route === base && call.method === 'POST');
@@ -226,6 +230,7 @@ test('new event starts from the Noel template and artwork uploads chain versions
   expect(create.body.definition.cards.map(card => card.code)).toEqual(codes);
   expect(create.body.definition.milestones.map(m => m.distinctCards)).toEqual([3, 6, 8]);
   expect([create.body.definition.themeVi, create.body.definition.themeEn]).toEqual(['Noel', 'Christmas']);
+  expect(create.body.definition.pushEnabled).toBe(true);
   expect(create.body.definition.claimEndsAtEpochMillis - create.body.definition.endsAtEpochMillis).toBe(3 * day);
 
   await page.getByRole('button', { name: 'Tải ảnh', exact: true }).click();

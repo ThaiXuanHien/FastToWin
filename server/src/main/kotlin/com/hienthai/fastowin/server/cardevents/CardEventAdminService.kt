@@ -233,13 +233,13 @@ class CardEventAdminService(
 
     /**
      * Once players can hold cards, the set, odds, milestones and rules are frozen: only texts (names,
-     * descriptions, theme words), card names, accent colour, artwork and later end times may change.
+     * descriptions, theme words), the push switch, card names, accent colour, artwork and later end times may change.
      */
     private fun requireSafeChange(old: CardEventDefinition, new: CardEventDefinition) {
         val sameCards = old.cards.map { it.code } == new.cards.map { it.code }
         val allowed = old.copy(
             nameVi = new.nameVi, nameEn = new.nameEn, descriptionVi = new.descriptionVi, descriptionEn = new.descriptionEn,
-            themeVi = new.themeVi, themeEn = new.themeEn,
+            themeVi = new.themeVi, themeEn = new.themeEn, pushEnabled = new.pushEnabled,
             accentColor = new.accentColor, endsAtEpochMillis = new.endsAtEpochMillis, claimEndsAtEpochMillis = new.claimEndsAtEpochMillis,
             cards = if (sameCards) old.cards.zip(new.cards) { o, n -> o.copy(nameVi = n.nameVi, nameEn = n.nameEn) } else old.cards
         )

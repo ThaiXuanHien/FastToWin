@@ -38,4 +38,12 @@ class ChallengeDeepLinkTest {
         assertEquals(challenge, ChallengeDeepLinkRouter.pendingChallenge.value)
         ChallengeDeepLinkRouter.consume(challenge.code)
     }
+
+    @Test
+    fun cardEventPushOpensTheEventOnce() {
+        assertTrue(AppDeepLinkRouter.openUri(CARD_EVENT_DEEP_LINK))
+        assertTrue(AppDeepLinkRouter.cardEventRequested.value)
+        assertTrue(AppDeepLinkRouter.consumeCardEventRequest())
+        assertEquals(false, AppDeepLinkRouter.consumeCardEventRequest())
+    }
 }

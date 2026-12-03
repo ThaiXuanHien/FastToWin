@@ -14,6 +14,7 @@ import com.hienthai.fastowin.data.network.AndroidResumeTokenStore
 import com.hienthai.fastowin.data.network.AndroidAuthSessionStore
 import com.hienthai.fastowin.data.preferences.AndroidAppPreferencesStore
 import com.hienthai.fastowin.platform.AppDeepLinkRouter
+import com.hienthai.fastowin.platform.CARD_EVENT_DEEP_LINK
 import com.hienthai.fastowin.state.localAuthDiagnosticSink
 
 class MainActivity : ComponentActivity() {
@@ -62,6 +63,8 @@ class MainActivity : ComponentActivity() {
         if (destination != null) intent.removeExtra(PUSH_DESTINATION)
         if (destination == PUSH_INBOX_PATH) {
             AppDeepLinkRouter.openUri("fasttowin://notifications")
+        } else if (destination == PUSH_CARD_EVENT_PATH) {
+            AppDeepLinkRouter.openUri(CARD_EVENT_DEEP_LINK)
         } else {
             intent.dataString?.let(AppDeepLinkRouter::openUri)
         }

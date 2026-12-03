@@ -1332,6 +1332,12 @@ private fun GameContent(
             openNotifications()
         }
     }
+    val cardEventRequested by AppDeepLinkRouter.cardEventRequested.collectAsState()
+    LaunchedEffect(cardEventRequested, canOpenPushInbox) {
+        if (cardEventRequested && canOpenPushInbox && AppDeepLinkRouter.consumeCardEventRequest()) {
+            navigateToAppRoute("/card-event") { closeLocalScreens(); controller.openHome(); showCardEvent = true }
+        }
+    }
     val openGiftMailbox = {
         // Mở từ tab Tôi thì giữ tab Tôi bên dưới, để nút quay lại trở về Tôi thay vì Trang chủ.
         val fromProfile = state.isProfileOpen
