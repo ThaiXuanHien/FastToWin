@@ -371,7 +371,8 @@ private fun CountdownPill(view: CardEventPlayerView, now: Long) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Icon(if (claimOnly) Icons.Rounded.HourglassBottom else Icons.Rounded.Timer, null, tint = Color(0xFFFFE066), modifier = Modifier.size(18.dp))
-        Text(text, style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp, lineHeight = 18.sp), fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
+        // Tabular digits: every second the width stays the same, so the pill does not jitter.
+        Text(text, style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp, lineHeight = 18.sp, fontFeatureSettings = "tnum"), fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
     }
 }
 
