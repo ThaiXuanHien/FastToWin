@@ -473,5 +473,8 @@ ClanRaceTitle, ClanRacePrizes, ClanRacePerMember, ClanRaceEligibility, ClanRaceW
     CardEventFullSetGeneric, CardEventMilestoneRibbon, CardEventMilestoneReward, CardEventNewTitle, CardEventWearFrame, CardEventOwnCount,
     CardEventNotOwned, CardEventSources, CardEventSourcesNoExchange, CardEventCardOwnedA11y, CardEventCardMissingA11y, CardEventErrorClosed,
     CardEventErrorNothingMissing, CardEventErrorNotEnough, CardEventErrorLocked, CardEventErrorGeneric, CardEventLoading, CardEventNone,
-    CardEventWalletSource, CardEventMilestoneClaimable
+    CardEventWalletSource, CardEventMilestoneClaimable,
+    // Friend invites (issue #187)
+    ReferralRewardTitle, ReferralRewardGoldMessage, ReferralRewardGemsMessage, ReferralRewardGoldGemsMessage,
+    ReferralWalletSource
 }
