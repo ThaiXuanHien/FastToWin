@@ -40,7 +40,7 @@ Trung bình mỗi lượt ≈ 81 vàng, 11 XP, 0,3 lượt chơi, 0,13 Gem (chư
 6. **Đồ trùng**: mỗi món đã có (khung hoặc danh hiệu) đổi thành 10 Gem, có cả hai → 20 Gem; món còn thiếu vẫn nhận. Hộp thoại ghi rõ lý do; lịch sử ghi "Đổi từ May Mắn".
 7. **Tỉ lệ** hiện ngay trong app (bảng trượt), lấy từ cấu hình đang hiệu lực.
 8. **Web**: ô QC hiện "–" + dòng giải thích, không có nút xem QC.
-9. **Khung "May Mắn"** (vẽ lại theo phong cách khung Noel 2026): viền navy dày, màu phẳng tươi; vòng lá cỏ bốn lá (lớp sau tối, lớp trước sáng), chuỗi hạt vàng + đèn màu, đồng xu treo; trên đỉnh là cầu vồng hai đầu mây và vòng quay nhỏ (thay ngôi sao); móng ngựa vàng hai bên (thay kẹo gậy), túi tiền đỏ hai góc dưới (thay chuông), ruy băng đỏ "MAY MẮN". PNG 512×512 ≤ 256 KB, lỗ giữa giống khung Noel.
+9. **Khung "May Mắn"** (vẽ lại theo phong cách khung Noel 2026): viền navy dày, màu phẳng tươi; vòng lá cỏ bốn lá (lớp sau tối, lớp trước sáng), chuỗi hạt vàng + đèn màu, đồng xu treo; trên đỉnh là cầu vồng và vòng quay nhỏ (thay ngôi sao); móng ngựa vàng hai bên (thay kẹo gậy), túi tiền đỏ hai góc dưới (thay chuông), ruy băng đỏ "MAY MẮN". PNG 512×512 ≤ 256 KB, lỗ giữa giống khung Noel.
 10. **Âm thanh khi quay** (nghe ở `LuckyWheelSound.html`): bấm QUAY có tiếng vút; mỗi lần kim qua vạch có tiếng tách, dày lúc đầu rồi thưa dần theo tốc độ vòng; dừng ở ô thường có nhạc trúng thưởng, ô May Mắn có kèn và hợp âm dài hơn. Tách kèm rung nhẹ trên điện thoại. Theo công tắc "Âm thanh" trong Cài đặt.
 
 ## Âm thanh

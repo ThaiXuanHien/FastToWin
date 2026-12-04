@@ -70,9 +70,9 @@ export function luckyFrameSvg(size = 148) {
     return `<circle cx="${f(x)}" cy="${f(y)}" r="9" fill="${c}" opacity=".35"/><circle cx="${f(x)}" cy="${f(y)}" r="5.5" fill="${c}" stroke="${L}" stroke-width="2.5"/><circle cx="${f(x - 1.6)}" cy="${f(y - 1.6)}" r="1.6" fill="#fff"/>`;
   }).join('');
   const arc = (r, a0, a1) => { const [x1, y1] = pt(a0, r), [x2, y2] = pt(a1, r); return `M${f(x1)} ${f(y1)} A${r} ${r} 0 0 1 ${f(x2)} ${f(y2)}`; };
-  // Cầu vồng ôm đỉnh vòng, hai đầu là mây.
+  // Cầu vồng ôm đỉnh vòng.
   const bands = ['#ff4f5a', '#ff9f0a', '#ffe066', '#3cc226', '#2a7de0', '#7a4dff'];
-  const rainbow = `<path d="${arc(222, -56, 56)}" fill="none" stroke="${L}" stroke-width="50" stroke-linecap="butt"/>`
+  const rainbow = `<path d="${arc(222, -56, 56)}" fill="none" stroke="${L}" stroke-width="54" stroke-linecap="butt"/>`
     + bands.map((c, i) => `<path d="${arc(242 - i * 8, -56, 56)}" fill="none" stroke="${c}" stroke-width="8.4"/>`).join('')
     + `<path d="${arc(244, -56, 56)}" fill="none" stroke="#fff" stroke-width="2.5" opacity=".7"/>`;
   const cloud = (deg) => {
@@ -130,7 +130,7 @@ ${lights}
 ${clover(84, 214, 20, true, 1.05, true)}${clover(276, 214, -20, true, 1.05, true)}
 ${coin(116)}${coin(244)}${coin(150, 240)}${coin(210, 240)}
 ${rainbow}
-${cloud(-58)}${cloud(58)}
+${clover(-57, 224, 0, true, 1.3, true)}${clover(57, 224, 0, true, 1.3, true)}
 ${topWheel}
 ${horseshoe(36, 312, -16)}${horseshoe(476, 312, 16)}
 <path d="M156 446 L90 446 L108 473 L90 500 L156 500 Z" fill="#d42a38" stroke="${L}" stroke-width="5" stroke-linejoin="round"/>
