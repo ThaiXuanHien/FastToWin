@@ -25,21 +25,6 @@ export function tick(sr = SOUND_RATE, { pitch = 1 } = {}) {
   return out;
 }
 
-/** Bắt đầu quay: tiếng gió vút lên 450 ms + nhịp trầm. */
-export function spinStart(sr = SOUND_RATE) {
-  const dur = 0.45, n = Math.round(sr * dur), out = new Float32Array(n), r = rng(11);
-  let lp = 0, lp2 = 0;
-  for (let i = 0; i < n; i++) {
-    const t = i / sr, k = t / dur;
-    const cut = 0.02 + 0.25 * k; // bộ lọc mở dần → "vút"
-    lp += cut * (r() - lp); lp2 += cut * (lp - lp2);
-    const wind = lp2 * 2.4 * Math.sin(Math.PI * Math.min(1, k * 1.15));
-    const thump = Math.sin(2 * Math.PI * (90 - 40 * k) * t) * Math.exp(-t / 0.06);
-    out[i] = 0.6 * wind + 0.5 * thump;
-  }
-  return out;
-}
-
 function tones(sr, dur, parts) {
   const n = Math.round(sr * dur), out = new Float32Array(n);
   for (const p of parts) {
@@ -66,14 +51,45 @@ export function win(sr = SOUND_RATE) {
   ]);
 }
 
-/** Trúng May Mắn: kèn nhanh + hợp âm ngân có rung, ~1,6 s. */
+/** Một nốt kèn đồng: hoà âm 1–7, bồi âm cao tắt nhanh hơn (tiếng "sáng" lúc đầu, tròn dần), rung nhẹ khi ngân. */
+function brass(out, sr, at, n, len, v) {
+  const f = note(n), s0 = Math.round(at * sr), m = Math.round(len * sr);
+  for (let i = 0; i < m && s0 + i < out.length; i++) {
+    const t = i / sr;
+    const a = Math.min(1, t / 0.018) * (t > len - 0.06 ? Math.max(0, (len - t) / 0.06) : 1);
+    const vib = 1 + (t > 0.18 ? 0.005 * Math.sin(2 * Math.PI * 5.2 * t) : 0);
+    let x = 0;
+    for (let h = 1; h <= 7; h++) x += Math.sin(2 * Math.PI * f * h * vib * t) * Math.exp(-t * (h - 1) * 1.6) / h;
+    out[s0 + i] += v * a * x;
+  }
+}
+/** Chuông lấp lánh: sóng sin + bồi âm không hoà âm, tắt nhanh. */
+function bell(out, sr, at, n, v) {
+  const f = note(n), s0 = Math.round(at * sr), m = Math.round(0.7 * sr);
+  for (let i = 0; i < m && s0 + i < out.length; i++) {
+    const t = i / sr;
+    out[s0 + i] += v * Math.exp(-t / 0.22) * (Math.sin(2 * Math.PI * f * t) + 0.35 * Math.sin(2 * Math.PI * f * 2.76 * t) * Math.exp(-t / 0.08));
+  }
+}
+
+/**
+ * Trúng May Mắn (~2 s): kèn đồng "ta-ta-ta-taaa" (Sol–Đô–Mi–Sol → Đô cao ngân) trên nền hợp âm Đô trưởng,
+ * chuông lấp lánh rơi xuống và một lớp "xèo" nhẹ như mưa vàng.
+ */
 export function jackpot(sr = SOUND_RATE) {
-  const s = [];
-  [67, 72, 76, 79, 84].forEach((n, i) => s.push({ n, at: i * 0.07, len: 0.25, d: 0.09, v: 0.26 }));
-  [72, 76, 79, 84].forEach((n) => s.push({ n, at: 0.4, len: 1.2, d: 0.55, v: 0.17, vib: true }));
-  [96, 100, 103, 108, 103, 108].forEach((n, i) => s.push({ n, at: 0.45 + i * 0.09, len: 0.3, d: 0.07, v: 0.06 }));
-  const out = tones(sr, 1.65, s);
-  for (let i = 0; i < out.length; i++) out[i] = Math.tanh(out[i] * 1.3) * 0.9;
+  const dur = 2.1, out = new Float32Array(Math.round(sr * dur));
+  [[0, 67], [0.11, 72], [0.22, 76]].forEach(([at, n]) => brass(out, sr, at, n, 0.13, 0.22));
+  brass(out, sr, 0.33, 79, 0.2, 0.24);
+  brass(out, sr, 0.55, 84, 1.3, 0.26);
+  [72, 76, 79].forEach((n) => brass(out, sr, 0.55, n, 1.3, 0.1));
+  brass(out, sr, 0.55, 60, 1.3, 0.12);
+  [108, 103, 100, 96, 103, 100, 96, 91].forEach((n, i) => bell(out, sr, 0.6 + i * 0.09, n, 0.07));
+  const r = rng(23); let hp = 0, prev = 0;
+  for (let i = Math.round(0.55 * sr); i < out.length; i++) {
+    const t = i / sr - 0.55, x = r();
+    hp = 0.9 * (hp + x - prev); prev = x;
+    out[i] += 0.035 * hp * Math.exp(-t / 0.5) * Math.min(1, t / 0.05);
+  }
   return out;
 }
 
@@ -114,6 +130,6 @@ export function toWav(samples, sr = SOUND_RATE, gain = 0.9) {
   return new Uint8Array(buf);
 }
 
-export const SOUNDS = { spin_start: spinStart, spin_tick: tick, win, jackpot };
+export const SOUNDS = { spin_tick: tick, win, jackpot };
 /** Độ lớn tương đối (đỉnh sau chuẩn hoá): tiếng tách nhỏ để không át nhạc. */
-export const SOUND_GAIN = { spin_start: 0.55, spin_tick: 0.45, win: 0.8, jackpot: 0.9 };
+export const SOUND_GAIN = { spin_tick: 0.45, win: 0.8, jackpot: 0.9 };

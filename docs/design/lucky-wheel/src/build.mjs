@@ -282,10 +282,9 @@ table{border-collapse:collapse}td{padding:8px 10px;border-bottom:2px dashed var(
 <div class="card pad stack" style="gap:12px;max-width:760px">
 <h2 class="h2">Âm thanh</h2>
 <table>
-${row('spin_start', 'Bắt đầu quay', 'Bấm QUAY: tiếng gió vút lên 0,45 s')}
 ${row('spin_tick', 'Tách', 'Mỗi lần kim qua vạch giữa hai ô; dày lúc đầu, thưa dần khi vòng chậm lại (tối thiểu cách 35 ms)')}
 ${row('win', 'Trúng thưởng', 'Khi vòng dừng ở ô thường: 4 nốt đi lên + lấp lánh, 0,85 s')}
-${row('jackpot', 'Trúng May Mắn', 'Khi dừng ở ô May Mắn: kèn nhanh + hợp âm ngân, 1,6 s')}
+${row('jackpot', 'Trúng May Mắn', 'Khi dừng ở ô May Mắn: kèn đồng ta-ta-ta-taaa + chuông lấp lánh, 2 s')}
 </table>
 <p class="annot" style="margin:0">Tất cả âm thanh <b>tổng hợp bằng code</b> (<code>src/wheel-sound.mjs</code>), không dùng file của bên thứ ba nên không lo bản quyền. Xuất WAV 22 kHz mono, tổng ~${'${SIZE}'} KB.
 App phát bằng SoundPool (Android), AVAudioPlayer (iOS), WebAudio (web); tắt khi người chơi tắt "Âm thanh" trong Cài đặt, không phát khi điện thoại ở chế độ im lặng (iOS). Mỗi tiếng tách đi kèm rung nhẹ trên điện thoại; trúng May Mắn rung mạnh hơn.</p>
@@ -320,7 +319,6 @@ document.getElementById('spin').onclick = () => {
   const delta = 5 * 360 + ((((target % 360) + 360) % 360 - base) + 360) % 360; // quay theo chiều kim đồng hồ, dừng đúng ô
   const dur = 3000, t0 = performance.now();
   document.getElementById('res').textContent = '';
-  play('spin_start');
   tickSchedule(delta, dur).forEach((ms) => play('spin_tick', ms));
   const ease = (x) => 1 - Math.pow(1 - x, 3);
   (function step(now) {

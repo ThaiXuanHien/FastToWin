@@ -37,7 +37,7 @@ export const ticketG = (w = 34) => {
 
 /**
  * Khung "May Mắn" (bản 3, cùng phong cách khung Noel 2026): viền navy dày, màu phẳng tươi, vòng lá cỏ bốn lá,
- * chuỗi hạt vàng + đèn màu, đồng xu treo, cầu vồng + vòng quay nhỏ trên đỉnh, móng ngựa vàng hai bên,
+ * chuỗi hạt vàng + đèn màu, đồng xu treo, cầu vồng hai đầu mây + vòng quay nhỏ trên đỉnh,
  * túi tiền vàng hai góc dưới, ruy băng đỏ "MAY MẮN". Lỗ giữa giống khung Noel (vòng hạt bán kính 186/512).
  */
 export function luckyFrameSvg(size = 148) {
@@ -70,7 +70,7 @@ export function luckyFrameSvg(size = 148) {
     return `<circle cx="${f(x)}" cy="${f(y)}" r="9" fill="${c}" opacity=".35"/><circle cx="${f(x)}" cy="${f(y)}" r="5.5" fill="${c}" stroke="${L}" stroke-width="2.5"/><circle cx="${f(x - 1.6)}" cy="${f(y - 1.6)}" r="1.6" fill="#fff"/>`;
   }).join('');
   const arc = (r, a0, a1) => { const [x1, y1] = pt(a0, r), [x2, y2] = pt(a1, r); return `M${f(x1)} ${f(y1)} A${r} ${r} 0 0 1 ${f(x2)} ${f(y2)}`; };
-  // Cầu vồng ôm đỉnh vòng.
+  // Cầu vồng ôm đỉnh vòng, hai đầu là mây.
   const bands = ['#ff4f5a', '#ff9f0a', '#ffe066', '#3cc226', '#2a7de0', '#7a4dff'];
   const rainbow = `<path d="${arc(222, -56, 56)}" fill="none" stroke="${L}" stroke-width="54" stroke-linecap="butt"/>`
     + bands.map((c, i) => `<path d="${arc(242 - i * 8, -56, 56)}" fill="none" stroke="${c}" stroke-width="8.4"/>`).join('')
@@ -97,12 +97,6 @@ export function luckyFrameSvg(size = 148) {
   })();
   const glints = [[96, 70, 9], [416, 80, 8], [30, 252, 8], [482, 236, 9], [64, 392, 7], [450, 396, 7]].map(([x, y, r]) =>
     `<path transform="translate(${x} ${y})" d="M0 ${-r} Q${r * 0.2} ${-r * 0.2} ${r} 0 Q${r * 0.2} ${r * 0.2} 0 ${r} Q${-r * 0.2} ${r * 0.2} ${-r} 0 Q${-r * 0.2} ${-r * 0.2} 0 ${-r} Z" fill="#fff"/>`).join('');
-  // Móng ngựa vàng hai bên (thay kẹo gậy), miệng hướng lên để "giữ may mắn".
-  const horseshoe = (x, y, rot) => {
-    const p = 'M-22 -18 L-22 6 A22 22 0 0 0 22 6 L22 -18';
-    const nails = [[-22, -6], [-17, 18], [0, 28], [17, 18], [22, -6]].map(([nx, ny]) => `<circle cx="${nx}" cy="${ny}" r="2.6" fill="#a36b00"/>`).join('');
-    return `<g transform="translate(${x} ${y}) rotate(${rot})"><path d="${p}" fill="none" stroke="${L}" stroke-width="20" stroke-linecap="round"/><path d="${p}" fill="none" stroke="url(#lfGold)" stroke-width="12" stroke-linecap="round"/>${nails}<path d="M-22 -14 L-22 2" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".8"/></g>`;
-  };
   // Túi tiền vàng hai góc dưới (thay chuông).
   const bag = (x, y, rot) => `<g transform="translate(${x} ${y}) rotate(${rot})"><path d="M-12 -26 Q0 -20 12 -26 L8 -14 Q30 -4 30 16 Q30 38 0 38 Q-30 38 -30 16 Q-30 -4 -8 -14 Z" fill="url(#lfBag)" stroke="${L}" stroke-width="5" stroke-linejoin="round"/>
 <path d="M-12 -14 Q0 -9 12 -14" stroke="#c81e2c" stroke-width="5" fill="none" stroke-linecap="round"/>
@@ -130,9 +124,8 @@ ${lights}
 ${clover(84, 214, 20, true, 1.05, true)}${clover(276, 214, -20, true, 1.05, true)}
 ${coin(116)}${coin(244)}${coin(150, 240)}${coin(210, 240)}
 ${rainbow}
-${clover(-57, 224, 0, true, 1.3, true)}${clover(57, 224, 0, true, 1.3, true)}
+${cloud(-58)}${cloud(58)}
 ${topWheel}
-${horseshoe(36, 312, -16)}${horseshoe(476, 312, 16)}
 <path d="M156 446 L90 446 L108 473 L90 500 L156 500 Z" fill="#d42a38" stroke="${L}" stroke-width="5" stroke-linejoin="round"/>
 <path d="M356 446 L422 446 L404 473 L422 500 L356 500 Z" fill="#d42a38" stroke="${L}" stroke-width="5" stroke-linejoin="round"/>
 <path d="M136 486 L154 500 L154 486 Z M376 486 L358 500 L358 486 Z" fill="#8a1a22" stroke="${L}" stroke-width="4" stroke-linejoin="round"/>
