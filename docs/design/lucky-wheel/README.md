@@ -6,7 +6,7 @@ Board `.dc.html` cùng định dạng với `docs/design/card-events`; ảnh `.p
 | File | Nội dung |
 |---|---|
 | `LuckyWheelSpin.dc.html` / `.png` | Trang chủ có nút Vòng quay · Còn lượt miễn phí · Đang quay · Hết miễn phí còn QC · Đã xem QC có 1 lượt · Hết lượt hôm nay |
-| `LuckyWheelResult.dc.html` / `.png` | Vòng 8 ô + chú thích · Khung/danh hiệu "Vận May" · Trúng thưởng thường · Trúng Vận May · Vận May đã có (đổi vàng) · Tỉ lệ · Lịch sử · Web không có QC |
+| `LuckyWheelResult.dc.html` / `.png` | Vòng 8 ô + chú thích · Khung/danh hiệu "May Mắn" · Trúng thưởng thường · Trúng May Mắn · May Mắn đã có (đổi vàng) · Tỉ lệ · Lịch sử · Web không có QC |
 | `screenshots/` | Điện thoại 360dp (nhỏ nhất) và 430dp, tablet 768, desktop web 1280 |
 | `preview-*.html` | Trang co giãn dùng để chụp `screenshots/` |
 | `src/` | `wheel-art.mjs` (hình vector vòng quay, khung), `lucky-wheel.css`, `build.mjs` |
@@ -24,7 +24,7 @@ Dựng lại: `node docs/design/lucky-wheel/src/build.mjs`. Chụp ảnh: dùng 
 | 5 | 50 XP | 12% | trắng |
 | 6 | 500 Vàng | 9% | cam |
 | 7 | 5 Gem | 1,5% | ngọc |
-| 8 | Khung + danh hiệu "Vận May" (mỗi món đã có → 10 Gem) | 1,5% | tím |
+| 8 | Khung + danh hiệu "May Mắn" (mỗi món đã có → 10 Gem) | 1,5% | tím |
 
 Trung bình mỗi lượt ≈ 81 vàng, 11 XP, 0,3 lượt chơi, 0,13 Gem (chưa tính Gem đổi từ đồ trùng).
 
@@ -34,11 +34,11 @@ Trung bình mỗi lượt ≈ 81 vàng, 11 XP, 0,3 lượt chơi, 0,13 Gem (chư
 2. **Màn vòng quay**: vòng lớn ở trên (292dp ở 360, 316dp ở 390, 400dp desktop), thẻ dưới gồm 2 ô đếm lượt (Miễn phí x/1, Xem quảng cáo x/3), nút vàng chính, nút phụ, Tỉ lệ / Lịch sử.
 3. **Nút chính theo trạng thái**: QUAY MIỄN PHÍ → XEM QC · QUAY (n/3) → QUAY (1 lượt QC) → HẾT LƯỢT HÔM NAY (khoá + đếm ngược). Lúc còn miễn phí thì xem QC là nút xanh phụ.
 4. **Quay**: máy chủ quyết định kết quả trước, vòng quay 3 giây chậm dần dừng đúng ô, đèn viền nhấp nháy nhanh, rung nhẹ khi kim qua vạch. Tắt hiệu ứng → dừng ngay.
-5. **Kết quả thường** dùng lại hộp thoại "Nhận thưởng!" hiện có. **Vận May** có hộp thoại riêng (ribbon tím, pháo giấy, xem trước khung trên avatar, "Đeo khung ngay").
-6. **Đồ trùng**: mỗi món đã có (khung hoặc danh hiệu) đổi thành 10 Gem, có cả hai → 20 Gem; món còn thiếu vẫn nhận. Hộp thoại ghi rõ lý do; lịch sử ghi "Đổi từ Vận May".
+5. **Kết quả thường** dùng lại hộp thoại "Nhận thưởng!" hiện có. **May Mắn** có hộp thoại riêng (ribbon tím, pháo giấy, xem trước khung trên avatar, "Đeo khung ngay").
+6. **Đồ trùng**: mỗi món đã có (khung hoặc danh hiệu) đổi thành 10 Gem, có cả hai → 20 Gem; món còn thiếu vẫn nhận. Hộp thoại ghi rõ lý do; lịch sử ghi "Đổi từ May Mắn".
 7. **Tỉ lệ** hiện ngay trong app (bảng trượt), lấy từ cấu hình đang hiệu lực.
 8. **Web**: ô QC hiện "–" + dòng giải thích, không có nút xem QC.
-9. **Khung "Vận May"**: vòng vàng, 4 cỏ bốn lá, đá tím ở đỉnh, ruy băng "VẬN MAY"; PNG 512×512 ≤ 256 KB, lỗ giữa cho avatar 78% như khung Noel.
+9. **Khung "May Mắn"**: vòng vàng, 4 cỏ bốn lá, đá tím ở đỉnh, ruy băng "MAY MẮN"; PNG 512×512 ≤ 256 KB, lỗ giữa cho avatar 78% như khung Noel.
 
 ## Đối chiếu với A1
 

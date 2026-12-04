@@ -1,4 +1,4 @@
-// Hình vector cho Vòng quay may mắn (#189): vòng 8 ô, khung "Vận May", icon thu nhỏ.
+// Hình vector cho Vòng quay may mắn (#189): vòng 8 ô, khung "May Mắn", icon thu nhỏ.
 export const L = '#1c4f86';
 const INK = '#173b66';
 
@@ -11,7 +11,7 @@ export const SLOTS = [
   { id: 'xp50', kind: 'xp', amount: 50, label: '50 XP', name: '50 XP', rate: '12%', fill: '#ffffff' },
   { id: 'gold500', kind: 'gold3', amount: 500, label: '500', name: '500 Vàng', rate: '9%', fill: '#ffb057' },
   { id: 'gem5', kind: 'gem3', amount: 5, label: 'x5', name: '5 Gem', rate: '1,5%', fill: '#6fe3c8' },
-  { id: 'jackpot', kind: 'jackpot', amount: 0, label: 'VẬN MAY', name: 'Khung + danh hiệu “Vận May”', rate: '1,5%', fill: '#7a4dff' },
+  { id: 'jackpot', kind: 'jackpot', amount: 0, label: 'MAY MẮN', name: 'Khung + danh hiệu “May Mắn”', rate: '1,5%', fill: '#7a4dff' },
 ];
 
 let uid = 0;
@@ -35,7 +35,7 @@ export const ticketG = (w = 34) => {
   return `<g transform="translate(${-w / 2} ${-h / 2})"><path d="M3 0 H${w - 3} Q${w} 0 ${w} 3 V${h / 2 - n} A${n} ${n} 0 0 0 ${w} ${h / 2 + n} V${h - 3} Q${w} ${h} ${w - 3} ${h} H3 Q0 ${h} 0 ${h - 3} V${h / 2 + n} A${n} ${n} 0 0 0 0 ${h / 2 - n} V3 Q0 0 3 0 Z" fill="#ff5f96" stroke="#8a1f55" stroke-width="2.4"/><path d="M${w * 0.64} 4 V${h - 4}" stroke="#fff" stroke-width="2" stroke-dasharray="3 3"/></g>`;
 };
 
-/** Khung "Vận May": vòng vàng, 4 cỏ bốn lá, sao, đá quý ở đỉnh. Lỗ giữa bán kính 0,39 (avatar 78%). */
+/** Khung "May Mắn": vòng vàng, 4 cỏ bốn lá, sao, đá quý ở đỉnh. Lỗ giữa bán kính 0,39 (avatar 78%). */
 export function luckyFrameSvg(size = 148, { flat = false } = {}) {
   const g = id('lf'), s = id('ls');
   const clover = (x, y, rot, sc = 1) => `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${sc})">${[0, 90, 180, 270].map((a) => `<path transform="rotate(${a})" d="M0 0 C-14 -6 -14 -26 0 -20 C14 -26 14 -6 0 0 Z" fill="#3cc226" stroke="${L}" stroke-width="4" stroke-linejoin="round"/>`).join('')}<circle r="4" fill="#ffe066" stroke="${L}" stroke-width="2.5"/></g>`;
@@ -51,7 +51,7 @@ ${clover(256 - 160, 256 - 160, -45, 1.5)}${clover(256 + 160, 256 - 160, 45, 1.5)
 ${sp(256 - 226, 256, 18)}${sp(256 + 226, 256, 18)}
 <g transform="translate(256 44)"><path d="M-34 -14 L-18 -34 H18 L34 -14 L0 30 Z" fill="url(#${s})" stroke="${L}" stroke-width="7" stroke-linejoin="round"/><path d="M-18 -34 L-8 -14 L0 30 M18 -34 L8 -14 L0 30 M-34 -14 H34" fill="none" stroke="#fff" stroke-width="3" opacity=".7"/></g>
 <g transform="translate(256 476)"><path d="M-96 -24 H96 L82 0 L96 24 H-96 L-82 0 Z" fill="#ff4f5a" stroke="${L}" stroke-width="7" stroke-linejoin="round"/>
-<text y="10" text-anchor="middle" font-family="Baloo 2" font-weight="800" font-size="34" fill="#fff" stroke="#8a1a22" stroke-width="6" paint-order="stroke">VẬN MAY</text></g>
+<text y="10" text-anchor="middle" font-family="Baloo 2" font-weight="800" font-size="34" fill="#fff" stroke="#8a1a22" stroke-width="6" paint-order="stroke">MAY MẮN</text></g>
 </svg>`;
 }
 
