@@ -93,11 +93,11 @@ ${links}
 }
 
 // ---------- Kết quả ----------
-function rewardDialog({ slot = SLOTS[S.gold100] } = {}) {
+function rewardDialog({ slot = SLOTS[S.gold500] } = {}) {
   const tile = slot.kind === 'play'
     ? `<div class="rw"><span class="ticket" aria-hidden="true" style="width:36px;height:24px"></span><span class="v">+2</span><span class="l">Lượt chơi</span></div>`
     : slot.kind.startsWith('gem') ? `<div class="rw">${gem(30)}<span class="v">+${slot.amount}</span><span class="l">Gem</span></div>`
-      : slot.kind === 'xp' ? `<div class="rw">${ms('star', 'font-size:34px;color:var(--b2)')}<span class="v">+25</span><span class="l">XP</span></div>`
+      : slot.kind === 'xp' ? `<div class="rw">${ms('star', 'font-size:34px;color:var(--b2)')}<span class="v">+${slot.amount}</span><span class="l">XP</span></div>`
         : `<div class="rw">${coin(30)}<span class="v">+${slot.amount}</span><span class="l">Vàng</span></div>`;
   return `<section class="dialog" role="dialog" aria-label="Nhận thưởng" style="top:250px;padding-top:24px">
 <div class="herobox">${ms('redeem')}</div>
@@ -112,8 +112,8 @@ function jackpotDialog({ dup = false } = {}) {
   const conf = Array.from({ length: 14 }, (_, i) => `<i class="conf" style="left:${(i * 37) % 340}px;background:${['#ffc21a', '#ff4f5a', '#3cc226', '#7a4dff', '#2a7de0'][i % 5]};animation-delay:-${(i * 0.33).toFixed(2)}s"></i>`).join('');
   const body = dup
     ? `<div style="position:relative;display:flex;justify-content:center">${avatar(120, 'lucky')}</div>
-<p class="small" style="margin:12px 0 10px;position:relative;font-weight:600">Bạn đã có khung và danh hiệu <b>Vận May</b>,<br>phần thưởng được đổi thành vàng.</p>
-<div style="display:flex;justify-content:center;position:relative"><div class="rw">${coin(30)}<span class="v">+500</span><span class="l">Vàng</span></div></div>
+<p class="small" style="margin:12px 0 10px;position:relative;font-weight:600">Bạn đã có khung và danh hiệu <b>Vận May</b>,<br>mỗi món trùng đổi thành 10 Gem.</p>
+<div style="display:flex;justify-content:center;position:relative"><div class="rw">${gem(30)}<span class="v">+20</span><span class="l">Gem</span></div></div>
 <div class="stack" style="gap:12px;margin-top:16px;position:relative"><button class="btn y lg full shine"><span class="lbl">TUYỆT VỜI</span></button></div>`
     : `<div style="position:relative;display:flex;justify-content:center">${avatar(148, 'lucky')}</div>
 <p class="h3" style="margin:10px 0 6px;position:relative">Khung avatar mới</p>
@@ -131,7 +131,7 @@ ${body}
 function oddsSheet() {
   const rows = [...SLOTS].sort((a, b) => parseFloat(b.rate.replace(',', '.')) - parseFloat(a.rate.replace(',', '.'))).map((s) => {
     const jp = s.kind === 'jackpot';
-    const name = jp ? 'Khung + danh hiệu “Vận May”<small>Đã có cả hai: nhận 500 vàng</small>' : s.name;
+    const name = jp ? 'Khung + danh hiệu “Vận May”<small>Món đã có đổi thành 10 Gem</small>' : s.name;
     return `<div class="oddrow"><span class="sw" style="background:${jp ? '#ece3ff' : s.fill}">${slotIconSvg(s, 28)}</span><span class="nm">${name}</span><span class="pc">${s.rate}</span></div>`;
   }).join('');
   return `<section class="sheet" aria-label="Tỉ lệ phần thưởng" style="padding:12px 20px 22px">
@@ -145,14 +145,14 @@ function oddsSheet() {
 
 function historySheet({ empty = false } = {}) {
   const row = (when, src, s, extra = '') => {
-    const amt = s.kind === 'jackpot' ? 'Vận May' : s.kind === 'play' ? '+2 lượt chơi' : s.kind.startsWith('gem') ? `+${s.amount} Gem` : s.kind === 'xp' ? '+25 XP' : `+${s.amount} vàng`;
+    const amt = s.kind === 'jackpot' ? 'Vận May' : s.kind === 'play' ? '+2 lượt chơi' : s.kind.startsWith('gem') ? `+${s.amount} Gem` : s.kind === 'xp' ? `+${s.amount} XP` : `+${s.amount} vàng`;
     return `<div class="histrow"><span class="sw" style="width:40px;height:40px;border-radius:12px;border:2px solid var(--line);display:grid;place-items:center;flex:none;background:${s.kind === 'jackpot' ? '#ece3ff' : s.fill}">${slotIconSvg(s, 28)}</span>
 <span class="when"><b>${extra ? extra : amt}</b><span>${extra ? 'Đổi từ Vận May · ' : ''}${when}</span></span>${src === 'ad' ? `<span class="tag b">${ms('smart_display', 'font-size:14px')}QC</span>` : '<span class="tag y">Miễn phí</span>'}</div>`;
   };
   const list = empty
     ? `<div style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:26px 0 16px;text-align:center">${ms('history', 'font-size:44px;color:#9db3cf')}<b class="h3">Chưa có lượt quay nào</b><span class="small muted">Quay lượt miễn phí đầu tiên để nhận quà.</span></div>`
-    : row('Hôm nay · 08:14', 'free', SLOTS[S.gold100]) + row('Hôm qua · 21:40', 'ad', SLOTS[S.play2]) + row('Hôm qua · 21:38', 'ad', SLOTS[S.gold50])
-      + row('Hôm qua 07:02', 'free', SLOTS[S.jackpot], '+500 vàng') + row('02/12 · 19:25', 'free', SLOTS[S.xp25]);
+    : row('Hôm nay · 08:14', 'free', SLOTS[S.gold500]) + row('Hôm qua · 21:40', 'ad', SLOTS[S.play2]) + row('Hôm qua · 21:38', 'ad', SLOTS[S.gold100])
+      + row('Hôm qua 07:02', 'free', SLOTS[S.jackpot], '+20 Gem') + row('02/12 · 19:25', 'free', SLOTS[S.xp50]);
   return `<section class="sheet" aria-label="Lịch sử quay" style="padding:12px 20px 22px">
 <div class="grab"></div>
 <div class="row" style="justify-content:space-between"><h2 class="h2" style="font-size:26px">Lịch sử quay</h2><button class="ib w" aria-label="Đóng">${ms('close')}</button></div>
@@ -244,11 +244,11 @@ function resultBoard() {
 ${[148, 96, 66, 44].map((s) => `<div style="display:flex;flex-direction:column;align-items:center;gap:6px">${avatar(s, 'lucky')}<span class="small muted" style="font-weight:600">${s}dp</span></div>`).join('')}
 <span class="tag p" style="font-size:16px;padding:3px 14px">${ms('workspace_premium', 'font-size:18px;color:#e09a00')}Vận May</span></div>
 <p class="annot" style="margin:12px 0 0">Khung PNG 512×512 nền trong suốt ≤ 256 KB, lỗ tròn giữa cho avatar 78% (giống khung Noel). Đề xuất id <code>frame_lucky_wheel</code>, danh hiệu <code>title_lucky_wheel</code>, cả hai tạo trong admin như vật phẩm thường.</p></div>
-${panel('Trúng thưởng thường', wheelScreen({ ...landed('gold100'), state: 'ad', dim: true, overlay: rewardDialog({}) }), 'Dùng lại hộp thoại "Nhận thưởng!" hiện có (ô quà vàng, TUYỆT VỜI). Ô trúng sáng nhấp nháy phía sau. Lượt chơi dùng vé hồng, Gem/XP dùng icon hiện có.')}
+${panel('Trúng thưởng thường', wheelScreen({ ...landed('gold500'), state: 'ad', dim: true, overlay: rewardDialog({}) }), 'Dùng lại hộp thoại "Nhận thưởng!" hiện có (ô quà vàng, TUYỆT VỜI). Ô trúng sáng nhấp nháy phía sau. Lượt chơi dùng vé hồng, Gem/XP dùng icon hiện có.')}
 ${panel('Trúng Vận May', wheelScreen({ ...landed('jackpot'), state: 'ad', dim: true, overlay: jackpotDialog({}) }), 'Pháo giấy + tia sáng, xem trước khung trên avatar. "Đeo khung ngay" đổi khung trên hồ sơ. Rung mạnh hơn trên điện thoại.')}
-${panel('Trúng Vận May · đã có', wheelScreen({ ...landed('jackpot'), state: 'done', adUsed: 3, dim: true, overlay: jackpotDialog({ dup: true }) }), 'Đã có cả khung và danh hiệu: đổi thành vàng (admin chỉnh, mặc định 500). Chỉ thiếu một trong hai thì nhận phần còn thiếu, không đổi vàng.')}
+${panel('Trúng Vận May · đã có', wheelScreen({ ...landed('jackpot'), state: 'done', adUsed: 3, dim: true, overlay: jackpotDialog({ dup: true }) }), 'Mỗi món đã có đổi thành 10 Gem: có cả khung và danh hiệu → +20 Gem; chỉ có một món thì nhận món còn thiếu + 10 Gem.')}
 ${panel('Tỉ lệ', wheelScreen({ dim: true, overlay: oddsSheet() }), 'Mở từ nút "Tỉ lệ". Lấy từ cấu hình đang hiệu lực trên máy chủ, xếp từ cao xuống thấp.')}
-${panel('Lịch sử', wheelScreen({ state: 'ad', adUsed: 2, dim: true, overlay: historySheet() }), 'Nhãn nguồn: Miễn phí (vàng) / QC (xanh). Vận May trùng ghi rõ đã đổi sang vàng. Chưa quay lần nào: biểu tượng + "Chưa có lượt quay nào".')}
+${panel('Lịch sử', wheelScreen({ state: 'ad', adUsed: 2, dim: true, overlay: historySheet() }), 'Nhãn nguồn: Miễn phí (vàng) / QC (xanh). Vận May trùng ghi rõ đã đổi sang Gem. Chưa quay lần nào: biểu tượng + "Chưa có lượt quay nào".')}
 ${panel('Web · hết lượt miễn phí', wheelScreen({ state: 'web' }), 'Web không có quảng cáo có thưởng: ô QC hiện "–" và một dòng giải thích, không có nút xem QC.')}
 </div>`, { width: 2200, previewH: 2000 });
 }
@@ -266,7 +266,7 @@ const files = [
   responsive('wheel', 1280, wheelScreen({ width: 1280, height: 860, desktop: true, state: 'web' })),
   responsive('ad', 360, wheelScreen({ width: 360, height: 740, state: 'ad', adUsed: 1 })),
   responsive('done', 360, wheelScreen({ width: 360, height: 740, state: 'done', adUsed: 3 })),
-  responsive('reward', 360, wheelScreen({ width: 360, height: 740, rotation: -S.gold100 * 45, win: S.gold100, state: 'ad', dim: true, overlay: rewardDialog({}) })),
+  responsive('reward', 360, wheelScreen({ width: 360, height: 740, rotation: -S.gold500 * 45, win: S.gold500, state: 'ad', dim: true, overlay: rewardDialog({}) })),
   responsive('jackpot', 360, wheelScreen({ width: 360, height: 740, rotation: -S.jackpot * 45, win: S.jackpot, state: 'ad', dim: true, overlay: jackpotDialog({}) })),
   responsive('odds', 360, wheelScreen({ width: 360, height: 740, dim: true, overlay: oddsSheet() })),
   responsive('history', 360, wheelScreen({ width: 360, height: 740, state: 'ad', adUsed: 2, dim: true, overlay: historySheet() })),

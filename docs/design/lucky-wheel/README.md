@@ -17,14 +17,16 @@ Dựng lại: `node docs/design/lucky-wheel/src/build.mjs`. Chụp ảnh: dùng 
 
 | Ô | Phần thưởng | Tỉ lệ | Màu ô |
 |---|---|---|---|
-| 1 | 50 Vàng | 30% | vàng |
-| 2 | 25 XP | 18% | xanh dương |
-| 3 | 100 Vàng | 20% | trắng |
-| 4 | 1 Gem | 5% | xanh lá |
-| 5 | 2 lượt chơi | 15% | hồng |
-| 6 | 300 Vàng | 9% | cam |
-| 7 | 3 Gem | 1,5% | ngọc |
-| 8 | Khung + danh hiệu "Vận May" (đã có cả hai → 500 vàng) | 1,5% | tím |
+| 1 | 100 Vàng | 36% | vàng |
+| 2 | 25 XP | 20% | xanh dương |
+| 3 | 1 Gem | 5% | xanh lá |
+| 4 | 2 lượt chơi | 15% | hồng |
+| 5 | 50 XP | 12% | trắng |
+| 6 | 500 Vàng | 9% | cam |
+| 7 | 5 Gem | 1,5% | ngọc |
+| 8 | Khung + danh hiệu "Vận May" (mỗi món đã có → 10 Gem) | 1,5% | tím |
+
+Trung bình mỗi lượt ≈ 81 vàng, 11 XP, 0,3 lượt chơi, 0,13 Gem (chưa tính Gem đổi từ đồ trùng).
 
 ## Quyết định thiết kế cần chủ dự án duyệt
 
@@ -33,7 +35,7 @@ Dựng lại: `node docs/design/lucky-wheel/src/build.mjs`. Chụp ảnh: dùng 
 3. **Nút chính theo trạng thái**: QUAY MIỄN PHÍ → XEM QC · QUAY (n/3) → QUAY (1 lượt QC) → HẾT LƯỢT HÔM NAY (khoá + đếm ngược). Lúc còn miễn phí thì xem QC là nút xanh phụ.
 4. **Quay**: máy chủ quyết định kết quả trước, vòng quay 3 giây chậm dần dừng đúng ô, đèn viền nhấp nháy nhanh, rung nhẹ khi kim qua vạch. Tắt hiệu ứng → dừng ngay.
 5. **Kết quả thường** dùng lại hộp thoại "Nhận thưởng!" hiện có. **Vận May** có hộp thoại riêng (ribbon tím, pháo giấy, xem trước khung trên avatar, "Đeo khung ngay").
-6. **Đồ trùng**: đã có cả khung và danh hiệu → đổi 500 vàng, hộp thoại ghi rõ lý do; lịch sử ghi "Đổi từ Vận May".
+6. **Đồ trùng**: mỗi món đã có (khung hoặc danh hiệu) đổi thành 10 Gem, có cả hai → 20 Gem; món còn thiếu vẫn nhận. Hộp thoại ghi rõ lý do; lịch sử ghi "Đổi từ Vận May".
 7. **Tỉ lệ** hiện ngay trong app (bảng trượt), lấy từ cấu hình đang hiệu lực.
 8. **Web**: ô QC hiện "–" + dòng giải thích, không có nút xem QC.
 9. **Khung "Vận May"**: vòng vàng, 4 cỏ bốn lá, đá tím ở đỉnh, ruy băng "VẬN MAY"; PNG 512×512 ≤ 256 KB, lỗ giữa cho avatar 78% như khung Noel.

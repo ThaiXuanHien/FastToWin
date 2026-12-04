@@ -4,13 +4,13 @@ const INK = '#173b66';
 
 /** 8 ô theo chiều kim đồng hồ, ô 0 ở đỉnh (dưới kim). Tỉ lệ = bảng đề xuất trong #189. */
 export const SLOTS = [
-  { id: 'gold50', kind: 'gold', amount: 50, label: '50', name: '50 Vàng', rate: '30%', fill: '#ffd84a' },
-  { id: 'xp25', kind: 'xp', amount: 25, label: '25 XP', name: '25 XP', rate: '18%', fill: '#8ccaff' },
-  { id: 'gold100', kind: 'gold', amount: 100, label: '100', name: '100 Vàng', rate: '20%', fill: '#ffffff' },
+  { id: 'gold100', kind: 'gold', amount: 100, label: '100', name: '100 Vàng', rate: '36%', fill: '#ffd84a' },
+  { id: 'xp25', kind: 'xp', amount: 25, label: '25 XP', name: '25 XP', rate: '20%', fill: '#8ccaff' },
   { id: 'gem1', kind: 'gem', amount: 1, label: 'x1', name: '1 Gem', rate: '5%', fill: '#9cf07a' },
   { id: 'play2', kind: 'play', amount: 2, label: 'x2', name: '2 lượt chơi', rate: '15%', fill: '#ffb3cf' },
-  { id: 'gold300', kind: 'gold3', amount: 300, label: '300', name: '300 Vàng', rate: '9%', fill: '#ffb057' },
-  { id: 'gem3', kind: 'gem3', amount: 3, label: 'x3', name: '3 Gem', rate: '1,5%', fill: '#6fe3c8' },
+  { id: 'xp50', kind: 'xp', amount: 50, label: '50 XP', name: '50 XP', rate: '12%', fill: '#ffffff' },
+  { id: 'gold500', kind: 'gold3', amount: 500, label: '500', name: '500 Vàng', rate: '9%', fill: '#ffb057' },
+  { id: 'gem5', kind: 'gem3', amount: 5, label: 'x5', name: '5 Gem', rate: '1,5%', fill: '#6fe3c8' },
   { id: 'jackpot', kind: 'jackpot', amount: 0, label: 'VẬN MAY', name: 'Khung + danh hiệu “Vận May”', rate: '1,5%', fill: '#7a4dff' },
 ];
 
@@ -85,7 +85,8 @@ export function wheelSvg({ size = 320, rotation = 0, win = -1, blur = false, spi
     const fill = jp ? `url(#${gid})` : s.fill;
     const text = jp ? '#fff' : INK;
     const strokeT = jp ? '#3a1a8a' : '#fff';
-    const lab = `<text y="${-rIn + 38}" text-anchor="middle" font-family="Baloo 2" font-weight="800" font-size="${jp ? 21 : s.label.length > 4 ? 22 : 26}" fill="${text}" stroke="${strokeT}" stroke-width="5" paint-order="stroke" letter-spacing="0">${s.label}</text>`;
+    const flip = i >= 3 && i <= 5;
+    const lab = `<text y="${-rIn + 38}"${flip ? ` transform="rotate(180 0 ${-rIn + 29})"` : ''} text-anchor="middle" font-family="Baloo 2" font-weight="800" font-size="${jp ? 21 : s.label.length > 4 ? 22 : 26}" fill="${text}" stroke="${strokeT}" stroke-width="5" paint-order="stroke" letter-spacing="0">${s.label}</text>`;
     const ic = `<g transform="translate(0 ${-rIn + 82})">${iconFor(s, jp ? 1.25 : 1.15)}</g>`;
     const hi = i === win ? `<path d="M${c} ${c} L${p(a0, rIn)} A${rIn} ${rIn} 0 0 1 ${p(a1, rIn)} Z" fill="#fff6b0" opacity=".55"/>` : '';
     return `<path d="M${c} ${c} L${p(a0, rIn)} A${rIn} ${rIn} 0 0 1 ${p(a1, rIn)} Z" fill="${fill}" stroke="${L}" stroke-width="4" stroke-linejoin="round"/>${hi}
