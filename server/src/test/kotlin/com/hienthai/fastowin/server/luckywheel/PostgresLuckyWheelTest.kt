@@ -169,12 +169,12 @@ class PostgresLuckyWheelTest {
         // A retried request id cannot switch what the ad pays for.
         assertFailsWith<com.hienthai.fastowin.server.ads.AdMobInvalidRequest> { service.prepare(a, "wheel-ad") }
         val quotaBefore = quota.getSnapshot(a, now).remainingMatches
-        service.callback(f.signed(session.customData, tx = "wheel0001"))
-        service.callback(f.signed(session.customData, tx = "wheel0001"))
+        service.callback(f.signed(session.customData, tx = "beef0001"))
+        service.callback(f.signed(session.customData, tx = "beef0001"))
         val status = service.status(a, session.sessionId)!!
         assertEquals(RewardedAdSessionStatus.GRANTED, status.status); assertEquals(RewardedAdPurpose.LUCKY_WHEEL, status.purpose); assertNull(status.quota)
         assertEquals(quotaBefore, quota.getSnapshot(a, now).remainingMatches, "a wheel ad never adds play quota")
-        assertNull(AdMobRewardedAdVerifier(ads).verify(a, RewardedAdProvider.ADMOB_ANDROID, "wheel0001", session.sessionId))
+        assertNull(AdMobRewardedAdVerifier(ads).verify(a, RewardedAdProvider.ADMOB_ANDROID, "beef0001", session.sessionId))
         val state = LuckyWheelService(wheel) { now }.state(a)
         assertEquals(1, state.adCredits); assertEquals(0, state.adSpinsLeft)
         assertFailsWith<AdMobLuckyWheelLimit> { service.prepare(a, "wheel-ad-3", RewardedAdPlatform.ANDROID, RewardedAdPurpose.LUCKY_WHEEL) }
