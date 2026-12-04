@@ -115,6 +115,7 @@ fun main() {
             testAccountDirectory = database?.testAccountDirectory ?: TestAccountDirectory.NONE,
             rewardedAdVerifier = rewardedAdVerifier,
             rewardedAdAvailability = rewardedAdAvailability,
+            rewardedAdPlatforms = adMobConfiguration?.platforms.orEmpty(),
             storeSandboxEnabled = environment == "dev",
             eventRewardSource = database?.rewardEventRepository ?: com.hienthai.fastowin.server.events.NoRewardEventSource,
             presenceStore = presenceStore,

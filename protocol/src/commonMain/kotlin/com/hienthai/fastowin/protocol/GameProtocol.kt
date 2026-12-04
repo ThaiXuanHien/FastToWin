@@ -567,7 +567,12 @@ data class PlayQuotaSnapshot(
     val remainingMatches: Int = 10,
     val nextResetAtEpochMillis: Long,
     val rewardedAdAvailability: RewardedAdAvailability = RewardedAdAvailability.UNAVAILABLE,
-    val bankedMatches: Long = 0
+    val bankedMatches: Long = 0,
+    /**
+     * Mobile platforms whose AdMob unit the server has configured (#167). Empty means an older server
+     * that did not say; clients then fall back to [rewardedAdAvailability] alone.
+     */
+    val rewardedAdPlatforms: List<RewardedAdPlatform> = emptyList()
 ) {
     val dailyMatchesRemaining: Int
         get() = (baseMatches.toLong() + bonusMatchesGranted - matchesConsumed).coerceIn(0, Int.MAX_VALUE.toLong()).toInt()

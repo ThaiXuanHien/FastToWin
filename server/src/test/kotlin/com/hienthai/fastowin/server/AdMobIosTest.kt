@@ -61,4 +61,13 @@ class AdMobIosTest {
         assertEquals(RewardedAdPlatform.ANDROID, kotlinx.serialization.json.Json.decodeFromString<RewardedAdSessionRequest>("""{"requestId":"r"}""").platform)
         assertEquals(RewardedAdPlatform.IOS, kotlinx.serialization.json.Json.decodeFromString<RewardedAdSessionRequest>("""{"requestId":"r","platform":"IOS"}""").platform)
     }
+
+    @Test fun `granted snapshots list only the platforms with a configured unit`() = runTest {
+        assertEquals(listOf(RewardedAdPlatform.ANDROID, RewardedAdPlatform.IOS), AdMobConfiguration("ca-app-pub-1234567890123456/1234567890", iosUnit).platforms)
+        assertEquals(listOf(RewardedAdPlatform.IOS), AdMobConfiguration(null, iosUnit).platforms)
+        val (f, service) = fixture(android = null)
+        val session = service.prepare("owner", "ios-platforms", RewardedAdPlatform.IOS)
+        service.callback(f.signed(session.customData, unit = "2222222222"))
+        assertEquals(listOf(RewardedAdPlatform.IOS), service.status("owner", session.sessionId)?.quota?.rewardedAdPlatforms)
+    }
 }
