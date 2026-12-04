@@ -7,9 +7,11 @@ Board `.dc.html` cùng định dạng với `docs/design/card-events`; ảnh `.p
 |---|---|
 | `LuckyWheelSpin.dc.html` / `.png` | Trang chủ có nút Vòng quay · Còn lượt miễn phí · Đang quay · Hết miễn phí còn QC · Đã xem QC có 1 lượt · Hết lượt hôm nay |
 | `LuckyWheelResult.dc.html` / `.png` | Vòng 8 ô + chú thích · Khung/danh hiệu "May Mắn" · Trúng thưởng thường · Trúng May Mắn · May Mắn đã có (đổi vàng) · Tỉ lệ · Lịch sử · Web không có QC |
+| `LuckyWheelSound.html` | **Trang nghe thử**: bấm QUAY THỬ để xem vòng quay kèm âm thanh, hoặc nghe riêng từng tiếng |
+| `sounds/` | 4 file WAV xuất từ `src/wheel-sound.mjs`: `spin_start`, `spin_tick`, `win`, `jackpot` |
 | `screenshots/` | Điện thoại 360dp (nhỏ nhất) và 430dp, tablet 768, desktop web 1280 |
 | `preview-*.html` | Trang co giãn dùng để chụp `screenshots/` |
-| `src/` | `wheel-art.mjs` (hình vector vòng quay, khung), `lucky-wheel.css`, `build.mjs` |
+| `src/` | `wheel-art.mjs` (hình vector vòng quay, khung), `wheel-sound.mjs` (tổng hợp âm thanh), `lucky-wheel.css`, `build.mjs` |
 
 Dựng lại: `node docs/design/lucky-wheel/src/build.mjs`. Chụp ảnh: dùng `docs/design/card-events/src/shot.mjs` với các `preview-*.html#still`.
 
@@ -39,6 +41,19 @@ Trung bình mỗi lượt ≈ 81 vàng, 11 XP, 0,3 lượt chơi, 0,13 Gem (chư
 7. **Tỉ lệ** hiện ngay trong app (bảng trượt), lấy từ cấu hình đang hiệu lực.
 8. **Web**: ô QC hiện "–" + dòng giải thích, không có nút xem QC.
 9. **Khung "May Mắn"**: vòng vàng, 4 cỏ bốn lá, đá tím ở đỉnh, ruy băng "MAY MẮN"; PNG 512×512 ≤ 256 KB, lỗ giữa cho avatar 78% như khung Noel.
+
+## Âm thanh
+
+| File | Khi nào | Dài | Ghi chú |
+|---|---|---|---|
+| `spin_start.wav` | Bấm QUAY (sau khi máy chủ trả kết quả) | 0,45 s | gió vút + nhịp trầm |
+| `spin_tick.wav` | Kim qua vạch giữa hai ô | 25 ms | nhỏ hơn các tiếng khác; bỏ tiếng nếu cách tiếng trước < 35 ms |
+| `win.wav` | Dừng ở ô thường, cùng lúc hiện hộp thoại | 0,85 s | 4 nốt Đô trưởng đi lên + lấp lánh |
+| `jackpot.wav` | Dừng ở ô May Mắn | 1,6 s | kèn nhanh + hợp âm ngân có rung |
+
+Âm thanh tổng hợp hoàn toàn bằng code nên không phụ thuộc bản quyền bên thứ ba. App đóng gói WAV (hoặc OGG) trong `composeResources/files`,
+phát bằng SoundPool (Android), AVAudioPlayer (iOS, theo chế độ im lặng của máy), WebAudio (web). Hiện `GameFeedback` chỉ phát tiếng hệ thống,
+nên PR app sẽ thêm khả năng phát file âm thanh ngắn cho cả ba nền tảng.
 
 ## Đối chiếu với A1
 

@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SLOTS, wheelSvg, luckyFrameSvg, miniWheelSvg, slotIconSvg, L } from './wheel-art.mjs';
 import { noelBannerSvg } from '../../card-events/src/noel-art.mjs';
+import { SOUNDS, SOUND_GAIN, SOUND_RATE, toWav, tickSchedule } from './wheel-sound.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.resolve(HERE, '..');
@@ -224,7 +225,7 @@ function spinBoard() {
   return page('Vòng quay may mắn – màn vòng quay', `<div class="boardwrap" style="width:2200px">
 ${panel('Trang chủ · nút Vòng quay', homeScreen({}), 'Nút "Vòng quay" ở cột trái dưới "Hộp quà" (hai cột cùng 3 nút). Bánh xe nhỏ lắc nhẹ và có chấm đỏ khi còn lượt miễn phí hoặc còn lượt QC chưa dùng.')}
 ${panel('Còn lượt miễn phí', wheelScreen({}), 'Vàng cho hành động chính QUAY MIỄN PHÍ. Nút xanh "Xem QC · thêm lượt" chỉ hiện trên nền tảng có ad unit (theo <code>rewardedAdPlatforms</code>). Hai ô trên cho biết lượt còn lại hôm nay.')}
-${panel('Đang quay', wheelScreen({ state: 'spinning' }), 'Kết quả do máy chủ quyết định trước khi quay; vòng quay 3 giây, chậm dần và dừng đúng ô trúng, rung nhẹ mỗi lần kim lướt qua vạch (điện thoại). Tắt hiệu ứng: dừng ngay ở ô trúng. Các nút khoá trong lúc quay.')}
+${panel('Đang quay', wheelScreen({ state: 'spinning' }), 'Kết quả do máy chủ quyết định trước khi quay; vòng quay 3 giây, chậm dần và dừng đúng ô trúng, mỗi lần kim lướt qua vạch có tiếng tách + rung nhẹ (nghe thử: <code>LuckyWheelSound.html</code>). Tắt hiệu ứng: dừng ngay ở ô trúng. Các nút khoá trong lúc quay.')}
 ${panel('Hết lượt miễn phí · còn lượt QC', wheelScreen({ state: 'ad', adUsed: 1 }), 'Nút chính chuyển sang xem quảng cáo, kèm số lượt QC còn lại. Xem xong (máy chủ nhận SSV) nút đổi thành QUAY.')}
 ${panel('Đã xem QC · có 1 lượt', wheelScreen({ state: 'credit', adUsed: 2 }), 'Lượt QC được giữ trên máy chủ: thoát app rồi vào lại vẫn còn, hết hạn lúc 00:00.')}
 ${panel('Hết lượt hôm nay', wheelScreen({ state: 'done', adUsed: 3 }), 'Nút khoá, đếm ngược đến 00:00 giờ Việt Nam. Chấm đỏ ở Trang chủ tắt.')}
@@ -253,6 +254,89 @@ ${panel('Web · hết lượt miễn phí', wheelScreen({ state: 'web' }), 'Web 
 </div>`, { width: 2200, previewH: 2000 });
 }
 
+
+// ---------- Trang nghe thử âm thanh (tương tác) ----------
+function soundDemo() {
+  const synth = fs.readFileSync(path.join(HERE, 'wheel-sound.mjs'), 'utf8').replace(/^export /gm, '');
+  const weights = SLOTS.map((s) => parseFloat(s.rate.replace(',', '.')));
+  const names = SLOTS.map((s) => s.name);
+  const row = (k, label, when) => `<tr><td><button class="btn w sm" data-play="${k}">${ms('volume_up', 'font-size:20px')}Nghe</button></td><td><b>${label}</b></td><td class="small muted">${when}</td><td class="small"><code>sounds/${k}.wav</code></td></tr>`;
+  return `<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vòng quay may mắn – âm thanh</title>
+<link rel="stylesheet" href="./a1.css"><link rel="stylesheet" href="./card-events.css"><link rel="stylesheet" href="./lucky-wheel.css">
+<link rel="stylesheet" href="${FONTS}">
+<style>body{margin:0;background:#eaf3ff;font-family:var(--f-body);color:var(--ink)}
+.wrap{display:flex;gap:28px;flex-wrap:wrap;padding:24px;align-items:flex-start}
+table{border-collapse:collapse}td{padding:8px 10px;border-bottom:2px dashed var(--alt2);vertical-align:middle}
+#res{min-height:30px}.wheel .disc{transition:none}</style></head>
+<body><div class="wrap">
+<div class="card pad stack" style="gap:14px;width:380px;align-items:center">
+<h1 class="h2">Thử vòng quay có âm thanh</h1>
+<div class="wheelstage">${wheelSvg({ size: 320 })}</div>
+<button id="spin" class="btn y lg full shine"><span class="lbl">QUAY THỬ</span></button>
+<label class="row small" style="gap:8px;font-weight:700"><input type="checkbox" id="snd" checked> Âm thanh (theo cài đặt "Âm thanh" trong app)</label>
+<p id="res" class="h3" aria-live="polite"></p>
+<p class="small muted" style="margin:0">Kết quả ở trang này chọn ngẫu nhiên theo tỉ lệ trong bảng, chỉ để thử. Trong app máy chủ quyết định kết quả.</p>
+</div>
+<div class="card pad stack" style="gap:12px;max-width:760px">
+<h2 class="h2">Âm thanh</h2>
+<table>
+${row('spin_start', 'Bắt đầu quay', 'Bấm QUAY: tiếng gió vút lên 0,45 s')}
+${row('spin_tick', 'Tách', 'Mỗi lần kim qua vạch giữa hai ô; dày lúc đầu, thưa dần khi vòng chậm lại (tối thiểu cách 35 ms)')}
+${row('win', 'Trúng thưởng', 'Khi vòng dừng ở ô thường: 4 nốt đi lên + lấp lánh, 0,85 s')}
+${row('jackpot', 'Trúng May Mắn', 'Khi dừng ở ô May Mắn: kèn nhanh + hợp âm ngân, 1,6 s')}
+</table>
+<p class="annot" style="margin:0">Tất cả âm thanh <b>tổng hợp bằng code</b> (<code>src/wheel-sound.mjs</code>), không dùng file của bên thứ ba nên không lo bản quyền. Xuất WAV 22 kHz mono, tổng ~${'${SIZE}'} KB.
+App phát bằng SoundPool (Android), AVAudioPlayer (iOS), WebAudio (web); tắt khi người chơi tắt "Âm thanh" trong Cài đặt, không phát khi điện thoại ở chế độ im lặng (iOS). Mỗi tiếng tách đi kèm rung nhẹ trên điện thoại; trúng May Mắn rung mạnh hơn.</p>
+</div></div>
+<script>
+${synth}
+const WEIGHTS = ${JSON.stringify(weights)}, NAMES = ${JSON.stringify(names)};
+let ctx, bufs = {}, angle = 0, busy = false;
+function audio() {
+  if (!ctx) {
+    ctx = new AudioContext({ sampleRate: SOUND_RATE });
+    for (const [k, f] of Object.entries(SOUNDS)) {
+      const d = f(SOUND_RATE); let peak = 0; for (const x of d) peak = Math.max(peak, Math.abs(x));
+      const b = ctx.createBuffer(1, d.length, SOUND_RATE), ch = b.getChannelData(0);
+      for (let i = 0; i < d.length; i++) ch[i] = d[i] / peak * SOUND_GAIN[k];
+      bufs[k] = b;
+    }
+  }
+  ctx.resume(); return ctx;
+}
+function play(k, at = 0) {
+  if (!document.getElementById('snd').checked) return;
+  const c = audio(), s = c.createBufferSource(); s.buffer = bufs[k]; s.connect(c.destination); s.start(c.currentTime + at / 1000);
+}
+document.querySelectorAll('[data-play]').forEach((b) => b.onclick = () => { audio(); play(b.dataset.play); });
+const disc = document.querySelector('.wheel .disc');
+document.getElementById('spin').onclick = () => {
+  if (busy) return; busy = true; audio();
+  const total = WEIGHTS.reduce((a, b) => a + b, 0); let r = Math.random() * total, idx = 0;
+  while ((r -= WEIGHTS[idx]) > 0) idx++;
+  const start = angle, target = -idx * 45, base = ((start % 360) + 360) % 360;
+  const delta = 5 * 360 + ((((target % 360) + 360) % 360 - base) + 360) % 360; // quay theo chiều kim đồng hồ, dừng đúng ô
+  const dur = 3000, t0 = performance.now();
+  document.getElementById('res').textContent = '';
+  play('spin_start');
+  tickSchedule(delta, dur).forEach((ms) => play('spin_tick', ms));
+  const ease = (x) => 1 - Math.pow(1 - x, 3);
+  (function step(now) {
+    const k = Math.min(1, (now - t0) / dur);
+    angle = start + ease(k) * delta;
+    disc.style.transform = 'rotate(' + angle + 'deg)';
+    if (k < 1) return requestAnimationFrame(step);
+    busy = false;
+    play(idx === ${SLOTS.length - 1} ? 'jackpot' : 'win');
+    document.getElementById('res').textContent = 'Trúng: ' + NAMES[idx];
+  })(t0);
+};
+</script></body></html>
+`;
+}
+
 function responsive(name, width, body) {
   return [`preview-${name}-${width}.html`, page(`Xem trước ${name} ${width}`, body, { dc: false, bg: '#7ad8ff' })];
 }
@@ -271,6 +355,10 @@ const files = [
   responsive('odds', 360, wheelScreen({ width: 360, height: 740, dim: true, overlay: oddsSheet() })),
   responsive('history', 360, wheelScreen({ width: 360, height: 740, state: 'ad', adUsed: 2, dim: true, overlay: historySheet() })),
 ];
+fs.mkdirSync(path.join(OUT, 'sounds'), { recursive: true });
+let size = 0;
+for (const [k, f] of Object.entries(SOUNDS)) { const w = toWav(f(SOUND_RATE), SOUND_RATE, SOUND_GAIN[k]); size += w.length; fs.writeFileSync(path.join(OUT, 'sounds', `${k}.wav`), w); }
+files.push(['LuckyWheelSound.html', soundDemo().replace('${SIZE}', String(Math.round(size / 1024)))]);
 for (const [name, html] of files) fs.writeFileSync(path.join(OUT, name), html);
 fs.copyFileSync(path.join(HERE, 'lucky-wheel.css'), path.join(OUT, 'lucky-wheel.css'));
 fs.copyFileSync(path.join(CE, 'a1.css'), path.join(OUT, 'a1.css'));

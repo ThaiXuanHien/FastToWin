@@ -35,23 +35,70 @@ export const ticketG = (w = 34) => {
   return `<g transform="translate(${-w / 2} ${-h / 2})"><path d="M3 0 H${w - 3} Q${w} 0 ${w} 3 V${h / 2 - n} A${n} ${n} 0 0 0 ${w} ${h / 2 + n} V${h - 3} Q${w} ${h} ${w - 3} ${h} H3 Q0 ${h} 0 ${h - 3} V${h / 2 + n} A${n} ${n} 0 0 0 0 ${h / 2 - n} V3 Q0 0 3 0 Z" fill="#ff5f96" stroke="#8a1f55" stroke-width="2.4"/><path d="M${w * 0.64} 4 V${h - 4}" stroke="#fff" stroke-width="2" stroke-dasharray="3 3"/></g>`;
 };
 
-/** Khung "May Mắn": vòng vàng, 4 cỏ bốn lá, sao, đá quý ở đỉnh. Lỗ giữa bán kính 0,39 (avatar 78%). */
-export function luckyFrameSvg(size = 148, { flat = false } = {}) {
-  const g = id('lf'), s = id('ls');
-  const clover = (x, y, rot, sc = 1) => `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${sc})">${[0, 90, 180, 270].map((a) => `<path transform="rotate(${a})" d="M0 0 C-14 -6 -14 -26 0 -20 C14 -26 14 -6 0 0 Z" fill="#3cc226" stroke="${L}" stroke-width="4" stroke-linejoin="round"/>`).join('')}<circle r="4" fill="#ffe066" stroke="${L}" stroke-width="2.5"/></g>`;
-  const sp = (x, y, r) => `<path transform="translate(${x} ${y})" d="${star(r, r * 0.38)}" fill="#fff6b0" stroke="${L}" stroke-width="2.5" stroke-linejoin="round"/>`;
+/**
+ * Khung "May Mắn" (bản 2): vòng vàng chạm nổi, dải đỏ có đèn như viền vòng quay, mào cỏ bốn lá ngọc lục bảo
+ * có cánh vàng, hai đồng xu vàng hai bên, cỏ bốn lá nhỏ quanh vòng, ruy băng "MAY MẮN".
+ * Lỗ giữa bán kính 200/512 (avatar 78%), giống cách app đặt avatar cho khung admin tải lên.
+ */
+export function luckyFrameSvg(size = 148) {
+  const g = id('fg'), gd = id('fd'), em = id('fe'), rd = id('fr'), sh = id('fs');
+  const C = 256, R = 216;
+  const pol = (deg, r) => [C + Math.cos((deg - 90) * Math.PI / 180) * r, C + Math.sin((deg - 90) * Math.PI / 180) * r];
+  const leaf = (sc = 1) => [0, 90, 180, 270].map((a) => `<path transform="rotate(${a})" d="M0 0 C${-15 * sc} ${-5 * sc} ${-17 * sc} ${-27 * sc} ${-3 * sc} ${-25 * sc} Q0 ${-30 * sc} ${3 * sc} ${-25 * sc} C${17 * sc} ${-27 * sc} ${15 * sc} ${-5 * sc} 0 0 Z" fill="url(#${em})" stroke="#0b4d24" stroke-width="${3.2 * sc}" stroke-linejoin="round"/>`).join('')
+    + `<circle r="${4.5 * sc}" fill="#ffe066" stroke="#7a3d00" stroke-width="${2 * sc}"/>`;
+  const clover = (deg, r, sc, rot = deg) => { const [x, y] = pol(deg, r); return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rot})">${leaf(sc)}</g>`; };
+  const sparkle = (x, y, r) => `<path transform="translate(${x} ${y})" d="M0 ${-r} Q${r * 0.18} ${-r * 0.18} ${r} 0 Q${r * 0.18} ${r * 0.18} 0 ${r} Q${-r * 0.18} ${r * 0.18} ${-r} 0 Q${-r * 0.18} ${-r * 0.18} 0 ${-r} Z" fill="#fff"/>`;
+  const coin = (deg) => { const [x, y] = pol(deg, R); return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="33" fill="#5a3200"/><circle r="29" fill="url(#${g})"/><circle r="21" fill="none" stroke="#b86a00" stroke-width="3"/><path d="${star(14, 6)}" fill="#fff4b0" stroke="#b86a00" stroke-width="2.5" stroke-linejoin="round"/><path d="M-20 -12 A23 23 0 0 1 -6 -22" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".8"/></g>`; };
+  const bulbs = Array.from({ length: 28 }, (_, i) => {
+    const deg = i * (360 / 28);
+    if ((deg > 330 || deg < 30) || (deg > 155 && deg < 205) || Math.abs(deg - 90) < 14 || Math.abs(deg - 270) < 14) return '';
+    const [x, y] = pol(deg, R);
+    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.6" fill="${i % 2 ? '#ffffff' : '#ffe066'}" stroke="#7a3d00" stroke-width="1.8"/>`;
+  }).join('');
+  // Cành lá vàng ôm theo vòng, từ mào xuống hai bên (nằm trên dải vàng, chỉ chĩa ra ngoài, không lấn vào lỗ avatar).
+  const goldLeaf = (x, y, rot, len) => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rot.toFixed(1)})"><path d="M0 0 C${-len * 0.3} ${-len * 0.25} ${-len * 0.28} ${-len * 0.8} 0 ${-len} C${len * 0.28} ${-len * 0.8} ${len * 0.3} ${-len * 0.25} 0 0 Z" fill="url(#${g})" stroke="#5a3200" stroke-width="4" stroke-linejoin="round"/><path d="M0 ${-len * 0.12} Q${len * 0.06} ${-len * 0.5} 0 ${-len * 0.85}" fill="none" stroke="#fff6c0" stroke-width="2.6" stroke-linecap="round" opacity=".85"/></g>`;
+  // Vòng nguyệt quế vàng: lá mọc từ dưới lên, chĩa về phía mào (side 1 = bên phải, -1 = bên trái).
+  const sprig = (from, to, step, side) => {
+    let out = '';
+    for (let d = to; d >= from; d -= step) {
+      const deg = side * d;
+      const [x, y] = pol(deg, R + 18), [x2, y2] = pol(deg - side * step / 2, R + 14);
+      out += goldLeaf(x2, y2, deg - side * 48, 44) + goldLeaf(x, y, deg - side * 72, 50);
+    }
+    return out;
+  };
   return `<svg viewBox="0 0 512 512" width="${size}" height="${size}" aria-hidden="true" style="display:block;overflow:visible">
-<defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1a0"/><stop offset=".45" stop-color="#ffc928"/><stop offset="1" stop-color="#e68a00"/></linearGradient>
-<linearGradient id="${s}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d6c2ff"/><stop offset="1" stop-color="#7a4dff"/></linearGradient></defs>
-<circle cx="256" cy="256" r="226" fill="none" stroke="${L}" stroke-width="66"/>
-<circle cx="256" cy="256" r="226" fill="none" stroke="url(#${g})" stroke-width="50"/>
-<circle cx="256" cy="256" r="226" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray="2 26" stroke-linecap="round" opacity=".9"/>
-<circle cx="256" cy="256" r="${flat ? 196 : 197}" fill="none" stroke="#7a4dff" stroke-width="10"/>
-${clover(256 - 160, 256 - 160, -45, 1.5)}${clover(256 + 160, 256 - 160, 45, 1.5)}${clover(256 - 160, 256 + 160, -135, 1.5)}${clover(256 + 160, 256 + 160, 135, 1.5)}
-${sp(256 - 226, 256, 18)}${sp(256 + 226, 256, 18)}
-<g transform="translate(256 44)"><path d="M-34 -14 L-18 -34 H18 L34 -14 L0 30 Z" fill="url(#${s})" stroke="${L}" stroke-width="7" stroke-linejoin="round"/><path d="M-18 -34 L-8 -14 L0 30 M18 -34 L8 -14 L0 30 M-34 -14 H34" fill="none" stroke="#fff" stroke-width="3" opacity=".7"/></g>
-<g transform="translate(256 476)"><path d="M-96 -24 H96 L82 0 L96 24 H-96 L-82 0 Z" fill="#ff4f5a" stroke="${L}" stroke-width="7" stroke-linejoin="round"/>
-<text y="10" text-anchor="middle" font-family="Baloo 2" font-weight="800" font-size="34" fill="#fff" stroke="#8a1a22" stroke-width="6" paint-order="stroke">MAY MẮN</text></g>
+<defs>
+<linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6c0"/><stop offset=".3" stop-color="#ffd84a"/><stop offset=".7" stop-color="#f0a500"/><stop offset="1" stop-color="#b86a00"/></linearGradient>
+<linearGradient id="${gd}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe680"/><stop offset=".5" stop-color="#e89a00"/><stop offset="1" stop-color="#ffd23f"/></linearGradient>
+<radialGradient id="${em}" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#d8ffc8"/><stop offset=".45" stop-color="#3cc226"/><stop offset="1" stop-color="#0f6b25"/></radialGradient>
+<linearGradient id="${rd}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0404a"/><stop offset="1" stop-color="#a8121f"/></linearGradient>
+<radialGradient id="${sh}" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff6b0" stop-opacity=".9"/><stop offset="1" stop-color="#fff6b0" stop-opacity="0"/></radialGradient>
+</defs>
+<circle cx="256" cy="60" r="90" fill="url(#${sh})"/>
+${sprig(16, 64, 12, 1)}${sprig(16, 64, 12, -1)}${sprig(118, 142, 12, 1)}${sprig(118, 142, 12, -1)}
+<circle cx="${C}" cy="${C}" r="${R}" fill="none" stroke="#5a3200" stroke-width="50"/>
+<circle cx="${C}" cy="${C}" r="${R}" fill="none" stroke="url(#${gd})" stroke-width="42"/>
+<circle cx="${C}" cy="${C}" r="${R + 17}" fill="none" stroke="#fff6c0" stroke-width="3" opacity=".8"/>
+<circle cx="${C}" cy="${C}" r="${R}" fill="none" stroke="#5a3200" stroke-width="17"/>
+<circle cx="${C}" cy="${C}" r="${R}" fill="none" stroke="url(#${rd})" stroke-width="12"/>
+<circle cx="${C}" cy="${C}" r="${R - 20}" fill="none" stroke="#a35a00" stroke-width="3"/>
+${bulbs}
+${clover(45, R + 4, 0.9)}${clover(135, R + 4, 0.9)}${clover(225, R + 4, 0.9)}${clover(315, R + 4, 0.9)}
+${coin(90)}${coin(270)}
+<g transform="translate(256 52) scale(1.25)"><path d="M0 -36 L40 -4 L26 36 H-26 L-40 -4 Z" fill="url(#${g})" stroke="#5a3200" stroke-width="6" stroke-linejoin="round"/>
+<path d="M0 -26 L30 -4 L19 29 H-19 L-30 -4 Z" fill="#fff4c0" opacity=".35"/>
+<g transform="translate(0 -4)">${leaf(1.35)}</g>
+<path d="M-14 -24 Q-6 -30 2 -28" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".8"/></g>
+${sparkle(256, 0, 12)}${sparkle(150, 40, 8)}${sparkle(364, 40, 8)}${sparkle(470, 250, 9)}${sparkle(42, 250, 9)}
+<g transform="translate(256 464)">
+<path d="M-150 -6 L-118 -24 L-118 26 L-150 34 L-136 14 Z" fill="#a8121f" stroke="#5a0a12" stroke-width="5" stroke-linejoin="round"/>
+<path d="M150 -6 L118 -24 L118 26 L150 34 L136 14 Z" fill="#a8121f" stroke="#5a0a12" stroke-width="5" stroke-linejoin="round"/>
+<path d="M-124 -26 Q0 -44 124 -26 L124 22 Q0 4 -124 22 Z" fill="url(#${rd})" stroke="#5a3200" stroke-width="6" stroke-linejoin="round"/>
+<path d="M-116 -18 Q0 -35 116 -18" fill="none" stroke="#ffd84a" stroke-width="3.5"/>
+<path d="M-116 14 Q0 -3 116 14" fill="none" stroke="#ffd84a" stroke-width="3.5"/>
+<text y="7" text-anchor="middle" font-family="Baloo 2" font-weight="800" font-size="36" fill="#fff" stroke="#7a0d18" stroke-width="7" paint-order="stroke" letter-spacing="1">MAY MẮN</text>
+</g>
 </svg>`;
 }
 
