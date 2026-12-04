@@ -41,7 +41,7 @@ Trung bình mỗi lượt ≈ 81 vàng, 11 XP, 0,3 lượt chơi, 0,13 Gem (chư
 7. **Tỉ lệ** hiện ngay trong app (bảng trượt), lấy từ cấu hình đang hiệu lực.
 8. **Web**: ô QC hiện "–" + dòng giải thích, không có nút xem QC.
 9. **Khung "May Mắn"** (vẽ lại theo phong cách khung Noel 2026): viền navy dày, màu phẳng tươi; vòng lá cỏ bốn lá (lớp sau tối, lớp trước sáng), chuỗi hạt vàng + đèn màu, đồng xu treo; trên đỉnh là cầu vồng hai đầu mây và vòng quay nhỏ (thay ngôi sao); túi tiền đỏ hai góc dưới (thay chuông), ruy băng đỏ "MAY MẮN". PNG 512×512 ≤ 256 KB, lỗ giữa giống khung Noel.
-10. **Âm thanh khi quay** (nghe ở `LuckyWheelSound.html`): mỗi lần kim qua vạch có tiếng tách, dày lúc đầu rồi thưa dần theo tốc độ vòng; dừng ở ô thường có nhạc trúng thưởng, ô May Mắn có kèn đồng và chuông lấp lánh. Tách kèm rung nhẹ trên điện thoại. Theo công tắc "Âm thanh" trong Cài đặt.
+10. **Âm thanh khi quay** (nghe ở `LuckyWheelSound.html`): mỗi lần kim qua vạch có tiếng tách, dày lúc đầu rồi thưa dần theo tốc độ vòng; dừng ở ô thường có nhạc trúng thưởng, ô May Mắn có tiếng kèn đồng. Tách kèm rung nhẹ trên điện thoại. Theo công tắc "Âm thanh" trong Cài đặt.
 
 ## Âm thanh
 
@@ -49,7 +49,7 @@ Trung bình mỗi lượt ≈ 81 vàng, 11 XP, 0,3 lượt chơi, 0,13 Gem (chư
 |---|---|---|---|
 | `spin_tick.wav` | Kim qua vạch giữa hai ô | 25 ms | nhỏ hơn các tiếng khác; bỏ tiếng nếu cách tiếng trước < 35 ms |
 | `win.wav` | Dừng ở ô thường, cùng lúc hiện hộp thoại | 0,85 s | 4 nốt Đô trưởng đi lên + lấp lánh |
-| `jackpot.wav` | Dừng ở ô May Mắn | 2 s | kèn đồng ta-ta-ta-taaa (Sol–Đô–Mi–Sol → Đô cao ngân) + hợp âm, chuông lấp lánh rơi, lớp “mưa vàng” nhẹ |
+| `jackpot.wav` | Dừng ở ô May Mắn | 1,9 s | chỉ kèn đồng: ta-ta-ta-taaa (Sol–Đô–Mi–Sol → Đô cao ngân) trên hợp âm Đô trưởng |
 
 Âm thanh tổng hợp hoàn toàn bằng code nên không phụ thuộc bản quyền bên thứ ba. App đóng gói WAV (hoặc OGG) trong `composeResources/files`,
 phát bằng SoundPool (Android), AVAudioPlayer (iOS, theo chế độ im lặng của máy), WebAudio (web). Hiện `GameFeedback` chỉ phát tiếng hệ thống,

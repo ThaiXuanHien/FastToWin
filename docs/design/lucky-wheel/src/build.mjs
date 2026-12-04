@@ -284,7 +284,7 @@ table{border-collapse:collapse}td{padding:8px 10px;border-bottom:2px dashed var(
 <table>
 ${row('spin_tick', 'Tách', 'Mỗi lần kim qua vạch giữa hai ô; dày lúc đầu, thưa dần khi vòng chậm lại (tối thiểu cách 35 ms)')}
 ${row('win', 'Trúng thưởng', 'Khi vòng dừng ở ô thường: 4 nốt đi lên + lấp lánh, 0,85 s')}
-${row('jackpot', 'Trúng May Mắn', 'Khi dừng ở ô May Mắn: kèn đồng ta-ta-ta-taaa + chuông lấp lánh, 2 s')}
+${row('jackpot', 'Trúng May Mắn', 'Khi dừng ở ô May Mắn: kèn đồng ta-ta-ta-taaa rồi ngân, 1,9 s')}
 </table>
 <p class="annot" style="margin:0">Tất cả âm thanh <b>tổng hợp bằng code</b> (<code>src/wheel-sound.mjs</code>), không dùng file của bên thứ ba nên không lo bản quyền. Xuất WAV 22 kHz mono, tổng ~${'${SIZE}'} KB.
 App phát bằng SoundPool (Android), AVAudioPlayer (iOS), WebAudio (web); tắt khi người chơi tắt "Âm thanh" trong Cài đặt, không phát khi điện thoại ở chế độ im lặng (iOS). Mỗi tiếng tách đi kèm rung nhẹ trên điện thoại; trúng May Mắn rung mạnh hơn.</p>

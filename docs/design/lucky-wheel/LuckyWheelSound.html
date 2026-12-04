@@ -98,9 +98,9 @@ table{border-collapse:collapse}td{padding:8px 10px;border-bottom:2px dashed var(
 <table>
 <tr><td><button class="btn w sm" data-play="spin_tick"><span class="ms" aria-hidden="true" style="font-size:20px">volume_up</span>Nghe</button></td><td><b>Tách</b></td><td class="small muted">Mỗi lần kim qua vạch giữa hai ô; dày lúc đầu, thưa dần khi vòng chậm lại (tối thiểu cách 35 ms)</td><td class="small"><code>sounds/spin_tick.wav</code></td></tr>
 <tr><td><button class="btn w sm" data-play="win"><span class="ms" aria-hidden="true" style="font-size:20px">volume_up</span>Nghe</button></td><td><b>Trúng thưởng</b></td><td class="small muted">Khi vòng dừng ở ô thường: 4 nốt đi lên + lấp lánh, 0,85 s</td><td class="small"><code>sounds/win.wav</code></td></tr>
-<tr><td><button class="btn w sm" data-play="jackpot"><span class="ms" aria-hidden="true" style="font-size:20px">volume_up</span>Nghe</button></td><td><b>Trúng May Mắn</b></td><td class="small muted">Khi dừng ở ô May Mắn: kèn đồng ta-ta-ta-taaa + chuông lấp lánh, 2 s</td><td class="small"><code>sounds/jackpot.wav</code></td></tr>
+<tr><td><button class="btn w sm" data-play="jackpot"><span class="ms" aria-hidden="true" style="font-size:20px">volume_up</span>Nghe</button></td><td><b>Trúng May Mắn</b></td><td class="small muted">Khi dừng ở ô May Mắn: kèn đồng ta-ta-ta-taaa rồi ngân, 1,9 s</td><td class="small"><code>sounds/jackpot.wav</code></td></tr>
 </table>
-<p class="annot" style="margin:0">Tất cả âm thanh <b>tổng hợp bằng code</b> (<code>src/wheel-sound.mjs</code>), không dùng file của bên thứ ba nên không lo bản quyền. Xuất WAV 22 kHz mono, tổng ~128 KB.
+<p class="annot" style="margin:0">Tất cả âm thanh <b>tổng hợp bằng code</b> (<code>src/wheel-sound.mjs</code>), không dùng file của bên thứ ba nên không lo bản quyền. Xuất WAV 22 kHz mono, tổng ~120 KB.
 App phát bằng SoundPool (Android), AVAudioPlayer (iOS), WebAudio (web); tắt khi người chơi tắt "Âm thanh" trong Cài đặt, không phát khi điện thoại ở chế độ im lặng (iOS). Mỗi tiếng tách đi kèm rung nhẹ trên điện thoại; trúng May Mắn rung mạnh hơn.</p>
 </div></div>
 <script>
@@ -169,33 +169,14 @@ function brass(out, sr, at, n, len, v) {
     out[s0 + i] += v * a * x;
   }
 }
-/** Chuông lấp lánh: sóng sin + bồi âm không hoà âm, tắt nhanh. */
-function bell(out, sr, at, n, v) {
-  const f = note(n), s0 = Math.round(at * sr), m = Math.round(0.7 * sr);
-  for (let i = 0; i < m && s0 + i < out.length; i++) {
-    const t = i / sr;
-    out[s0 + i] += v * Math.exp(-t / 0.22) * (Math.sin(2 * Math.PI * f * t) + 0.35 * Math.sin(2 * Math.PI * f * 2.76 * t) * Math.exp(-t / 0.08));
-  }
-}
-
-/**
- * Trúng May Mắn (~2 s): kèn đồng "ta-ta-ta-taaa" (Sol–Đô–Mi–Sol → Đô cao ngân) trên nền hợp âm Đô trưởng,
- * chuông lấp lánh rơi xuống và một lớp "xèo" nhẹ như mưa vàng.
- */
+/** Trúng May Mắn (~1,9 s): chỉ kèn đồng "ta-ta-ta-taaa" (Sol–Đô–Mi–Sol → Đô cao ngân) trên nền hợp âm Đô trưởng. */
 function jackpot(sr = SOUND_RATE) {
-  const dur = 2.1, out = new Float32Array(Math.round(sr * dur));
+  const out = new Float32Array(Math.round(sr * 1.9));
   [[0, 67], [0.11, 72], [0.22, 76]].forEach(([at, n]) => brass(out, sr, at, n, 0.13, 0.22));
   brass(out, sr, 0.33, 79, 0.2, 0.24);
   brass(out, sr, 0.55, 84, 1.3, 0.26);
   [72, 76, 79].forEach((n) => brass(out, sr, 0.55, n, 1.3, 0.1));
   brass(out, sr, 0.55, 60, 1.3, 0.12);
-  [108, 103, 100, 96, 103, 100, 96, 91].forEach((n, i) => bell(out, sr, 0.6 + i * 0.09, n, 0.07));
-  const r = rng(23); let hp = 0, prev = 0;
-  for (let i = Math.round(0.55 * sr); i < out.length; i++) {
-    const t = i / sr - 0.55, x = r();
-    hp = 0.9 * (hp + x - prev); prev = x;
-    out[i] += 0.035 * hp * Math.exp(-t / 0.5) * Math.min(1, t / 0.05);
-  }
   return out;
 }
 
