@@ -17,6 +17,8 @@ import com.hienthai.fastowin.server.cardevents.cardEventAdminRoutes
 import com.hienthai.fastowin.server.titles.TitleSource
 import com.hienthai.fastowin.server.titles.titleRoutes
 import com.hienthai.fastowin.server.cardevents.cardEventRoutes
+import com.hienthai.fastowin.server.luckywheel.luckyWheelAdminRoutes
+import com.hienthai.fastowin.server.luckywheel.luckyWheelRoutes
 import com.hienthai.fastowin.server.announcements.AnnouncementService
 import com.hienthai.fastowin.server.announcements.AnnouncementPushDelivery
 import com.hienthai.fastowin.server.announcements.UnavailableAnnouncementRepository
@@ -150,6 +152,9 @@ fun Application.gameModule(
     cardEventService: com.hienthai.fastowin.server.cardevents.CardEventService = com.hienthai.fastowin.server.cardevents.CardEventService(null),
     cardEventAdminService: com.hienthai.fastowin.server.cardevents.CardEventAdminService =
         com.hienthai.fastowin.server.cardevents.CardEventAdminService(null, adminService),
+    luckyWheelService: com.hienthai.fastowin.server.luckywheel.LuckyWheelService = com.hienthai.fastowin.server.luckywheel.LuckyWheelService(null),
+    luckyWheelAdminService: com.hienthai.fastowin.server.luckywheel.LuckyWheelAdminService =
+        com.hienthai.fastowin.server.luckywheel.LuckyWheelAdminService(null, adminService),
     clanRaceService: ClanRaceService = ClanRaceService(null, adminService),
     clanRaceSettlement: ClanRaceSettlement? = null,
     clanRaceDelivery: ClanRaceDelivery? = null,
@@ -267,6 +272,8 @@ fun Application.gameModule(
     routing { rewardEventRoutes(rewardEventService, adminService != null) }
     routing { cardEventRoutes(cardEventService, authService) }
     if (adminService != null) routing { cardEventAdminRoutes(cardEventAdminService) }
+    routing { luckyWheelRoutes(luckyWheelService, authService) }
+    if (adminService != null) routing { luckyWheelAdminRoutes(luckyWheelAdminService) }
     routing { announcementRoutes(announcementService, authService, adminService != null) }
     if (adminService != null) maintenanceService?.let { service -> routing { maintenanceRoutes(service) } }
     if (giftDeliveryEnabled) startGiftDelivery(giftService)

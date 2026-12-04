@@ -23,7 +23,7 @@ fun Route.adMobRoutes(service: AdMobService?, auth: AuthenticationService, limit
         call.adMobLimit(limiter, "admob-prepare-user", user, policies.adMobPreparePerPlayer)
         val configured = service ?: throw AdMobUnavailable()
         val body = call.adMobBody()
-        call.respond(configured.prepare(user, body.requestId, body.platform))
+        call.respond(configured.prepare(user, body.requestId, body.platform, body.purpose))
     } }
     get("/api/rewarded-ads/sessions/{id}") { call.adMobResponse {
         call.adMobLimit(limiter, "admob-status-ip", call.request.origin.remoteHost, policies.adMobStatusPerIp)
@@ -86,6 +86,7 @@ private suspend fun ApplicationCall.adMobResponse(block: suspend () -> Unit) {
     catch (e: AdMobHttpError) { error(e.status, e.code) }
     catch (_: AdMobInvalidRequest) { error(HttpStatusCode.BadRequest, "INVALID_REQUEST") }
     catch (_: AdMobTooManySessions) { error(HttpStatusCode.TooManyRequests, "RATE_LIMITED") }
+    catch (_: AdMobLuckyWheelLimit) { error(HttpStatusCode.Conflict, "LUCKY_WHEEL_AD_LIMIT") }
     catch (_: AdMobUnavailable) { error(HttpStatusCode.ServiceUnavailable, "UNAVAILABLE") }
     catch (_: SQLException) { error(HttpStatusCode.ServiceUnavailable, "STORAGE_UNAVAILABLE") }
 }

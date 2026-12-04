@@ -14,7 +14,8 @@ data class AdMobSession(
     val id: String, val userId: String, val requestId: String, val customData: String,
     val adUnitId: String, val createdAt: Long, val expiresAt: Long,
     val transactionId: String? = null, val eventAt: Long? = null,
-    val provider: RewardedAdProvider = RewardedAdProvider.ADMOB_ANDROID
+    val provider: RewardedAdProvider = RewardedAdProvider.ADMOB_ANDROID,
+    val purpose: RewardedAdPurpose = RewardedAdPurpose.PLAY_QUOTA
 ) {
     fun accepts(event: VerifiedAdMobEvent): Boolean =
         (event.adUnit == adUnitId || event.adUnit == adUnitId.substringAfter('/')) &&
@@ -23,10 +24,15 @@ data class AdMobSession(
 interface AdMobRepository {
     suspend fun findByCustomData(customData: String?): AdMobSession?
     suspend fun findRequest(userId: String, requestId: String): AdMobSession?
+    /** A LUCKY_WHEEL session is refused with [AdMobLuckyWheelLimit] when the wheel is off or today's ad spins are used. */
     suspend fun prepare(userId: String, requestId: String, unit: String, now: Long,
-        provider: RewardedAdProvider = RewardedAdProvider.ADMOB_ANDROID): AdMobSession
+        provider: RewardedAdProvider = RewardedAdProvider.ADMOB_ANDROID,
+        purpose: RewardedAdPurpose = RewardedAdPurpose.PLAY_QUOTA): AdMobSession
     suspend fun find(userId: String, id: String): AdMobSession?
-    /** Session outcome and quota grant commit together. Duplicate session/transaction never credits again. */
+    /**
+     * Session outcome and its reward (play quota, or one lucky wheel spin credit) commit together.
+     * Duplicate session/transaction never credits again.
+     */
     suspend fun accept(event: VerifiedAdMobEvent, now: Long): AdMobSession?
 }
 internal fun newAdMobNonce(): String = ByteArray(32).also { SecureRandom().nextBytes(it) }
@@ -43,8 +49,10 @@ class InMemoryAdMobRepository(private val quota: PlayQuotaRepository) : AdMobRep
     override suspend fun findRequest(userId: String, requestId: String) = mutex.withLock {
         sessions.values.find { it.userId == userId && it.requestId == requestId }
     }
-    override suspend fun prepare(userId: String, requestId: String, unit: String, now: Long, provider: RewardedAdProvider) = mutex.withLock {
+    override suspend fun prepare(userId: String, requestId: String, unit: String, now: Long, provider: RewardedAdProvider, purpose: RewardedAdPurpose) = mutex.withLock {
         sessions.values.find { it.userId == userId && it.requestId == requestId }?.let { return@withLock it }
+        // The lucky wheel needs the database; local in-memory runs only pay play quota.
+        if (purpose != RewardedAdPurpose.PLAY_QUOTA) throw AdMobLuckyWheelLimit()
         if (sessions.values.count { it.userId == userId && it.transactionId == null && it.expiresAt > now } >= 3) throw AdMobTooManySessions()
         val session = AdMobSession(newAdMobNonce(), userId, requestId, newAdMobNonce(), unit, now, now + SHOW_WINDOW, provider = provider)
         sessions[session.id] = session; session
@@ -69,7 +77,8 @@ class AdMobRewardedAdVerifier(private val repository: AdMobRepository) : Rewarde
     override suspend fun verify(userId: String, provider: RewardedAdProvider, providerTransactionId: String, proof: String): VerifiedRewardedAd? {
         if (provider !in ADMOB_PROVIDERS || proof.length !in 1..128) return null
         val session = repository.find(userId, proof) ?: return null
-        if (session.provider != provider) return null
+        // Only play-quota ads can be redeemed as play quota; a lucky wheel ad already paid a spin credit.
+        if (session.provider != provider || session.purpose != RewardedAdPurpose.PLAY_QUOTA) return null
         val transactionId = session.transactionId ?: return null
         if (transactionId != providerTransactionId) return null
         return VerifiedRewardedAd(provider, providerTransactionId, proof)
