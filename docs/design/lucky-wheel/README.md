@@ -8,7 +8,7 @@ Board `.dc.html` cùng định dạng với `docs/design/card-events`; ảnh `.p
 | `LuckyWheelSpin.dc.html` / `.png` | Trang chủ có nút Vòng quay · Còn lượt miễn phí · Đang quay · Hết miễn phí còn QC · Đã xem QC có 1 lượt · Hết lượt hôm nay |
 | `LuckyWheelResult.dc.html` / `.png` | Vòng 8 ô + chú thích · Khung/danh hiệu "May Mắn" · Trúng thưởng thường · Trúng May Mắn · May Mắn đã có (đổi Gem) · Tỉ lệ · Lịch sử · Web không có QC |
 | `LuckyWheelSound.html` | **Trang nghe thử**: bấm QUAY THỬ để xem vòng quay kèm âm thanh, hoặc nghe riêng từng tiếng |
-| `sounds/` | 3 file WAV xuất từ `src/wheel-sound.mjs`: `spin_tick`, `win`, `jackpot` |
+| `sounds/` | 3 file WAV xuất từ `src/wheel-sound.mjs`: `spin_tick`, `win`, `jackpot_a`, `jackpot_b`, `jackpot_c` (3 bản May Mắn để chọn) |
 | `screenshots/` | Điện thoại 360dp (nhỏ nhất) và 430dp, tablet 768, desktop web 1280 |
 | `preview-*.html` | Trang co giãn dùng để chụp `screenshots/` |
 | `src/` | `wheel-art.mjs` (hình vector vòng quay, khung), `wheel-sound.mjs` (tổng hợp âm thanh), `lucky-wheel.css`, `build.mjs` |
@@ -41,7 +41,7 @@ Trung bình mỗi lượt ≈ 81 vàng, 11 XP, 0,3 lượt chơi, 0,13 Gem (chư
 7. **Tỉ lệ** hiện ngay trong app (bảng trượt), lấy từ cấu hình đang hiệu lực.
 8. **Web**: ô QC hiện "–" + dòng giải thích, không có nút xem QC.
 9. **Khung "May Mắn"** (vẽ lại theo phong cách khung Noel 2026): viền navy dày, màu phẳng tươi; vòng lá cỏ bốn lá (lớp sau tối, lớp trước sáng), chuỗi hạt vàng + đèn màu, đồng xu treo; trên đỉnh là cầu vồng hai đầu mây và vòng quay nhỏ (thay ngôi sao); túi tiền đỏ hai góc dưới (thay chuông), ruy băng đỏ "MAY MẮN". PNG 512×512 ≤ 256 KB, lỗ giữa giống khung Noel.
-10. **Âm thanh khi quay** (nghe ở `LuckyWheelSound.html`): mỗi lần kim qua vạch có tiếng tách, dày lúc đầu rồi thưa dần theo tốc độ vòng; dừng ở ô thường có nhạc trúng thưởng, ô May Mắn có tiếng kèn đồng. Tách kèm rung nhẹ trên điện thoại. Theo công tắc "Âm thanh" trong Cài đặt.
+10. **Âm thanh khi quay** (nghe ở `LuckyWheelSound.html`): mỗi lần kim qua vạch có tiếng tách, dày lúc đầu rồi thưa dần theo tốc độ vòng; dừng ở ô thường có nhạc trúng thưởng, ô May Mắn có bản nhạc riêng (đang chọn 1 trong 3). Tách kèm rung nhẹ trên điện thoại. Theo công tắc "Âm thanh" trong Cài đặt.
 
 ## Âm thanh
 
@@ -49,7 +49,7 @@ Trung bình mỗi lượt ≈ 81 vàng, 11 XP, 0,3 lượt chơi, 0,13 Gem (chư
 |---|---|---|---|
 | `spin_tick.wav` | Kim qua vạch giữa hai ô | 25 ms | nhỏ hơn các tiếng khác; bỏ tiếng nếu cách tiếng trước < 35 ms |
 | `win.wav` | Dừng ở ô thường, cùng lúc hiện hộp thoại | 0,85 s | 4 nốt Đô trưởng đi lên + lấp lánh |
-| `jackpot.wav` | Dừng ở ô May Mắn | 1,9 s | chỉ kèn đồng: ta-ta-ta-taaa (Sol–Đô–Mi–Sol → Đô cao ngân) trên hợp âm Đô trưởng |
+| `jackpot_a/b/c.wav` | Dừng ở ô May Mắn | ~2 s | **chờ chọn 1 trong 3**: A · Hộp nhạc (giai điệu ngũ cung trong trẻo) · B · 8-bit (rải hợp âm rồi đa-đa-đaaa) · C · Mưa xu (đồng xu leng keng rồi ting lớn) |
 
 Âm thanh tổng hợp hoàn toàn bằng code nên không phụ thuộc bản quyền bên thứ ba. App đóng gói WAV (hoặc OGG) trong `composeResources/files`,
 phát bằng SoundPool (Android), AVAudioPlayer (iOS, theo chế độ im lặng của máy), WebAudio (web). Hiện `GameFeedback` chỉ phát tiếng hệ thống,
