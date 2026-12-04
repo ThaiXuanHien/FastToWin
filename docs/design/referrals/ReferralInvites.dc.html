@@ -55,7 +55,7 @@
 <div style="position:absolute;left:20px;right:20px;top:96px;display:flex;flex-direction:column;gap:14px">
 <section class="card pad" aria-label="Nhập mã mời" style="display:flex;flex-direction:column;gap:12px;border-color:var(--b2)">
 <div class="row2"><span class="ico b" aria-hidden="true"><span class="ms">confirmation_number</span></span><div style="flex:1"><div class="h3">Bạn được mời chơi?</div><div class="sub">Nhập mã để kết bạn và nhận 300 <span class="coin" style="width:14px;height:14px;vertical-align:-2px"></span> sau 3 trận</div></div></div>
-<div class="row2"><div class="inp sub"><span class="ms" style="font-size:18px">key</span> Nhập mã mời</div><button class="btn b" style="width:104px">Nhận</button></div>
+<div class="row2"><div class="inp sub" style="height:52px;min-height:52px;padding:0 14px"><span class="ms" style="font-size:18px">key</span> Nhập mã mời</div><button class="btn b" style="width:104px">Nhận</button></div>
 <div class="small muted" style="font-weight:700"><span class="ms" style="font-size:16px;vertical-align:-3px">schedule</span> Còn 6 ngày để nhập mã</div>
 </section>
 <section class="card pad" aria-label="Mời bạn chơi" style="display:flex;flex-direction:column;gap:12px">
@@ -82,7 +82,7 @@
 <section class="card pad" aria-label="Đã nhận quà người mới" style="display:flex;gap:12px;align-items:center">
 <span class="ico g" aria-hidden="true"><span class="ms">check_circle</span></span><div style="flex:1"><div class="h3">Đã nhận 300 <span class="coin" style="width:18px;height:18px;vertical-align:-3px"></span></div><div class="sub">Quà mời từ Khoa · thẻ ẩn sau 7 ngày</div></div>
 </section>
-<p class="cap2">Tài khoản khách: nút "Tạo tài khoản" thay cho "Xác minh email"; 3 trận đã chơi vẫn được tính.</p>
+<p class="cap2">Chỉ tài khoản email (không còn tài khoản khách). Đủ 3 trận mà chưa xác minh: quà được giữ, nhận ngay khi xác minh.</p>
 </div></main></div>
 
 <!-- 4. Popup nhập mã thành công -->
@@ -95,9 +95,9 @@
 <section class="card pad" style="display:flex;flex-direction:column;gap:12px;text-align:center">
 <div class="h3" style="font-size:20px">Khoa mời bạn chơi FastToWin</div>
 <p class="body" style="margin:0">Cài app, nhập mã dưới đây ở màn Bạn bè trong 7 ngày đầu. Chơi 3 trận để nhận 300 <span class="coin" style="width:16px;height:16px;vertical-align:-3px"></span></p>
-<div class="row2" style="border:3px dashed #b9d2ee;border-radius:16px;padding:8px 8px 8px 14px;text-align:left"><div style="flex:1"><div class="small muted" style="font-weight:700">Mã mời</div><div class="code">KHOA2026AB</div></div><span class="btn sm w"><span class="ms" style="font-size:18px">content_copy</span>Chép</span></div>
-<span class="store"><span class="ms" style="font-size:30px">shop</span><span>Tải trên<b>Google Play</b></span></span>
-<span class="store"><span class="ms" style="font-size:30px">phone_iphone</span><span>Tải trên<b>App Store</b></span></span>
+<div class="row2" style="border:3px dashed #b9d2ee;border-radius:16px;padding:8px 8px 8px 14px;text-align:left"><div style="flex:1;min-width:0"><div class="small muted" style="font-weight:700">Mã mời</div><div class="code" style="font-size:24px;letter-spacing:2px">KHOA2026AB</div></div><span class="btn sm w" style="flex:none;padding:0 14px;gap:6px;white-space:nowrap"><span class="ms" style="font-size:18px">content_copy</span>Chép</span></div>
+<span class="store"><span class="ms" style="font-size:30px">shop</span><b>Google Play</b></span>
+<span class="store"><span class="ms" style="font-size:30px">phone_iphone</span><b>App Store</b></span>
 <button class="btn b full"><span class="lbl">CHƠI TRÊN WEB</span></button>
 </section>
 <p class="cap2">Đã cài app: nút "Mở trong app" (fasttowin://invite/…) thay cho hai nút tải. Android tự điền mã qua Play Install Referrer.</p>
