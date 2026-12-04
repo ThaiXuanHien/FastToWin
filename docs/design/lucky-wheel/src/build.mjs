@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SLOTS, wheelSvg, luckyFrameSvg, miniWheelSvg, slotIconSvg, L } from './wheel-art.mjs';
 import { noelBannerSvg } from '../../card-events/src/noel-art.mjs';
-import { SOUNDS, SOUND_GAIN, SOUND_RATE, JACKPOT_OPTIONS, toWav, tickSchedule } from './wheel-sound.mjs';
+import { SOUNDS, SOUND_GAIN, SOUND_RATE, toWav, tickSchedule } from './wheel-sound.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.resolve(HERE, '..');
@@ -285,8 +285,7 @@ table{border-collapse:collapse}td{padding:8px 10px;border-bottom:2px dashed var(
 <table>
 ${row('spin_tick', 'Tách', 'Mỗi lần kim qua vạch giữa hai ô; dày lúc đầu, thưa dần khi vòng chậm lại (tối thiểu cách 35 ms)')}
 ${row('win', 'Trúng thưởng', 'Khi vòng dừng ở ô thường: 4 nốt đi lên + lấp lánh, 0,85 s')}
-<tr><td colspan="4" style="padding-top:16px"><b class="h3">Trúng May Mắn · chọn 1 trong 3 bản</b><br><span class="small muted">Tích chọn một bản: vòng quay thử (và nút "Quay thử ra May Mắn") sẽ phát bản đó khi trúng.</span></td></tr>
-${JACKPOT_OPTIONS.map(([k, label, desc], i) => `<tr><td><button class="btn w sm" data-play="${k}">${ms('volume_up', 'font-size:20px')}Nghe</button></td><td><label class="row" style="gap:6px"><input type="radio" name="jp" value="${k}"${i ? '' : ' checked'}><b>${label}</b></label></td><td class="small muted">${desc}</td><td class="small"><code>sounds/${k}.wav</code></td></tr>`).join('\n')}
+${row('jackpot', 'Trúng May Mắn', 'Khi dừng ở ô May Mắn: hộp nhạc, giai điệu ngũ cung trong trẻo, 2 s')}
 </table>
 <p class="annot" style="margin:0">Tất cả âm thanh <b>tổng hợp bằng code</b> (<code>src/wheel-sound.mjs</code>), không dùng file của bên thứ ba nên không lo bản quyền. Xuất WAV 22 kHz mono, tổng ~${'${SIZE}'} KB.
 App phát bằng SoundPool (Android), AVAudioPlayer (iOS), WebAudio (web); tắt khi người chơi tắt "Âm thanh" trong Cài đặt, không phát khi điện thoại ở chế độ im lặng (iOS). Mỗi tiếng tách đi kèm rung nhẹ trên điện thoại; trúng May Mắn rung mạnh hơn.</p>
@@ -330,7 +329,7 @@ function spin(force) {
     disc.style.transform = 'rotate(' + angle + 'deg)';
     if (k < 1) return requestAnimationFrame(step);
     busy = false;
-    play(idx === ${SLOTS.length - 1} ? document.querySelector('input[name=jp]:checked').value : 'win');
+    play(idx === ${SLOTS.length - 1} ? 'jackpot' : 'win');
     document.getElementById('res').textContent = 'Trúng: ' + NAMES[idx];
   })(t0);
 }

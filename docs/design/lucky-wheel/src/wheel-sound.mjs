@@ -59,55 +59,14 @@ function musicBoxNote(out, sr, at, n, v, d = 0.5) {
     out[s0 + i] += v * a * (Math.sin(2 * Math.PI * f * t) + 0.3 * Math.sin(4 * Math.PI * f * t) * Math.exp(-t / 0.12) + 0.12 * Math.sin(6 * Math.PI * f * t) * Math.exp(-t / 0.05));
   }
 }
-/** Nốt 8-bit: sóng vuông độ rộng 25%, có thể rung khi ngân. */
-function chipNote(out, sr, at, n, len, v, vib = false) {
-  const f = note(n), s0 = Math.round(at * sr), m = Math.round(len * sr);
-  let ph = 0;
-  for (let i = 0; i < m && s0 + i < out.length; i++) {
-    const t = i / sr;
-    ph += (f * (vib && t > 0.12 ? 1 + 0.012 * Math.sin(2 * Math.PI * 6 * t) : 1)) / sr;
-    const sq = (ph % 1) < 0.25 ? 1 : -0.33;
-    const a = Math.min(1, t / 0.004) * (t > len - 0.03 ? Math.max(0, (len - t) / 0.03) : 1) * (len > 0.3 ? Math.exp(-t / 1.2) : 1);
-    out[s0 + i] += v * a * sq;
-  }
-}
-/** Tiếng đồng xu "ting": hai tần số cao không hoà âm, tắt nhanh. */
-function coinDing(out, sr, at, n, v, d = 0.16) {
-  const f = note(n), s0 = Math.round(at * sr), m = Math.round(d * 5 * sr);
-  for (let i = 0; i < m && s0 + i < out.length; i++) {
-    const t = i / sr, a = Math.min(1, t / 0.002) * Math.exp(-t / d);
-    out[s0 + i] += v * a * (Math.sin(2 * Math.PI * f * t) + 0.6 * Math.sin(2 * Math.PI * f * 1.5 * t) * (t < 0.06 ? 1 : Math.exp(-(t - 0.06) / 0.05)));
-  }
-}
 
-/** May Mắn A · Hộp nhạc (~2 s): giai điệu ngũ cung vui, trong trẻo, một nhạc cụ. */
-export function jackpotMusicBox(sr = SOUND_RATE) {
+/** Trúng May Mắn · Hộp nhạc (~2 s): giai điệu ngũ cung vui, trong trẻo, một nhạc cụ (chủ dự án chọn 04/12). */
+export function jackpot(sr = SOUND_RATE) {
   const out = new Float32Array(Math.round(sr * 2.2));
   const mel = [[0, 88], [0.13, 91], [0.26, 93], [0.39, 96], [0.58, 93], [0.71, 96], [0.84, 100, 0.9]];
   mel.forEach(([at, n, d]) => musicBoxNote(out, sr, at, n, 0.3, d ?? 0.45));
   [[0.84, 84], [0.84, 79], [0.84, 76]].forEach(([at, n]) => musicBoxNote(out, sr, at, n, 0.16, 0.9));
   [[0, 72], [0.39, 76], [0.58, 77]].forEach(([at, n]) => musicBoxNote(out, sr, at, n, 0.12, 0.5));
-  return out;
-}
-
-/** May Mắn B · 8-bit (~1,8 s): rải hợp âm thật nhanh rồi "đa-đa-đaaa" kiểu game điện tử. */
-export function jackpotChiptune(sr = SOUND_RATE) {
-  const out = new Float32Array(Math.round(sr * 1.85));
-  [72, 76, 79, 84, 88, 91].forEach((n, i) => chipNote(out, sr, i * 0.05, n, 0.05, 0.16));
-  chipNote(out, sr, 0.36, 91, 0.12, 0.18); chipNote(out, sr, 0.5, 91, 0.12, 0.18);
-  chipNote(out, sr, 0.64, 96, 1.1, 0.2, true);
-  chipNote(out, sr, 0.36, 67, 0.12, 0.1); chipNote(out, sr, 0.5, 67, 0.12, 0.1);
-  chipNote(out, sr, 0.64, 72, 1.1, 0.1);
-  return out;
-}
-
-/** May Mắn C · Mưa xu (~1,9 s): đồng xu rơi leng keng dồn dập rồi một tiếng "ting" lớn. */
-export function jackpotCoins(sr = SOUND_RATE) {
-  const out = new Float32Array(Math.round(sr * 1.9));
-  const pitches = [95, 98, 96, 100, 97, 99, 101, 98, 100, 103, 101, 104];
-  let at = 0;
-  pitches.forEach((n, i) => { coinDing(out, sr, at, n, 0.2, 0.09); at += Math.max(0.045, 0.11 - i * 0.006); });
-  [96, 100, 103].forEach((n) => coinDing(out, sr, at + 0.05, n, 0.22, 0.32));
   return out;
 }
 
@@ -148,8 +107,6 @@ export function toWav(samples, sr = SOUND_RATE, gain = 0.9) {
   return new Uint8Array(buf);
 }
 
-export const SOUNDS = { spin_tick: tick, win, jackpot_a: jackpotMusicBox, jackpot_b: jackpotChiptune, jackpot_c: jackpotCoins };
+export const SOUNDS = { spin_tick: tick, win, jackpot };
 /** Độ lớn tương đối (đỉnh sau chuẩn hoá): tiếng tách nhỏ để không át nhạc. */
-export const SOUND_GAIN = { spin_tick: 0.45, win: 0.8, jackpot_a: 0.9, jackpot_b: 0.75, jackpot_c: 0.85 };
-/** Các bản nhạc May Mắn để chủ dự án chọn một. */
-export const JACKPOT_OPTIONS = [['jackpot_a', 'A · Hộp nhạc', 'giai điệu ngũ cung trong trẻo, 2 s'], ['jackpot_b', 'B · 8-bit', 'rải hợp âm nhanh rồi đa-đa-đaaa kiểu game điện tử, 1,8 s'], ['jackpot_c', 'C · Mưa xu', 'đồng xu rơi leng keng dồn dập rồi ting lớn, 1,9 s']];
+export const SOUND_GAIN = { spin_tick: 0.45, win: 0.8, jackpot: 0.9 };
