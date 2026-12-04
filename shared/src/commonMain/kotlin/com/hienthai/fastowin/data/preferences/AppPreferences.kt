@@ -57,7 +57,11 @@ data class AppPreferences(
     val pushOptInPromptCount: Int = 0,
     val pushOptInLastPromptMillis: Long = 0L,
     /** Card event grants whose flip animation was already shown (see CardEventController). */
-    val seenCardGrants: List<String> = emptyList()
+    val seenCardGrants: List<String> = emptyList(),
+    /** Invite code from a link or the install referrer, kept until the server took or refused it (#187). */
+    val pendingReferralCode: String? = null,
+    /** Accounts that opened Friends while their invite-code window was open: no more red dot. */
+    val referralPromptSeenUsers: List<String> = emptyList()
 )
 
 interface AppPreferencesStore {

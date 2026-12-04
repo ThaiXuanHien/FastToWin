@@ -656,6 +656,8 @@ internal fun FastToWinBottomBar(
     unclaimedGiftCount: Long = 0,
     /** Số yêu cầu vào bang đang chờ (chỉ bang chủ): huy hiệu đỏ trên tab Bang. */
     clanJoinRequestCount: Int = 0,
+    /** Chấm đỏ ở tab Tôi khi còn hạn nhập mã mời mà chưa mở màn Bạn bè (#187). */
+    accountDot: Boolean = LocalReferralAccountDot.current,
     onHome: () -> Unit,
     onRooms: () -> Unit,
     onLeaderboard: () -> Unit,
@@ -728,7 +730,9 @@ internal fun FastToWinBottomBar(
                 Icons.Rounded.Person,
                 selected == MainTab.ACCOUNT,
                 onAccount,
-                Modifier.weight(1f)
+                Modifier.weight(1f),
+                dot = accountDot,
+                badgeDescription = if (accountDot) localized(TextKey.ReferralBadgeDescription) else null
             )
         }
     }
@@ -744,7 +748,8 @@ private fun BottomBarItem(
     modifier: Modifier = Modifier,
     giftBadgeCount: Long = 0,
     raised: Boolean = false,
-    badgeDescription: String? = null
+    badgeDescription: String? = null,
+    dot: Boolean = false
 ) {
     val giftDescription = badgeDescription ?: if (giftBadgeCount > 0) localized(TextKey.GiftUnclaimedCount, "count" to giftBadgeCount) else null
     Column(
@@ -806,6 +811,8 @@ private fun BottomBarItem(
                     Icon(icon, contentDescription = null, tint = A1Palette.Line, modifier = Modifier.size(26.dp))
                 }
                 HomeCountBadge(giftBadgeCount, Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-6).dp))
+                if (dot && giftBadgeCount <= 0) ReferralDot(
+                    Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp).testTag("bottom_tab:${tab.name.lowercase()}_dot"))
             }
         }
         Text(

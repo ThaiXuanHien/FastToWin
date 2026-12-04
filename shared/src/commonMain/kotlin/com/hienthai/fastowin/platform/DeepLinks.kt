@@ -30,7 +30,7 @@ object AppDeepLinkRouter {
                 mutableCardEventRequested.value = true
                 true
             }
-            else -> RoomDeepLinkRouter.openUri(uri) || ChallengeDeepLinkRouter.openUri(uri)
+            else -> RoomDeepLinkRouter.openUri(uri) || ChallengeDeepLinkRouter.openUri(uri) || ReferralDeepLinkRouter.openUri(uri)
         }
 
     internal fun consumeNotificationInboxRequest(): Boolean =
@@ -38,6 +38,37 @@ object AppDeepLinkRouter {
 
     internal fun consumeCardEventRequest(): Boolean =
         mutableCardEventRequested.compareAndSet(expect = true, update = false)
+}
+
+/**
+ * Invite links (issue #187): `fasttowin://invite/CODE`, the web link, or Google Play's install
+ * referrer `invite_CODE`. The code waits here until the referral controller of a signed-in
+ * account takes it; it also asks the app to open the Friends screen.
+ */
+object ReferralDeepLinkRouter {
+    private val mutablePendingCode = MutableStateFlow<String?>(null)
+    internal val pendingCode: StateFlow<String?> = mutablePendingCode.asStateFlow()
+    private val mutableFriendsRequested = MutableStateFlow(false)
+    internal val friendsRequested: StateFlow<Boolean> = mutableFriendsRequested.asStateFlow()
+
+    fun openUri(uri: String): Boolean {
+        val code = com.hienthai.fastowin.protocol.parseReferralLink(uri) ?: return false
+        mutablePendingCode.value = code
+        mutableFriendsRequested.value = true
+        return true
+    }
+
+    /** Google Play install referrer: keeps the code without opening any screen. */
+    fun offerInstallReferrer(referrer: String) {
+        com.hienthai.fastowin.protocol.parseReferralLink(referrer)?.let { mutablePendingCode.value = it }
+    }
+
+    internal fun consumeCode(code: String) {
+        if (mutablePendingCode.value == code) mutablePendingCode.value = null
+    }
+
+    internal fun consumeFriendsRequest(): Boolean =
+        mutableFriendsRequested.compareAndSet(expect = true, update = false)
 }
 
 object RoomDeepLinkRouter {

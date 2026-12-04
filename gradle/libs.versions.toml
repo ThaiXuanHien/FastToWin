@@ -1,4 +1,5 @@
 [versions]
+installReferrer = "2.2"
 agp = "9.1.0"
 coreKtx = "1.19.0"
 fragment = "1.9.1"
@@ -36,6 +37,7 @@ lettuce = "7.9.0.RELEASE"
 awsS3 = "2.55.14"
 
 [libraries]
+android-installreferrer = { group = "com.android.installreferrer", name = "installreferrer", version.ref = "installReferrer" }
 lettuce = { group = "io.lettuce", name = "lettuce-core", version.ref = "lettuce" }
 aws-s3 = { group = "software.amazon.awssdk", name = "s3", version.ref = "awsS3" }
 aws-url-connection = { group = "software.amazon.awssdk", name = "url-connection-client", version.ref = "awsS3" }

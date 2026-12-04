@@ -54,6 +54,15 @@
 		file_server
 	}
 
+	# Link mời bạn (#187): trang tĩnh hiện mã và nút tải app, không phải SPA của game.
+	@invite path_regexp invite ^/invite/[A-Za-z0-9]{6,12}/?$
+	handle @invite {
+		root * /srv
+		rewrite * /invite/index.html
+		header Cache-Control "no-cache"
+		file_server
+	}
+
 	# Seller declarations must never fall through to the game SPA.
 	handle /app-ads.txt {
 		root * /srv

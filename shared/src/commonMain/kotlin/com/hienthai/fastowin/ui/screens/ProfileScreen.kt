@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -277,6 +278,10 @@ fun ProfileScreen(
     onOpenFriends: (() -> Unit)? = null,
     /** Số lời mời kết bạn/mời phòng đang chờ (huy hiệu ở mục "Bạn bè"). */
     friendBadgeCount: Int = 0,
+    /** Dòng phụ của mục "Bạn bè" khi đang có việc mời bạn (#187), vd. "Nhập mã mời · còn 6 ngày". */
+    friendsSubtitle: String? = null,
+    /** Chấm đỏ ở mục "Bạn bè" khi còn hạn nhập mã mời mà chưa mở màn Bạn bè. */
+    friendsDot: Boolean = false,
     /** Mở Lịch sử mùa, Hộp quà, Cửa hàng từ danh sách "Hoạt động" (null thì ẩn mục). */
     onOpenSeasonHistory: (() -> Unit)? = null,
     onOpenGifts: (() -> Unit)? = null,
@@ -586,7 +591,8 @@ fun ProfileScreen(
             }
             if (!isExternalProfile && onOpenFriends != null) {
                 add(ProfileMenuItem("profile_section_friends", Icons.Rounded.Group, localized(TextKey.Friends),
-                    ProfileTile.BLUE, badge = friendBadgeCount.toLong(), onClick = onOpenFriends))
+                    ProfileTile.BLUE, subtitle = friendsSubtitle, badge = friendBadgeCount.toLong(), dot = friendsDot,
+                    onClick = onOpenFriends))
             }
             if (!isExternalProfile && onOpenGifts != null) {
                 add(ProfileMenuItem("profile_section_gifts", Icons.Rounded.CardGiftcard, localized(TextKey.HomeGifts),
@@ -863,6 +869,8 @@ private class ProfileMenuItem(
     val subtitle: String? = null,
     val badge: Long = 0,
     val showChevron: Boolean = true,
+    /** Chấm đỏ góc ô icon, cho việc chờ làm không đếm được (vd. nhập mã mời). */
+    val dot: Boolean = false,
     val onClick: () -> Unit
 )
 
@@ -888,7 +896,8 @@ private fun ProfileMenuCard(items: List<ProfileMenuItem>) {
 
 @Composable
 private fun ProfileMenuRow(item: ProfileMenuItem, showDivider: Boolean) {
-    val badgeDescription = if (item.badge > 0) localized(TextKey.BadgeNewCount, "count" to item.badge) else null
+    val badgeDescription = if (item.badge > 0) localized(TextKey.BadgeNewCount, "count" to item.badge)
+        else if (item.dot) localized(TextKey.ReferralBadgeDescription) else null
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -918,6 +927,7 @@ private fun ProfileMenuRow(item: ProfileMenuItem, showDivider: Boolean) {
             contentAlignment = Alignment.Center
         ) {
             Icon(item.icon, contentDescription = null, tint = item.tile.icon, modifier = Modifier.size(24.dp))
+            if (item.dot) ReferralDot(Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-6).dp).testTag("${item.tag}_dot"))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
@@ -1216,6 +1226,7 @@ internal fun walletSourceTextKey(sourceType: String): TextKey = when (sourceType
     "CLAN_QUEST" -> TextKey.ClanMissionSource
     "CLAN_WEEKLY_RACE" -> TextKey.ClanRaceWalletSource
     "CARD_EVENT" -> TextKey.CardEventWalletSource
+    "REFERRAL" -> TextKey.ReferralWalletSource
     "COSMETIC_PURCHASE" -> TextKey.CosmeticPurchaseSource
     "TOURNAMENT_ENTRY" -> TextKey.TournamentEntrySource
     "TOURNAMENT_PRIZE" -> TextKey.TournamentPrizeSource

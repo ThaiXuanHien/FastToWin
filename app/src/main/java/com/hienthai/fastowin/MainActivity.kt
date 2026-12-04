@@ -32,6 +32,7 @@ class MainActivity : ComponentActivity() {
         }
         val pushBridge = AndroidPushBridge(this)
         intent?.let(::handleLaunchIntent)
+        InstallReferrerInvite.readOnce(applicationContext)
         val adMode = BuildConfig.ADMOB_MODE.takeIf { it.isNotEmpty() }
             ?.let { value -> RewardedAdMode.entries.firstOrNull { it.name.equals(value, ignoreCase = true) } }
             ?: if (BuildConfig.DEBUG && BuildConfig.APP_ENV == "dev") RewardedAdMode.SIMULATED else RewardedAdMode.DISABLED

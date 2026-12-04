@@ -182,6 +182,7 @@ fun main() {
                 cardEventAdminService = com.hienthai.fastowin.server.cardevents.CardEventAdminService(database?.cardEventRepository, adminService),
                 luckyWheelService = com.hienthai.fastowin.server.luckywheel.LuckyWheelService(database?.luckyWheelRepository),
                 luckyWheelAdminService = com.hienthai.fastowin.server.luckywheel.LuckyWheelAdminService(database?.luckyWheelRepository, adminService),
+                referralService = com.hienthai.fastowin.server.referrals.ReferralService(database?.referralRepository, adminService),
                 clanRaceService = com.hienthai.fastowin.server.clanrace.ClanRaceService(database?.clanRaceRepository, adminService),
                 clanRaceSettlement = database?.clanRaceRepository?.let { com.hienthai.fastowin.server.clanrace.ClanRaceSettlement(it) },
                 clanRaceDelivery = database?.clanRaceRepository?.let { com.hienthai.fastowin.server.clanrace.ClanRaceDelivery(it) },
