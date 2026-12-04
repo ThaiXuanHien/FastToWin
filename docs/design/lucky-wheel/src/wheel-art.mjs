@@ -36,69 +36,110 @@ export const ticketG = (w = 34) => {
 };
 
 /**
- * Khung "May Mắn" (bản 2): vòng vàng chạm nổi, dải đỏ có đèn như viền vòng quay, mào cỏ bốn lá ngọc lục bảo
- * có cánh vàng, hai đồng xu vàng hai bên, cỏ bốn lá nhỏ quanh vòng, ruy băng "MAY MẮN".
- * Lỗ giữa bán kính 200/512 (avatar 78%), giống cách app đặt avatar cho khung admin tải lên.
+ * Khung "May Mắn" (bản 3, cùng phong cách khung Noel 2026): viền navy dày, màu phẳng tươi, vòng lá cỏ bốn lá,
+ * chuỗi hạt vàng + đèn màu, đồng xu treo, cầu vồng + vòng quay nhỏ trên đỉnh, móng ngựa vàng hai bên,
+ * túi tiền vàng hai góc dưới, ruy băng đỏ "MAY MẮN". Lỗ giữa giống khung Noel (vòng hạt bán kính 186/512).
  */
 export function luckyFrameSvg(size = 148) {
-  const g = id('fg'), gd = id('fd'), em = id('fe'), rd = id('fr'), sh = id('fs');
-  const C = 256, R = 216;
-  const pol = (deg, r) => [C + Math.cos((deg - 90) * Math.PI / 180) * r, C + Math.sin((deg - 90) * Math.PI / 180) * r];
-  const leaf = (sc = 1) => [0, 90, 180, 270].map((a) => `<path transform="rotate(${a})" d="M0 0 C${-15 * sc} ${-5 * sc} ${-17 * sc} ${-27 * sc} ${-3 * sc} ${-25 * sc} Q0 ${-30 * sc} ${3 * sc} ${-25 * sc} C${17 * sc} ${-27 * sc} ${15 * sc} ${-5 * sc} 0 0 Z" fill="url(#${em})" stroke="#0b4d24" stroke-width="${3.2 * sc}" stroke-linejoin="round"/>`).join('')
-    + `<circle r="${4.5 * sc}" fill="#ffe066" stroke="#7a3d00" stroke-width="${2 * sc}"/>`;
-  const clover = (deg, r, sc, rot = deg) => { const [x, y] = pol(deg, r); return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rot})">${leaf(sc)}</g>`; };
-  const sparkle = (x, y, r) => `<path transform="translate(${x} ${y})" d="M0 ${-r} Q${r * 0.18} ${-r * 0.18} ${r} 0 Q${r * 0.18} ${r * 0.18} 0 ${r} Q${-r * 0.18} ${r * 0.18} ${-r} 0 Q${-r * 0.18} ${-r * 0.18} 0 ${-r} Z" fill="#fff"/>`;
-  const coin = (deg) => { const [x, y] = pol(deg, R); return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="33" fill="#5a3200"/><circle r="29" fill="url(#${g})"/><circle r="21" fill="none" stroke="#b86a00" stroke-width="3"/><path d="${star(14, 6)}" fill="#fff4b0" stroke="#b86a00" stroke-width="2.5" stroke-linejoin="round"/><path d="M-20 -12 A23 23 0 0 1 -6 -22" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".8"/></g>`; };
-  const bulbs = Array.from({ length: 28 }, (_, i) => {
-    const deg = i * (360 / 28);
-    if ((deg > 330 || deg < 30) || (deg > 155 && deg < 205) || Math.abs(deg - 90) < 14 || Math.abs(deg - 270) < 14) return '';
-    const [x, y] = pol(deg, R);
-    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.6" fill="${i % 2 ? '#ffffff' : '#ffe066'}" stroke="#7a3d00" stroke-width="1.8"/>`;
-  }).join('');
-  // Cành lá vàng ôm theo vòng, từ mào xuống hai bên (nằm trên dải vàng, chỉ chĩa ra ngoài, không lấn vào lỗ avatar).
-  const goldLeaf = (x, y, rot, len) => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rot.toFixed(1)})"><path d="M0 0 C${-len * 0.3} ${-len * 0.25} ${-len * 0.28} ${-len * 0.8} 0 ${-len} C${len * 0.28} ${-len * 0.8} ${len * 0.3} ${-len * 0.25} 0 0 Z" fill="url(#${g})" stroke="#5a3200" stroke-width="4" stroke-linejoin="round"/><path d="M0 ${-len * 0.12} Q${len * 0.06} ${-len * 0.5} 0 ${-len * 0.85}" fill="none" stroke="#fff6c0" stroke-width="2.6" stroke-linecap="round" opacity=".85"/></g>`;
-  // Vòng nguyệt quế vàng: lá mọc từ dưới lên, chĩa về phía mào (side 1 = bên phải, -1 = bên trái).
-  const sprig = (from, to, step, side) => {
-    let out = '';
-    for (let d = to; d >= from; d -= step) {
-      const deg = side * d;
-      const [x, y] = pol(deg, R + 18), [x2, y2] = pol(deg - side * step / 2, R + 14);
-      out += goldLeaf(x2, y2, deg - side * 48, 44) + goldLeaf(x, y, deg - side * 72, 50);
-    }
-    return out;
+  const C = 256;
+  const pt = (deg, r) => [C + Math.sin((deg * Math.PI) / 180) * r, C - Math.cos((deg * Math.PI) / 180) * r];
+  const f = (n) => n.toFixed(1);
+  const heart = 'M0 0 C-5 -6 -17 -9 -17 -20 C-17 -29 -6 -31 0 -23 C6 -31 17 -29 17 -20 C17 -9 5 -6 0 0 Z';
+  const clover = (deg, r, tilt, light, s = 1, four = false) => {
+    const [x, y] = pt(deg, r);
+    const leaves = (four ? [0, 90, 180, 270] : [-62, 0, 62, 180]).map((a, i) => four || i < 3
+      ? `<path transform="rotate(${a})" d="${heart}" fill="url(#${light ? 'lfLeafL' : 'lfLeafD'})" stroke="${L}" stroke-width="4" stroke-linejoin="round"/>`
+      : `<path d="M0 0 Q4 14 -2 26" fill="none" stroke="${L}" stroke-width="7" stroke-linecap="round"/><path d="M0 0 Q4 14 -2 26" fill="none" stroke="#2f9e44" stroke-width="3.5" stroke-linecap="round"/>`).join('');
+    const shine = `<path d="M-9 -22 Q-11 -16 -7 -11" stroke="#fff" stroke-width="2.6" stroke-linecap="round" fill="none" opacity="${light ? '.6' : '.3'}"/>`;
+    return `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(deg + tilt)}) scale(${s})">${leaves}${shine}<circle r="3.4" fill="${light ? '#c9f7b8' : '#4fc64a'}" stroke="${L}" stroke-width="2"/></g>`;
   };
-  return `<svg viewBox="0 0 512 512" width="${size}" height="${size}" aria-hidden="true" style="display:block;overflow:visible">
+  let back = '', front = '';
+  for (let d = -130; d <= 130; d += 13) back += clover(d + 180, 226, 50, false, 0.95);
+  for (let d = -124; d <= 124; d += 13) front += clover(d + 180, 210, -40, true, 0.84);
+  const coin = (deg, r = 238) => {
+    const [x, y] = pt(deg, r);
+    return `<g transform="translate(${f(x)} ${f(y)})"><path d="M0 -30 L0 -16" stroke="${L}" stroke-width="3"/><circle r="17" fill="url(#lfGold)" stroke="${L}" stroke-width="4.5"/><circle r="11" fill="none" stroke="#d98a00" stroke-width="2.5"/><path d="${star(7, 3)}" fill="#fff6c2" stroke="#a36b00" stroke-width="1.6" stroke-linejoin="round"/><circle cx="-7" cy="-7" r="3.2" fill="#fff" opacity=".9"/></g>`;
+  };
+  const beads = Array.from({ length: 36 }, (_, i) => {
+    const [x, y] = pt(i * 10 + 5, 186);
+    return `<circle cx="${f(x)}" cy="${f(y)}" r="3.2" fill="#fff8d6" stroke="#a36b00" stroke-width="1.2"/>`;
+  }).join('');
+  const lights = Array.from({ length: 10 }, (_, i) => {
+    const [x, y] = pt(70 + i * 24.4, 200);
+    const c = ['#ffe066', '#6ab8ff', '#ff8a7a', '#b48cff', '#8cf35c'][i % 5];
+    return `<circle cx="${f(x)}" cy="${f(y)}" r="9" fill="${c}" opacity=".35"/><circle cx="${f(x)}" cy="${f(y)}" r="5.5" fill="${c}" stroke="${L}" stroke-width="2.5"/><circle cx="${f(x - 1.6)}" cy="${f(y - 1.6)}" r="1.6" fill="#fff"/>`;
+  }).join('');
+  const arc = (r, a0, a1) => { const [x1, y1] = pt(a0, r), [x2, y2] = pt(a1, r); return `M${f(x1)} ${f(y1)} A${r} ${r} 0 0 1 ${f(x2)} ${f(y2)}`; };
+  // Cầu vồng ôm đỉnh vòng, hai đầu là mây.
+  const bands = ['#ff4f5a', '#ff9f0a', '#ffe066', '#3cc226', '#2a7de0', '#7a4dff'];
+  const rainbow = `<path d="${arc(222, -56, 56)}" fill="none" stroke="${L}" stroke-width="50" stroke-linecap="butt"/>`
+    + bands.map((c, i) => `<path d="${arc(242 - i * 8, -56, 56)}" fill="none" stroke="${c}" stroke-width="8.4"/>`).join('')
+    + `<path d="${arc(244, -56, 56)}" fill="none" stroke="#fff" stroke-width="2.5" opacity=".7"/>`;
+  const cloud = (deg) => {
+    const [x, y] = pt(deg, 222);
+    const lumps = [[-20, 6, 16], [0, -6, 20], [20, 6, 16], [0, 12, 15]];
+    return `<g transform="translate(${f(x)} ${f(y)})">${lumps.map(([dx, dy, r]) => `<circle cx="${dx}" cy="${dy}" r="${r}" fill="#fff" stroke="${L}" stroke-width="5"/>`).join('')}${lumps.map(([dx, dy, r]) => `<circle cx="${dx}" cy="${dy}" r="${r - 2.5}" fill="#fff"/>`).join('')}<path d="M-14 -4 Q-6 -16 6 -14" stroke="#dbe9fb" stroke-width="4" fill="none" stroke-linecap="round"/></g>`;
+  };
+  // Vòng quay nhỏ trên đỉnh thay ngôi sao Noel.
+  const segCols = ['#ffd84a', '#8ccaff', '#9cf07a', '#ffb3cf', '#ffffff', '#ffb057', '#6fe3c8', '#7a4dff'];
+  const topWheel = (() => {
+    const r = 34;
+    const segs = segCols.map((c, i) => {
+      const a0 = (i * 45 - 22.5) * Math.PI / 180, a1 = (i * 45 + 22.5) * Math.PI / 180;
+      return `<path d="M0 0 L${f(Math.sin(a0) * r)} ${f(-Math.cos(a0) * r)} A${r} ${r} 0 0 1 ${f(Math.sin(a1) * r)} ${f(-Math.cos(a1) * r)} Z" fill="${c}" stroke="${L}" stroke-width="2.5"/>`;
+    }).join('');
+    const bulbs = Array.from({ length: 8 }, (_, i) => { const a = (i * 45 + 22.5) * Math.PI / 180; return `<circle cx="${f(Math.sin(a) * 40)}" cy="${f(-Math.cos(a) * 40)}" r="3" fill="${i % 2 ? '#fff' : '#ffe066'}" stroke="#7a3d00" stroke-width="1.3"/>`; }).join('');
+    return `<g transform="translate(256 50)"><circle r="70" fill="url(#lfHalo)"/>
+<g stroke="#ffe066" stroke-width="5" stroke-linecap="round"><path d="M-58 -30 L-48 -24 M58 -30 L48 -24 M-66 4 H-54 M66 4 H54"/></g>
+<circle r="46" fill="${L}"/><circle r="43" fill="#ff4f5a"/>${bulbs}${segs}
+<circle r="9" fill="url(#lfGold)" stroke="${L}" stroke-width="3.5"/><path d="${star(5, 2.2)}" fill="#fff" />
+<path d="M-11 -54 H11 L0 -36 Z" fill="#ff4f5a" stroke="${L}" stroke-width="4.5" stroke-linejoin="round"/></g>`;
+  })();
+  const glints = [[96, 70, 9], [416, 80, 8], [30, 252, 8], [482, 236, 9], [64, 392, 7], [450, 396, 7]].map(([x, y, r]) =>
+    `<path transform="translate(${x} ${y})" d="M0 ${-r} Q${r * 0.2} ${-r * 0.2} ${r} 0 Q${r * 0.2} ${r * 0.2} 0 ${r} Q${-r * 0.2} ${r * 0.2} ${-r} 0 Q${-r * 0.2} ${-r * 0.2} 0 ${-r} Z" fill="#fff"/>`).join('');
+  // Móng ngựa vàng hai bên (thay kẹo gậy), miệng hướng lên để "giữ may mắn".
+  const horseshoe = (x, y, rot) => {
+    const p = 'M-22 -18 L-22 6 A22 22 0 0 0 22 6 L22 -18';
+    const nails = [[-22, -6], [-17, 18], [0, 28], [17, 18], [22, -6]].map(([nx, ny]) => `<circle cx="${nx}" cy="${ny}" r="2.6" fill="#a36b00"/>`).join('');
+    return `<g transform="translate(${x} ${y}) rotate(${rot})"><path d="${p}" fill="none" stroke="${L}" stroke-width="20" stroke-linecap="round"/><path d="${p}" fill="none" stroke="url(#lfGold)" stroke-width="12" stroke-linecap="round"/>${nails}<path d="M-22 -14 L-22 2" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".8"/></g>`;
+  };
+  // Túi tiền vàng hai góc dưới (thay chuông).
+  const bag = (x, y, rot) => `<g transform="translate(${x} ${y}) rotate(${rot})"><path d="M-12 -26 Q0 -20 12 -26 L8 -14 Q30 -4 30 16 Q30 38 0 38 Q-30 38 -30 16 Q-30 -4 -8 -14 Z" fill="url(#lfBag)" stroke="${L}" stroke-width="5" stroke-linejoin="round"/>
+<path d="M-12 -14 Q0 -9 12 -14" stroke="#c81e2c" stroke-width="5" fill="none" stroke-linecap="round"/>
+<circle cy="14" r="11" fill="url(#lfGold)" stroke="${L}" stroke-width="3.5"/><path transform="translate(0 14)" d="${star(5.5, 2.4)}" fill="#fff6c2"/>
+<path d="M-20 2 Q-23 14 -18 26" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none" opacity=".7"/></g>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="${size}" height="${size}" aria-hidden="true" style="display:block;overflow:visible">
 <defs>
-<linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6c0"/><stop offset=".3" stop-color="#ffd84a"/><stop offset=".7" stop-color="#f0a500"/><stop offset="1" stop-color="#b86a00"/></linearGradient>
-<linearGradient id="${gd}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe680"/><stop offset=".5" stop-color="#e89a00"/><stop offset="1" stop-color="#ffd23f"/></linearGradient>
-<radialGradient id="${em}" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#d8ffc8"/><stop offset=".45" stop-color="#3cc226"/><stop offset="1" stop-color="#0f6b25"/></radialGradient>
-<linearGradient id="${rd}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0404a"/><stop offset="1" stop-color="#a8121f"/></linearGradient>
-<radialGradient id="${sh}" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff6b0" stop-opacity=".9"/><stop offset="1" stop-color="#fff6b0" stop-opacity="0"/></radialGradient>
+<linearGradient id="lfGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6c2"/><stop offset=".45" stop-color="#ffc928"/><stop offset="1" stop-color="#d98a00"/></linearGradient>
+<linearGradient id="lfRing" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3a6"/><stop offset=".5" stop-color="#f0b400"/><stop offset="1" stop-color="#ffe066"/></linearGradient>
+<linearGradient id="lfRed" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a7a"/><stop offset=".55" stop-color="#ff4f5a"/><stop offset="1" stop-color="#d42a38"/></linearGradient>
+<linearGradient id="lfBag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a7a"/><stop offset="1" stop-color="#d42a38"/></linearGradient>
+<linearGradient id="lfLeafL" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9cf08f"/><stop offset=".5" stop-color="#3cc226"/><stop offset="1" stop-color="#27962f"/></linearGradient>
+<linearGradient id="lfLeafD" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4fc64a"/><stop offset="1" stop-color="#1f7a2a"/></linearGradient>
+<radialGradient id="lfHalo" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff5b0"/><stop offset=".6" stop-color="#ffe066" stop-opacity=".5"/><stop offset="1" stop-color="#ffe066" stop-opacity="0"/></radialGradient>
 </defs>
-<circle cx="256" cy="60" r="90" fill="url(#${sh})"/>
-${sprig(16, 64, 12, 1)}${sprig(16, 64, 12, -1)}${sprig(118, 142, 12, 1)}${sprig(118, 142, 12, -1)}
-<circle cx="${C}" cy="${C}" r="${R}" fill="none" stroke="#5a3200" stroke-width="50"/>
-<circle cx="${C}" cy="${C}" r="${R}" fill="none" stroke="url(#${gd})" stroke-width="42"/>
-<circle cx="${C}" cy="${C}" r="${R + 17}" fill="none" stroke="#fff6c0" stroke-width="3" opacity=".8"/>
-<circle cx="${C}" cy="${C}" r="${R}" fill="none" stroke="#5a3200" stroke-width="17"/>
-<circle cx="${C}" cy="${C}" r="${R}" fill="none" stroke="url(#${rd})" stroke-width="12"/>
-<circle cx="${C}" cy="${C}" r="${R - 20}" fill="none" stroke="#a35a00" stroke-width="3"/>
-${bulbs}
-${clover(45, R + 4, 0.9)}${clover(135, R + 4, 0.9)}${clover(225, R + 4, 0.9)}${clover(315, R + 4, 0.9)}
-${coin(90)}${coin(270)}
-<g transform="translate(256 52) scale(1.25)"><path d="M0 -36 L40 -4 L26 36 H-26 L-40 -4 Z" fill="url(#${g})" stroke="#5a3200" stroke-width="6" stroke-linejoin="round"/>
-<path d="M0 -26 L30 -4 L19 29 H-19 L-30 -4 Z" fill="#fff4c0" opacity=".35"/>
-<g transform="translate(0 -4)">${leaf(1.35)}</g>
-<path d="M-14 -24 Q-6 -30 2 -28" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".8"/></g>
-${sparkle(256, 0, 12)}${sparkle(150, 40, 8)}${sparkle(364, 40, 8)}${sparkle(470, 250, 9)}${sparkle(42, 250, 9)}
-<g transform="translate(256 464)">
-<path d="M-150 -6 L-118 -24 L-118 26 L-150 34 L-136 14 Z" fill="#a8121f" stroke="#5a0a12" stroke-width="5" stroke-linejoin="round"/>
-<path d="M150 -6 L118 -24 L118 26 L150 34 L136 14 Z" fill="#a8121f" stroke="#5a0a12" stroke-width="5" stroke-linejoin="round"/>
-<path d="M-124 -26 Q0 -44 124 -26 L124 22 Q0 4 -124 22 Z" fill="url(#${rd})" stroke="#5a3200" stroke-width="6" stroke-linejoin="round"/>
-<path d="M-116 -18 Q0 -35 116 -18" fill="none" stroke="#ffd84a" stroke-width="3.5"/>
-<path d="M-116 14 Q0 -3 116 14" fill="none" stroke="#ffd84a" stroke-width="3.5"/>
-<text y="7" text-anchor="middle" font-family="Baloo 2" font-weight="800" font-size="36" fill="#fff" stroke="#7a0d18" stroke-width="7" paint-order="stroke" letter-spacing="1">MAY MẮN</text>
-</g>
+<circle cx="256" cy="256" r="212" fill="none" stroke="${L}" stroke-width="54"/>
+<circle cx="256" cy="256" r="212" fill="none" stroke="#1f7a2a" stroke-width="44"/>
+<circle cx="256" cy="256" r="226" fill="none" stroke="#2f9e44" stroke-width="10" opacity=".8"/>
+${back}
+${front}
+<circle cx="256" cy="256" r="186" fill="none" stroke="${L}" stroke-width="16"/>
+<circle cx="256" cy="256" r="186" fill="none" stroke="url(#lfRing)" stroke-width="9"/>
+${beads}
+${lights}
+${clover(84, 214, 20, true, 1.05, true)}${clover(276, 214, -20, true, 1.05, true)}
+${coin(116)}${coin(244)}${coin(150, 240)}${coin(210, 240)}
+${rainbow}
+${cloud(-58)}${cloud(58)}
+${topWheel}
+${horseshoe(36, 312, -16)}${horseshoe(476, 312, 16)}
+<path d="M156 446 L90 446 L108 473 L90 500 L156 500 Z" fill="#d42a38" stroke="${L}" stroke-width="5" stroke-linejoin="round"/>
+<path d="M356 446 L422 446 L404 473 L422 500 L356 500 Z" fill="#d42a38" stroke="${L}" stroke-width="5" stroke-linejoin="round"/>
+<path d="M136 486 L154 500 L154 486 Z M376 486 L358 500 L358 486 Z" fill="#8a1a22" stroke="${L}" stroke-width="4" stroke-linejoin="round"/>
+${bag(90, 392, 14)}${bag(422, 392, -14)}
+<path d="M136 432 Q256 421 376 432 L376 488 Q256 477 136 488 Z" fill="url(#lfRed)" stroke="${L}" stroke-width="6" stroke-linejoin="round"/>
+<text x="256" y="467" text-anchor="middle" font-family="'Baloo 2',system-ui,sans-serif" font-weight="800" font-size="37" fill="#fff" stroke="#8a1a22" stroke-width="8" stroke-linejoin="round" paint-order="stroke" letter-spacing="1">MAY MẮN</text>
+${glints}
 </svg>`;
 }
 
@@ -133,7 +174,7 @@ export function wheelSvg({ size = 320, rotation = 0, win = -1, blur = false, spi
     const text = jp ? '#fff' : INK;
     const strokeT = jp ? '#3a1a8a' : '#fff';
     const flip = i >= 3 && i <= 5;
-    const lab = `<text y="${-rIn + 38}"${flip ? ` transform="rotate(180 0 ${-rIn + 29})"` : ''} text-anchor="middle" font-family="Baloo 2" font-weight="800" font-size="${jp ? 21 : s.label.length > 4 ? 22 : 26}" fill="${text}" stroke="${strokeT}" stroke-width="5" paint-order="stroke" letter-spacing="0">${s.label}</text>`;
+    const lab = `<text y="${-rIn + 38}"${flip ? ` transform="rotate(180 0 ${-rIn + 29})"` : ''} text-anchor="middle" font-family="Baloo 2" font-weight="800" font-size="${jp ? 17 : s.label.length > 4 ? 22 : 26}" fill="${text}" stroke="${strokeT}" stroke-width="5" paint-order="stroke" letter-spacing="0">${s.label}</text>`;
     const ic = `<g transform="translate(0 ${-rIn + 82})">${iconFor(s, jp ? 1.25 : 1.15)}</g>`;
     const hi = i === win ? `<path d="M${c} ${c} L${p(a0, rIn)} A${rIn} ${rIn} 0 0 1 ${p(a1, rIn)} Z" fill="#fff6b0" opacity=".55"/>` : '';
     return `<path d="M${c} ${c} L${p(a0, rIn)} A${rIn} ${rIn} 0 0 1 ${p(a1, rIn)} Z" fill="${fill}" stroke="${L}" stroke-width="4" stroke-linejoin="round"/>${hi}
