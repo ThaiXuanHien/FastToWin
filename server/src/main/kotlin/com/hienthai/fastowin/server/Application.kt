@@ -17,6 +17,8 @@ import com.hienthai.fastowin.server.cardevents.cardEventAdminRoutes
 import com.hienthai.fastowin.server.titles.TitleSource
 import com.hienthai.fastowin.server.titles.titleRoutes
 import com.hienthai.fastowin.server.cardevents.cardEventRoutes
+import com.hienthai.fastowin.server.referrals.referralAdminRoutes
+import com.hienthai.fastowin.server.referrals.referralRoutes
 import com.hienthai.fastowin.server.announcements.AnnouncementService
 import com.hienthai.fastowin.server.announcements.AnnouncementPushDelivery
 import com.hienthai.fastowin.server.announcements.UnavailableAnnouncementRepository
@@ -157,9 +159,12 @@ fun Application.gameModule(
     compensationIncidentService: CompensationIncidentService? = adminService?.let { CompensationIncidentService(giftService.repository, it) },
     compensationRoundService: CompensationRoundService? = adminService?.let { CompensationRoundService(giftService.repository, it) },
     avatarFrameSource: AvatarFrameSource? = adminService?.repository,
-    titleSource: TitleSource? = adminService?.repository
+    titleSource: TitleSource? = adminService?.repository,
+    referralService: com.hienthai.fastowin.server.referrals.ReferralService =
+        com.hienthai.fastowin.server.referrals.ReferralService(null, adminService)
 ) {
     authService.useModerationService(engine.moderationService)
+    authService.onEmailVerified(referralService::onEmailVerified)
     // The first policy and restored aborts must be applied before any handler/timer can serve game.
     runBlocking { maintenanceRuntime.refresh() }
     runBlocking { financialSyncService?.initialize() }
@@ -267,6 +272,8 @@ fun Application.gameModule(
     routing { rewardEventRoutes(rewardEventService, adminService != null) }
     routing { cardEventRoutes(cardEventService, authService) }
     if (adminService != null) routing { cardEventAdminRoutes(cardEventAdminService) }
+    routing { referralRoutes(referralService, authService, rateLimiter) }
+    if (adminService != null) routing { referralAdminRoutes(referralService) }
     routing { announcementRoutes(announcementService, authService, adminService != null) }
     if (adminService != null) maintenanceService?.let { service -> routing { maintenanceRoutes(service) } }
     if (giftDeliveryEnabled) startGiftDelivery(giftService)

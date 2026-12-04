@@ -83,7 +83,10 @@ test('report draft survives target tabs, keyboard resize and scrolling', async (
     await page.evaluate(() => window.__setReportKeyboardHeight(window.innerHeight));
     await player.navigate(() => page.goto('/friends'));
     await expect(tag(page, 'friends_screen')).toBeAttached();
-    const backgroundInput = page.locator('input[data-fasttowin-native-input][aria-label="Mã người chơi"]');
+    // A new account sees the invite-code field in place of the friend-code field (#187).
+    const backgroundInput = page.locator(
+      'input[data-fasttowin-native-input][aria-label="Nhập mã mời"], input[data-fasttowin-native-input][aria-label="Mã người chơi"]',
+    );
     await backgroundInput.fill('FTWKEEP12');
     await expect(tag(page, `report:PLAYER_PROFILE:${host.playerId}`)).not.toBeAttached();
     const friendMenu = tag(page, `friend_more:${host.playerId}`);

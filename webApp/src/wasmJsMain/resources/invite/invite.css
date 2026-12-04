@@ -1,0 +1,25 @@
+/* Trang link mời bạn (issue #187), dùng chung landing.css; chỉ thêm bố cục một thẻ. */
+.invite { min-height:100vh; min-height:100dvh; padding-bottom:180px; box-sizing:border-box; }
+.invite-wrap { position:relative; z-index:2; max-width:440px; margin:0 auto; padding:20px 20px 0; display:flex; flex-direction:column; gap:22px; }
+.invite-top { display:flex; align-items:center; gap:12px; }
+.invite-card { display:flex; flex-direction:column; gap:14px; padding:22px 20px; text-align:center; }
+.invite-card h1 { font-size:clamp(26px,7vw,32px); color:var(--ink); text-shadow:none; }
+.invite-lead { margin:0; font-size:16px; font-weight:600; color:var(--ink); }
+.invite-code { display:flex; align-items:center; gap:12px; padding:8px 8px 8px 16px; border:3px dashed #b9d2ee; border-radius:16px; text-align:left; }
+.invite-code > div { flex:1; min-width:0; }
+.invite-code-label { display:block; font:700 13px system-ui,sans-serif; color:var(--muted); }
+.invite-code strong { display:block; font:800 clamp(20px,6vw,26px)/1.15 var(--display); letter-spacing:1px; color:var(--ink); white-space:nowrap; }
+.invite-copied { margin:-8px 0 0; font-size:14px; font-weight:700; color:#1f7a14; }
+.invite-copied:empty { display:none; }
+.invite-store { justify-content:flex-start; }
+.invite-full { width:100%; box-sizing:border-box; }
+.invite-open { font:800 15px var(--display); color:var(--line); text-decoration:underline; text-underline-offset:3px; padding:10px; }
+.btn-w { flex:none; color:var(--ink); background:#fff; border-color:var(--line); box-shadow:0 3px 0 var(--line); cursor:pointer; gap:6px; }
+.btn-b { color:#fff; border-color:#0d3a7a; background:linear-gradient(#6ab8ff,#2a7de0); box-shadow:0 5px 0 #0d3a7a, inset 0 3px 0 #ffffff70; text-shadow:0 2px 0 #0d3a7a; }
+.btn:active { transform:translateY(3px); }
+@media (prefers-reduced-motion: reduce) { .btn { transition:none; } }
+@media (max-width: 420px) {
+  .invite-card { padding:20px 16px; }
+  .invite-code [data-copy] { width:44px; height:44px; padding:0; }
+  .invite-code [data-copy-label] { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+}

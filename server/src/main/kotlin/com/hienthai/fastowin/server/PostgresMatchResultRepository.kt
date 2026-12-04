@@ -1,6 +1,7 @@
 package com.hienthai.fastowin.server
 
 import com.hienthai.fastowin.server.cardevents.JdbcCardEventStore
+import com.hienthai.fastowin.server.referrals.JdbcReferralStore
 import com.hienthai.fastowin.server.missions.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -31,12 +32,25 @@ class PostgresMatchResultRepository(
                     updateMissions(connection, match)
                     if (match.matchType == MatchType.RANKED) updateClanTrophies(connection, match)
                     JdbcCardEventStore(connection).isolated("match ${match.matchId}") { recordMatch(match, match.tournamentMatch) }
+                    recordReferralMatch(connection, match)
                 }
                 connection.commit()
             } catch (error: Throwable) {
                 connection.rollback()
                 throw error
             }
+        }
+    }
+
+    /** Friend invite progress (issue #187); a failure here never loses the match result. */
+    private fun recordReferralMatch(connection: Connection, match: CompletedMatch) {
+        val savepoint = connection.setSavepoint()
+        try {
+            JdbcReferralStore(connection).recordMatch(match)
+            connection.releaseSavepoint(savepoint)
+        } catch (error: Exception) {
+            connection.rollback(savepoint)
+            System.err.println("Referral progress skipped for match ${match.matchId}: ${error.javaClass.simpleName}: ${error.message?.take(300)}")
         }
     }
 

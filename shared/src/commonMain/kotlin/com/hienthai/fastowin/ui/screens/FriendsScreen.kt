@@ -119,7 +119,9 @@ fun FriendsScreen(
     showBackButton: Boolean = true,
     modifier: Modifier = Modifier,
     /** Lỗi đã hiện bằng thông báo nhanh thì xoá khỏi trạng thái. */
-    onDismissError: (String) -> Unit = {}
+    onDismissError: (String) -> Unit = {},
+    /** Mời bạn có thưởng (#187); null khi chưa đăng nhập hoặc chưa tải được. */
+    referral: ReferralBinding? = null
 ) {
     SystemBackHandler(enabled = showBackButton, onBack = onBack)
     var playerCode by remember { mutableStateOf("") }
@@ -195,6 +197,25 @@ fun FriendsScreen(
         }
     }
 
+    val claimedInviter = referral?.state?.claimedInviterName
+    val claimedSummary = referral?.state?.summary
+    if (referral != null && claimedInviter != null && claimedSummary != null) {
+        ReferralClaimedDialog(
+            inviterName = claimedInviter,
+            summary = claimedSummary,
+            ownName = state.profile?.displayName ?: state.player.name,
+            ownAvatarId = state.profile?.avatarId,
+            ownUserId = state.profile?.userId,
+            ownFrameId = state.profile?.progression?.cosmetics?.firstOrNull {
+                it.type == com.hienthai.fastowin.protocol.CosmeticType.FRAME && it.equipped
+            }?.id ?: "frame_default",
+            inviterAvatarId = referral.state.claimedInviterAvatarId,
+            inviterFrameId = referral.state.claimedInviterFrameId,
+            onPlayNow = { referral.onDismissClaimed(); referral.onPlayNow() },
+            onDismiss = referral.onDismissClaimed
+        )
+    }
+
     ResponsiveScreen(
         modifier = modifier.testTag("friends_screen"),
         maxContentWidth = 920.dp,
@@ -235,9 +256,21 @@ fun FriendsScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(bottom = 24.dp)
                 ) {
-                    item(key = "friend_code") {
+                    referral?.state?.summary?.let { summary ->
+                        when {
+                            referral.state.canClaim -> item(key = "referral_claim") { ReferralClaimCard(referral) }
+                            referral.state.showOwnProgress(referral.nowMillis) ->
+                                item(key = "referral_progress") { ReferralProgressCard(summary, referral.onPlayNow) }
+                        }
+                        if (summary.enabled) item(key = "referral_invite") {
+                            ReferralInviteCard(summary, referral.nowMillis, compact = referral.state.canClaim, onShare = referral.onShare)
+                        }
+                        if (summary.invitees.isNotEmpty()) item(key = "referral_invitees") { ReferralInviteesCard(summary) }
+                    }
+                    if (!referral.hidesFriendCodeCard()) item(key = "friend_code") {
                         FriendCodeCard(
-                            ownCode = state.profile?.playerCode,
+                            // Mã người chơi chính là mã mời: đã hiện ở thẻ "Mời bạn" thì không lặp lại.
+                            ownCode = state.profile?.playerCode?.takeIf { referral?.state?.summary?.enabled != true },
                             playerCode = playerCode,
                             onPlayerCodeChange = { playerCode = it.uppercase().take(12) },
                             onSubmit = { onSendRequest(playerCode); playerCode = "" },

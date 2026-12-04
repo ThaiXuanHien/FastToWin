@@ -17,6 +17,7 @@ import com.hienthai.fastowin.localization.catalogs.humanVerificationTexts
 import com.hienthai.fastowin.localization.catalogs.pushOptInTexts
 import com.hienthai.fastowin.localization.catalogs.clanChatTexts
 import com.hienthai.fastowin.localization.catalogs.cardEventTexts
+import com.hienthai.fastowin.localization.catalogs.referralTexts
 
 data class LocalizationCatalog(
     val language: AppLanguage,
@@ -37,7 +38,7 @@ val allLocalizationCatalogs: Map<AppLanguage, LocalizationCatalog> = run {
             tournamentScheduleTexts.getValue(language)
         val untranslated = additions.filter { (key, _) -> catalog.texts[key] == englishTexts[key] }
         catalog.copy(texts = catalog.texts + untranslated + clanRaceTexts.getValue(language) + legalTexts(language) + ugcTexts(language) +
-            humanVerificationTexts(language) + pushOptInTexts(language) + clanChatTexts(language) + cardEventTexts(language))
+            humanVerificationTexts(language) + pushOptInTexts(language) + clanChatTexts(language) + cardEventTexts(language) + referralTexts(language))
     }
 }
 

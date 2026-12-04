@@ -154,6 +154,11 @@ class AuthenticationService(
 ) {
     internal fun useModerationService(service: ModerationService) { moderationService = service }
 
+    private var emailVerifiedListener: (suspend (UUID) -> Unit)? = null
+
+    /** Called after a player confirms their email, e.g. to pay out a waiting friend invite (#187). */
+    internal fun onEmailVerified(listener: suspend (UUID) -> Unit) { emailVerifiedListener = listener }
+
     suspend fun register(
         email: String,
         password: String,
@@ -476,6 +481,7 @@ class AuthenticationService(
                 hashToken(normalizedCode),
                 nowMillis()
             )) {
+            emailVerifiedListener?.invoke(authenticated.userId)
             AccountActionResult.Success(legacyFallback("Xác minh email thành công."), emailVerified = true, messageKey = TextKey.EmailVerified.name)
         } else {
             invalidEmailVerification()

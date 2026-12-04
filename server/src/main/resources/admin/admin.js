@@ -62,6 +62,7 @@ function icon(name) {
     users: 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
     accounts: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 6a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z M6 19.5a7 7 0 0 1 12 0',
     avatarFrames: 'M3 9V3h6 M15 3h6v6 M21 15v6h-6 M9 21H3v-6 M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0Z',
+    referrals: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M19 8v6 M22 11h-6',
     titles: 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8-4.3-4.1 5.9-.9Z',
     audit: 'M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2 M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v0a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2z M9 12h6 M9 16h6',
     arrow: 'M5 12h14M13 6l6 6-6 6',
@@ -363,6 +364,7 @@ function shell(title, section) {
   if (session.admin.role !== 'SUPPORT') links.push(['cardEvents', 'Sự kiện thẻ', cardEvents]);
   if (session.admin.role !== 'SUPPORT') links.push(['missions', 'Nhiệm vụ', missions]);
   if (session.admin.role !== 'SUPPORT') links.push(['clanRace', 'Đua top bang', clanRace]);
+  if (session.admin.role !== 'SUPPORT') links.push(['referrals', 'Mời bạn bè', referrals]);
   if (session.admin.role === 'OWNER') links.push(['avatarFrames', 'Khung avatar', avatarFrames], ['titles', 'Danh hiệu', titles]);
   links.push(['announcements', 'Thông báo', announcements]);
   links.push(['moderation', 'Kiểm duyệt', moderation]);
@@ -433,6 +435,19 @@ async function avatarFrames() {
     const { openAvatarFrames } = await import('./admin-avatar-frames.js');
     if (!task.current()) return;
     openAvatarFrames({ node, append, button, field, modal, feedback, shell, channel,
+      api: (path, request, payload, method) => api(path, request, payload, session?.csrfToken, method),
+    });
+  } catch (error) {
+    if (task.current() && error.name !== 'AbortError') notices.fail(error);
+  } finally { pending.delete(task.controller); }
+}
+async function referrals() {
+  if (!session || session.admin.role === 'SUPPORT') return;
+  const { task, notices } = beginNavigation('Mời bạn bè', 'referrals');
+  try {
+    const { openReferrals } = await import('./admin-referrals.js');
+    if (!task.current()) return;
+    openReferrals({ node, append, field, feedback, shell, channel, amount, canEdit: session.admin.role === 'OWNER',
       api: (path, request, payload, method) => api(path, request, payload, session?.csrfToken, method),
     });
   } catch (error) {
