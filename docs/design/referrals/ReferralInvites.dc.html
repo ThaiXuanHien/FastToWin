@@ -29,7 +29,7 @@
 .store b{display:block;font:800 18px var(--f-display);line-height:1}
 </style>
 </helmet>
-<div style="width:2054px;height:900px;display:flex;gap:26px;align-items:flex-start;background:#0b244714;padding:0">
+<div style="width:2470px;height:900px;display:flex;gap:26px;align-items:flex-start;background:#0b244714;padding:0">
 
 <!-- 1. Người mời -->
 <div class="panel-wrap"><p class="cap">1. Bạn bè – thẻ "Mời bạn" và người đã mời</p><main class="scr" style="height:844px;"><header class="hdr"><a class="ib w" href="#" aria-label="Quay lại"><span class="ms" aria-hidden="true">arrow_back</span></a><h1 class="title">Bạn bè</h1></header>
@@ -63,7 +63,7 @@
 <div class="row2" style="border:3px dashed #b9d2ee;border-radius:16px;padding:8px 8px 8px 14px"><div style="flex:1"><div class="small muted" style="font-weight:700">Mã mời của bạn</div><div class="code" style="font-size:24px">VY8C21F0D3</div></div><span class="ib w" aria-label="Sao chép mã"><span class="ms">content_copy</span></span></div>
 <button class="btn y full"><span class="ms" aria-hidden="true">share</span><span class="lbl">CHIA SẺ LINK MỜI</span></button>
 </section>
-<p class="cap2">Mở từ link mời: ô đã điền sẵn mã. Lỗi hiện ngay dưới ô (mã sai, tự mời mình, đã bị chặn, quá 7 ngày).</p>
+<p class="cap2">Mở từ link mời: ô đã điền sẵn mã. Lỗi hiện ngay dưới ô (mã sai, tự mời mình, đã bị chặn, quá 7 ngày). Khi ô này còn hiện, ô "Nhập mã · Kết bạn" phía dưới ẩn đi: nhập mã mời đã kết bạn luôn.</p>
 </div></main></div>
 
 <!-- 3. Người mới, đang chơi -->
@@ -82,7 +82,7 @@
 <section class="card pad" aria-label="Đã nhận quà người mới" style="display:flex;gap:12px;align-items:center">
 <span class="ico g" aria-hidden="true"><span class="ms">check_circle</span></span><div style="flex:1"><div class="h3">Đã nhận 300 <span class="coin" style="width:18px;height:18px;vertical-align:-3px"></span></div><div class="sub">Quà mời từ Khoa · thẻ ẩn sau 7 ngày</div></div>
 </section>
-<p class="cap2">Chỉ tài khoản email (không còn tài khoản khách). Đủ 3 trận mà chưa xác minh: quà được giữ, nhận ngay khi xác minh.</p>
+<p class="cap2">Chỉ tài khoản email (không còn tài khoản khách). Đủ 3 trận mà chưa xác minh: quà được giữ, nhận ngay khi xác minh. Đã nhập mã mời: ô "Nhập mã · Kết bạn" hiện lại bên dưới như bình thường.</p>
 </div></main></div>
 
 <!-- 4. Popup nhập mã thành công -->
@@ -103,9 +103,27 @@
 <p class="cap2">Đã cài app: nút "Mở trong app" (fasttowin://invite/…) thay cho hai nút tải. Android tự điền mã qua Play Install Referrer.</p>
 </div></main></div>
 
+<!-- 6. Lối vào -->
+<div class="panel-wrap"><p class="cap">6. Tôi – lối vào Bạn bè (chấm đỏ 7 ngày đầu)</p><main class="scr" style="height:844px;"><header class="hdr"><h1 class="title" style="margin:0">Tôi</h1><a class="ib w" href="#" aria-label="Cài đặt"><span class="ms" aria-hidden="true">settings</span></a></header>
+<div style="position:absolute;left:20px;right:20px;top:96px;display:flex;flex-direction:column;gap:12px">
+<div class="card pad" style="display:flex;gap:12px;align-items:center"><span style="width:56px;height:56px;border-radius:18px;border:3px solid var(--line);background:linear-gradient(#ffd6a8,#f4a259);flex:none"></span><div style="flex:1"><div class="h3">Hà Vy</div><div class="sub">Mã: VY8C21F0D3 · tài khoản mới</div></div></div>
+<h2 class="h3" style="margin:6px 0 0 4px;color:#fff;text-shadow:0 2px 0 var(--line)">Hoạt động</h2>
+<div class="card list">
+<a class="li" href="#"><span class="ico b"><span class="ms">insights</span></span><span class="grow"><span class="h3" style="font-size:15px;display:block">Thống kê &amp; thành tích</span></span><span class="ms chev">chevron_right</span></a>
+<a class="li" href="#"><span class="ico p"><span class="ms">history</span></span><span class="grow h3" style="font-size:15px">Lịch sử thi đấu</span><span class="ms chev">chevron_right</span></a>
+<a class="li" href="#" style="background:#eef5ff"><span class="ico b" style="position:relative"><span class="ms">group</span><span aria-hidden="true" style="position:absolute;top:-5px;right:-5px;width:14px;height:14px;border-radius:50%;background:#ff4d4f;border:2px solid #fff"></span></span><span class="grow"><span class="h3" style="font-size:15px;display:block">Bạn bè</span><span class="sub" style="color:var(--b2);font-weight:700">Nhập mã mời · còn 6 ngày</span></span><span class="ms chev">chevron_right</span></a>
+<a class="li" href="#"><span class="ico g"><span class="ms">card_giftcard</span></span><span class="grow h3" style="font-size:15px">Hộp quà</span><span class="ms chev">chevron_right</span></a>
+<a class="li" href="#"><span class="ico y"><span class="ms">storefront</span></span><span class="grow h3" style="font-size:15px">Cửa hàng</span><span class="ms chev">chevron_right</span></a>
+</div>
+<p class="cap2">Chấm đỏ ở tab Tôi và mục Bạn bè khi: còn hạn nhập mã mời mà chưa nhập (mất khi đã mở màn Bạn bè một lần), hoặc đủ 3 trận nhưng chưa xác minh email. Dòng phụ đổi theo: "Nhập mã mời · còn N ngày" → "Mời bạn: 2/3 trận" → "Xác minh email để nhận quà".</p>
+</div>
+<nav aria-label="Điều hướng chính" style="position:absolute;left:0;right:0;bottom:0;height:84px;background:#fff;border-top:3px solid var(--line);display:flex;justify-content:space-around;align-items:center;font:800 12px var(--f-display);color:var(--muted)">
+<span style="text-align:center"><span class="ms" style="display:block">home</span>Trang chủ</span><span style="text-align:center"><span class="ms" style="display:block">leaderboard</span>Hạng</span><span style="text-align:center"><span class="ms" style="display:block">play_arrow</span>Chơi</span><span style="text-align:center"><span class="ms" style="display:block">shield</span>Bang</span><span style="text-align:center;position:relative;color:var(--ink)"><span class="ms" style="display:block">person</span>Tôi<span aria-label="Có việc cần làm" style="position:absolute;top:-4px;right:-6px;width:14px;height:14px;border-radius:50%;background:#ff4d4f;border:2px solid #fff"></span></span></nav>
+</main></div>
+
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":2054,"height":900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":2470,"height":900}}'>
 class Component extends DCLogic {
   renderVals() { return {}; }
 }
