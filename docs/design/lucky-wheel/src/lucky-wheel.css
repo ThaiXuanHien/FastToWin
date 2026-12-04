@@ -1,0 +1,50 @@
+/* Vòng quay may mắn (#189). Dùng cùng a1.css + card-events.css. */
+.wheelstage{position:relative;display:flex;justify-content:center;margin:0 auto}
+.wheelstage>svg{position:relative;z-index:1}
+.wheelstage::before{content:"";position:absolute;z-index:0;left:50%;top:46%;width:130%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,#fff8c8 0,#fff8c800 62%);pointer-events:none}
+.wheel .bulb{animation:bulbblink 1.1s steps(1) infinite}
+.wheel .bulb.b{animation-delay:-.55s}
+.wheel.spinning .bulb{animation-duration:.3s}
+.wheel.spinning .bulb.b{animation-delay:-.15s}
+@keyframes bulbblink{0%{fill:#ffe066}50%{fill:#ffffff}}
+.wheel .winseg{animation:winpulse 1s ease-in-out infinite}
+@keyframes winpulse{50%{opacity:.35}}
+.wheel.spinning .disc{animation:wspin .9s linear infinite}
+@keyframes wspin{to{transform:rotate(360deg)}}
+
+.spins{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sp{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:16px;border:2px solid var(--alt2);background:var(--alt)}
+.sp .ico{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;flex:none;border:2px solid var(--line);color:#fff}
+.sp .ico .ms{font-size:22px}
+.sp b{font:800 22px/1 var(--f-display);color:var(--ink)}
+.sp .t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.sp .t span{font:600 12px/1.2 var(--f-body);color:var(--muted);white-space:nowrap}
+.sp.on{background:#fff8d6;border-color:#e0a100}
+.sp.used b{color:var(--muted)}
+
+.nextfree{margin:0;display:flex;align-items:center;justify-content:center;gap:6px;font:600 13px var(--f-body);color:var(--muted);text-align:center}
+.nextfree b{font:800 14px var(--f-display);color:var(--ink);font-variant-numeric:tabular-nums}
+.btn .tagc{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:12px;background:#fff;color:var(--bd);border:2px solid var(--bd);font:800 13px var(--f-display);text-shadow:none}
+.btn.y .tagc{color:var(--yd);border-color:var(--yd)}
+.linkbtns{display:flex;gap:10px}
+.linkbtns .btn{flex:1}
+
+.oddrow{display:flex;align-items:center;gap:12px;padding:9px 2px;border-bottom:2px dashed var(--alt2)}
+.oddrow:last-child{border-bottom:0}
+.oddrow .sw{width:40px;height:40px;border-radius:12px;border:2px solid var(--line);display:grid;place-items:center;flex:none}
+.oddrow .nm{flex:1;min-width:0;font:700 15px/1.25 var(--f-body)}
+.oddrow .nm small{display:block;font:600 12px var(--f-body);color:var(--muted)}
+.oddrow .pc{font:800 17px var(--f-display);font-variant-numeric:tabular-nums;min-width:52px;text-align:right}
+.histrow{display:flex;align-items:center;gap:12px;padding:10px 2px;border-bottom:2px dashed var(--alt2)}
+.histrow:last-child{border-bottom:0}
+.histrow .when{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+.histrow .when b{font:800 15px var(--f-display)}
+.histrow .when span{font:600 12px var(--f-body);color:var(--muted)}
+.rw{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 8px;min-width:96px;border-radius:18px;border:2px solid var(--alt2);background:var(--alt)}
+.rw .v{font:800 24px/1 var(--f-display)}
+.rw .l{font:700 12px var(--f-body);color:var(--muted)}
+.herobox{width:84px;height:84px;margin:-66px auto 10px;border-radius:24px;display:grid;place-items:center;background:linear-gradient(var(--y1),var(--y2));border:3px solid #7a3d00;box-shadow:0 5px 0 var(--yd)}
+.herobox .ms{font-size:48px;color:#fff;text-shadow:0 2px 0 var(--yd)}
+.note{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:14px;background:#dcebff;border:2px solid #6aa4f0;color:var(--bd);font:600 13px/1.4 var(--f-body)}
+.note .ms{font-size:20px;flex:none}
+.sidei .box .badge{position:absolute;top:-8px;right:-8px}
