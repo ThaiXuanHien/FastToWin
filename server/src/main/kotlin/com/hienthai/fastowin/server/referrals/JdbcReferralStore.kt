@@ -35,7 +35,12 @@ data class ReferralSettings(
 )
 
 sealed interface ReferralClaimOutcome {
-    data class Success(val inviterId: UUID, val inviterName: String) : ReferralClaimOutcome
+    data class Success(
+        val inviterId: UUID,
+        val inviterName: String,
+        val inviterAvatarId: String? = null,
+        val inviterFrameId: String = "frame_default"
+    ) : ReferralClaimOutcome
     data class Rejected(val code: String) : ReferralClaimOutcome
 }
 
@@ -100,13 +105,16 @@ internal class JdbcReferralStore(private val c: Connection) {
         if (nowMillis > claimDeadline(inviteeCreatedAt)) return ReferralClaimOutcome.Rejected(ReferralErrorCodes.WINDOW_EXPIRED)
         val inviter = c.prepareStatement(
             """
-            SELECT u.id, p.display_name, u.created_at FROM profiles p JOIN users u ON u.id = p.user_id
+            SELECT u.id, p.display_name, u.created_at, p.avatar_url, COALESCE(st.equipped_frame_id, 'frame_default')
+            FROM profiles p JOIN users u ON u.id = p.user_id
+            LEFT JOIN player_stats st ON st.user_id = u.id
             WHERE p.player_code = ? AND u.status = 'ACTIVE'
             """.trimIndent()
         ).use { s ->
             s.setString(1, code)
             s.executeQuery().use { r ->
-                if (r.next()) Triple(r.getObject(1, UUID::class.java), r.getString(2), r.getTimestamp(3).time) else null
+                if (r.next()) InviterRow(r.getObject(1, UUID::class.java), r.getString(2), r.getTimestamp(3).time,
+                    r.getString(4), r.getString(5)) else null
             }
         } ?: return ReferralClaimOutcome.Rejected(ReferralErrorCodes.INVALID_CODE)
         val (inviterId, inviterName, inviterCreatedAt) = inviter
@@ -121,8 +129,22 @@ internal class JdbcReferralStore(private val c: Connection) {
             if (s.executeUpdate() != 1) return ReferralClaimOutcome.Rejected(ReferralErrorCodes.ALREADY_SET)
         }
         befriend(inviteeId, inviterId, nowMillis)
-        return ReferralClaimOutcome.Success(inviterId, inviterName)
+        return ReferralClaimOutcome.Success(inviterId, inviterName, inviter.avatarId, inviter.frameId)
     }
+
+    private data class InviterRow(val id: UUID, val name: String, val createdAt: Long, val avatarId: String?, val frameId: String)
+
+    /** Display name for the public invite page; `null` for an unknown or inactive code. */
+    fun invitePreview(code: String): String? =
+        c.prepareStatement(
+            """
+            SELECT p.display_name FROM profiles p JOIN users u ON u.id = p.user_id
+            WHERE p.player_code = ? AND u.status = 'ACTIVE'
+            """.trimIndent()
+        ).use { s ->
+            s.setString(1, code)
+            s.executeQuery().use { r -> if (r.next()) r.getString(1) else null }
+        }
 
     private fun ownReferralExists(inviteeId: UUID): Boolean =
         c.prepareStatement("SELECT 1 FROM player_referrals WHERE invitee_id = ?").use { s ->

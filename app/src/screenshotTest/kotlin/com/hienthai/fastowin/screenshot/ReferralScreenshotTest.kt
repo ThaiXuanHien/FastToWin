@@ -102,3 +102,23 @@ fun referralClaimedDialog() = ReferralFriends(
     ReferralUiState(summary = summary(code = "VY8C21F0D3", invitedBy = ReferralOwnProgress("Khoa", 0, true, false)), loaded = true,
         claimedInviterName = "Khoa")
 )
+
+/** Board 6: the "Me" tab while the invite code can still be entered: red dot and hint on "Friends". */
+@PreviewTest
+@androidx.compose.ui.tooling.preview.Preview(name = "small_phone_tall", widthDp = 360, heightDp = 1500, showSystemUi = false)
+@Composable
+fun referralProfileEntry() = ArcadeScreenshotFrame {
+    com.hienthai.fastowin.ui.screens.ProfileScreen(
+        serverUrl = "", state = ArcadeScreenshotFixtures.homeState(),
+        onBack = {}, onRefresh = {}, onOpenMatchDetail = {}, onCloseMatchDetail = {},
+        onEquipCosmetics = { _, _ -> }, onClaimMissionReward = {}, onSave = { _, _, _ -> },
+        canEdit = true, isAccountLoading = false, accountError = null, accountNotice = null,
+        accountSessions = emptyList(), areSessionsLoading = false, onChangePassword = { _, _ -> },
+        onDeleteAccount = {}, onClearAccountFeedback = {}, onLoadSessions = {}, onRevokeSession = {},
+        onRevokeAllSessions = {}, onLogout = {}, showBackButton = false,
+        imagePicker = { _, content -> content({}) },
+        onOpenFriends = {},
+        friendsSubtitle = "Nhập mã mời · còn 6 ngày",
+        friendsDot = true
+    )
+}

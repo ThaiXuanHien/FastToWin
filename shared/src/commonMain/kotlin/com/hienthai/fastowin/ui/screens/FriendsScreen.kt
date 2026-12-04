@@ -205,6 +205,12 @@ fun FriendsScreen(
             summary = claimedSummary,
             ownName = state.profile?.displayName ?: state.player.name,
             ownAvatarId = state.profile?.avatarId,
+            ownUserId = state.profile?.userId,
+            ownFrameId = state.profile?.progression?.cosmetics?.firstOrNull {
+                it.type == com.hienthai.fastowin.protocol.CosmeticType.FRAME && it.equipped
+            }?.id ?: "frame_default",
+            inviterAvatarId = referral.state.claimedInviterAvatarId,
+            inviterFrameId = referral.state.claimedInviterFrameId,
             onPlayNow = { referral.onDismissClaimed(); referral.onPlayNow() },
             onDismiss = referral.onDismissClaimed
         )

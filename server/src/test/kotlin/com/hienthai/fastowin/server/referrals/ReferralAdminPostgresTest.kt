@@ -94,6 +94,8 @@ class ReferralAdminPostgresTest {
         assertEquals(HttpStatusCode.Unauthorized, client.post(REFERRAL_CLAIM_PATH) {
             contentType(ContentType.Application.Json); setBody("""{"code":"ABCDEF1234"}""")
         }.status)
+        // Public preview needs no session; without a database it reports the storage as unavailable.
+        assertEquals(HttpStatusCode.ServiceUnavailable, client.get("/api/referrals/invite/KHOA2026AB").status)
         val asset = client.get("/admin/admin-referrals.js")
         assertEquals(HttpStatusCode.OK, asset.status)
         assertTrue(asset.bodyAsText().contains("openReferrals"))

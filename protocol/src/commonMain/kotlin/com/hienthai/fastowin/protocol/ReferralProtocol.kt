@@ -5,6 +5,8 @@ import kotlinx.serialization.Serializable
 /** Friend invites with rewards (issue #187). The invite code is the inviter's player code. */
 const val REFERRAL_PATH = "/api/referrals"
 const val REFERRAL_CLAIM_PATH = "/api/referrals/claim"
+/** Public: the invite page reads the inviter's display name from `…/invite/{code}`. */
+const val REFERRAL_INVITE_PREVIEW_PATH = "/api/referrals/invite"
 
 /** Online matches (casual or ranked) a new player finishes before both sides are rewarded. */
 const val REFERRAL_REQUIRED_MATCHES = 3
@@ -97,7 +99,16 @@ data class ReferralSummary(
 data class ReferralClaimRequest(val code: String)
 
 @Serializable
-data class ReferralClaimResponse(val summary: ReferralSummary, val inviterName: String)
+data class ReferralClaimResponse(
+    val summary: ReferralSummary,
+    val inviterName: String,
+    val inviterAvatarId: String? = null,
+    val inviterFrameId: String = "frame_default"
+)
+
+/** What the public invite page may show about the inviter: only the display name. */
+@Serializable
+data class ReferralInvitePreview(val code: String, val inviterName: String)
 
 @Serializable
 data class ReferralApiError(val code: String, val message: String)

@@ -1,6 +1,7 @@
 package com.hienthai.fastowin.server.referrals
 
 import com.hienthai.fastowin.protocol.REFERRAL_CLAIM_PATH
+import com.hienthai.fastowin.protocol.REFERRAL_INVITE_PREVIEW_PATH
 import com.hienthai.fastowin.protocol.REFERRAL_PATH
 import com.hienthai.fastowin.protocol.ReferralApiError
 import com.hienthai.fastowin.protocol.ReferralClaimRequest
@@ -16,6 +17,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.contentType
+import io.ktor.server.plugins.origin
 import io.ktor.server.request.header
 import io.ktor.server.request.receiveChannel
 import io.ktor.server.response.header
@@ -35,7 +37,18 @@ private val referralJson = Json { ignoreUnknownKeys = false }
 /** Wrong codes are cheap to try, so each player gets a small number of claims per hour. */
 internal val REFERRAL_CLAIM_POLICY = RateLimitPolicy(capacity = 10, refillWindowMillis = 60 * 60_000L)
 
+/** The public invite page asks once per visit; this keeps code guessing slow. */
+internal val REFERRAL_PREVIEW_POLICY = RateLimitPolicy(capacity = 30, refillWindowMillis = 10 * 60_000L)
+
 fun Route.referralRoutes(service: ReferralService, auth: AuthenticationService, rateLimiter: RateLimiter) {
+    get("$REFERRAL_INVITE_PREVIEW_PATH/{code}") {
+        call.respondReferral {
+            if (!rateLimiter.consume("referral-preview-ip", call.request.origin.remoteHost, REFERRAL_PREVIEW_POLICY).allowed) {
+                throw ReferralException(429, ReferralErrorCodes.RATE_LIMITED, ReferralErrorCodes.RATE_LIMITED)
+            }
+            call.respond(service.invitePreview(call.parameters["code"].orEmpty()))
+        }
+    }
     get(REFERRAL_PATH) { call.respondReferral { call.respond(service.summary(call.player(auth))) } }
     post(REFERRAL_CLAIM_PATH) {
         call.respondReferral {

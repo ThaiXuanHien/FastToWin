@@ -474,6 +474,10 @@ internal fun ReferralClaimedDialog(
     summary: ReferralSummary,
     ownName: String,
     ownAvatarId: String?,
+    ownUserId: String? = null,
+    ownFrameId: String = "frame_default",
+    inviterAvatarId: String? = null,
+    inviterFrameId: String = "frame_default",
     onPlayNow: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -482,8 +486,8 @@ internal fun ReferralClaimedDialog(
         onDismissRequest = onDismiss,
         heroContent = {
             Row(horizontalArrangement = Arrangement.spacedBy((-22).dp)) {
-                PlayerAvatar(ownName, avatarId = ownAvatarId, size = 96.dp)
-                PlayerAvatar(inviterName, avatarId = null, size = 96.dp)
+                PlayerAvatar(ownName, avatarId = ownAvatarId, userId = ownUserId, frameId = ownFrameId, size = 96.dp)
+                PlayerAvatar(inviterName, avatarId = inviterAvatarId, frameId = inviterFrameId, size = 96.dp)
             }
         },
         heroOverlap = 50.dp

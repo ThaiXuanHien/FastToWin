@@ -13,7 +13,30 @@
 
     var STORAGE_KEY = 'fastToWin.landingLanguage';
     var copiedText = { vi: 'Đã chép mã mời.', en: 'Invite code copied.' };
+    var namedTitle = { vi: ' mời bạn chơi Fast To Win', en: ' invited you to play Fast To Win' };
     var lang = 'vi';
+    var inviterName = null;
+
+    // Tên người mời là chữ người chơi tự đặt: chỉ gán bằng textContent, không bao giờ qua innerHTML.
+    function renderTitle() {
+        var title = document.getElementById('invite-title');
+        if (!title || !inviterName) return;
+        title.textContent = inviterName + namedTitle[lang];
+        document.title = title.textContent;
+    }
+
+    function loadInviter() {
+        if (!code || !window.fetch) return;
+        fetch('/api/referrals/invite/' + encodeURIComponent(code), { headers: { Accept: 'application/json' }, cache: 'no-store' })
+            .then(function (response) { return response.ok ? response.json() : null; })
+            .then(function (body) {
+                var name = body && typeof body.inviterName === 'string' ? body.inviterName.trim() : '';
+                if (!name) return;
+                inviterName = name.length > 32 ? name.slice(0, 32) : name;
+                renderTitle();
+            })
+            .catch(function () {});
+    }
 
     function applyLanguage(next) {
         lang = next === 'en' ? 'en' : 'vi';
@@ -31,6 +54,7 @@
             button.setAttribute('aria-pressed', String(button.getAttribute('data-lang') === lang));
         });
         document.title = english ? "You're invited to play Fast To Win" : 'Bạn được mời chơi Fast To Win';
+        renderTitle();
     }
 
     // Link Google Play kèm referrer=invite_MÃ để app Android tự điền mã sau khi cài (Install Referrer).
@@ -95,6 +119,7 @@
             return;
         }
         codeEl.textContent = code;
+        loadInviter();
         play.setAttribute('href', '/join/' + code);
         if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
             openApp.setAttribute('href', 'fasttowin://invite/' + code);

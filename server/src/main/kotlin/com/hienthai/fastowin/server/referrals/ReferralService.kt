@@ -89,8 +89,19 @@ class ReferralService(
         return storage {
             when (val outcome = claim(userId, code, now)) {
                 is ReferralClaimOutcome.Rejected -> rejected(outcome.code)
-                is ReferralClaimOutcome.Success -> ReferralClaimResponse(summary(userId, now), outcome.inviterName)
+                is ReferralClaimOutcome.Success -> ReferralClaimResponse(summary(userId, now), outcome.inviterName,
+                    outcome.inviterAvatarId, outcome.inviterFrameId)
             }
+        }
+    }
+
+    /** Inviter's display name for the public invite page; 404 when the code is unknown or invites are off. */
+    suspend fun invitePreview(rawCode: String): com.hienthai.fastowin.protocol.ReferralInvitePreview {
+        val code = normalizeReferralCode(rawCode) ?: throw ReferralException(404, "NOT_FOUND", "Not found.")
+        return storage {
+            if (!settings().enabled) throw ReferralException(404, "NOT_FOUND", "Not found.")
+            val name = invitePreview(code) ?: throw ReferralException(404, "NOT_FOUND", "Not found.")
+            com.hienthai.fastowin.protocol.ReferralInvitePreview(code, name)
         }
     }
 

@@ -75,9 +75,15 @@ class PostgresReferralTest {
             // Older accounts cannot be "invited" by a newer one, and the inviter's own window is over.
             rejected(ReferralErrorCodes.WINDOW_EXPIRED) { referrals.claim(inviter.userId, referrals.summary(invitee.userId).code) }
 
+            // The public invite page shows only the inviter's display name.
+            assertEquals("Inviter", referrals.invitePreview(code.lowercase()).inviterName)
+            assertEquals(404, assertFailsWith<ReferralException> { referrals.invitePreview("ZZZZZZZZZZ") }.status)
+            assertEquals(404, assertFailsWith<ReferralException> { referrals.invitePreview("bad!") }.status)
+
             assertNotNull(referrals.summary(invitee.userId).claimOpenUntilEpochMillis)
             val claimed = referrals.claim(invitee.userId, " ${code.lowercase()} ")
             assertEquals("Inviter", claimed.inviterName)
+            assertEquals("frame_default", claimed.inviterFrameId)
             assertEquals("Inviter", claimed.summary.invitedBy?.inviterName)
             assertNull(claimed.summary.claimOpenUntilEpochMillis)
             assertTrue(friends.areFriends(inviter.userId, invitee.userId))
@@ -205,6 +211,7 @@ class PostgresReferralTest {
             assertEquals(ReferralErrorCodes.DISABLED,
                 assertFailsWith<ReferralException> { referrals.claim(disabled.userId, code) }.code)
             assertNull(referrals.summary(disabled.userId).claimOpenUntilEpochMillis)
+            assertEquals(404, assertFailsWith<ReferralException> { referrals.invitePreview(code) }.status)
         }
     }
 

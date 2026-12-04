@@ -23,7 +23,9 @@ data class ReferralUiState(
     /** Error code of the last claim, shown under the field. */
     val claimError: String? = null,
     /** Inviter's name after a successful claim: drives the "you are friends now" dialog. */
-    val claimedInviterName: String? = null
+    val claimedInviterName: String? = null,
+    val claimedInviterAvatarId: String? = null,
+    val claimedInviterFrameId: String = "frame_default"
 ) {
     /** The new player may still enter a code (first 7 days, none entered yet, feature on). */
     val canClaim: Boolean get() = summary?.claimOpenUntilEpochMillis != null
@@ -128,7 +130,9 @@ class ReferralController(
             pendingStore.save(null)
             mutableState.value = mutableState.value.copy(
                 summary = response.summary, isClaiming = false, draftCode = "",
-                claimedInviterName = response.inviterName
+                claimedInviterName = response.inviterName,
+                claimedInviterAvatarId = response.inviterAvatarId,
+                claimedInviterFrameId = response.inviterFrameId
             )
             onClaimed()
         } catch (cancelled: CancellationException) {
@@ -143,7 +147,7 @@ class ReferralController(
     }
 
     fun dismissClaimed() {
-        mutableState.value = mutableState.value.copy(claimedInviterName = null)
+        mutableState.value = mutableState.value.copy(claimedInviterName = null, claimedInviterAvatarId = null)
     }
 
     fun close() {
