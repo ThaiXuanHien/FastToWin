@@ -662,6 +662,75 @@ private fun GameContent(
     }
     androidx.compose.runtime.SideEffect { cardEventController?.setContext(accountUserId) }
     DisposableEffect(cardEventController) { onDispose { cardEventController?.close() } }
+    // #187 friend invites: the player's invite code, invitees and the new player's code field.
+    val referralScope = rememberCoroutineScope()
+    val currentReferralPreferences by rememberUpdatedState(appPreferences)
+    val currentReferralPreferencesChange by rememberUpdatedState(onPreferencesChange)
+    val referralController = remember(serverUrl, accountUserId, isGuest, authRequestConfigurator, controller) {
+        if (isGuest || accountUserId == null || accessTokenProvider == null) null else
+            com.hienthai.fastowin.state.ReferralController(
+                gateway = com.hienthai.fastowin.data.network.ReferralApiClient(serverUrl,
+                    { force -> if (currentMissionOwner == accountUserId) currentRaceTokenProvider?.invoke(force) else null }, authRequestConfigurator),
+                pendingStore = object : com.hienthai.fastowin.state.PendingReferralCodeStore {
+                    override fun load(): String? = currentReferralPreferences.pendingReferralCode
+                    override fun save(code: String?) {
+                        if (currentReferralPreferences.pendingReferralCode != code) {
+                            currentReferralPreferencesChange(currentReferralPreferences.copy(pendingReferralCode = code))
+                        }
+                    }
+                },
+                onClaimed = {
+                    if (currentMissionOwner == accountUserId) {
+                        controller.refreshFriendList()
+                        controller.refreshProfileAfterGiftClaim()
+                    }
+                }
+            )
+    }
+    val referralState by key(referralController) {
+        referralController?.state?.collectAsState() ?: remember { mutableStateOf(com.hienthai.fastowin.state.ReferralUiState()) }
+    }
+    androidx.compose.runtime.SideEffect { referralController?.setContext(accountUserId) }
+    DisposableEffect(referralController) { onDispose { referralController?.close() } }
+    // A code from a link (or Play's install referrer) is kept even before sign-in.
+    val pendingReferralLinkCode by com.hienthai.fastowin.platform.ReferralDeepLinkRouter.pendingCode.collectAsState()
+    LaunchedEffect(pendingReferralLinkCode, referralController) {
+        val code = pendingReferralLinkCode ?: return@LaunchedEffect
+        if (referralController != null) referralController.offerCode(code)
+        else if (appPreferences.pendingReferralCode != code) onPreferencesChange(appPreferences.copy(pendingReferralCode = code))
+        com.hienthai.fastowin.platform.ReferralDeepLinkRouter.consumeCode(code)
+    }
+    // Summary on sign-in (menu hint, red dot, auto-claim of a linked code) and after each finished match.
+    LaunchedEffect(referralController, state.connectionStatus, state.isGameOver) {
+        if (state.connectionStatus == com.hienthai.fastowin.state.ConnectionStatus.CONNECTED && !state.isMatchStarted) {
+            referralController?.refresh()
+        }
+    }
+    val referralNow = epochMillis()
+    val referralSummary = referralState.summary
+    val referralMenuHint = when {
+        referralSummary == null -> null
+        referralState.canClaim -> referralState.claimDaysLeft(referralNow)?.let {
+            localized(TextKey.ReferralMenuClaimHint, "count" to it)
+        }
+        referralSummary.invitedBy?.let { !it.rewarded } == true -> localized(TextKey.ReferralMenuProgress,
+            "count" to referralSummary.invitedBy!!.matches.coerceAtMost(referralSummary.requiredMatches),
+            "total" to referralSummary.requiredMatches)
+        else -> null
+    }
+    val referralDot = referralState.canClaim && accountUserId != null &&
+        accountUserId !in appPreferences.referralPromptSeenUsers
+    LaunchedEffect(state.isFriendsOpen, referralState.canClaim, accountUserId) {
+        if (state.isFriendsOpen && referralState.canClaim && accountUserId != null &&
+            accountUserId !in appPreferences.referralPromptSeenUsers
+        ) {
+            onPreferencesChange(appPreferences.copy(
+                referralPromptSeenUsers = (appPreferences.referralPromptSeenUsers + accountUserId).takeLast(20)))
+        }
+    }
+    val referralShareTitle = localized(TextKey.ReferralShareTitle)
+    val referralCopiedNotice = localized(TextKey.ReferralCopiedNotice)
+    val referralShareText = referralSummary?.let { localized(TextKey.ReferralShareText, "link" to it.link, "code" to it.code) }
     val cardEventOpen = showCardEvent && !state.isMatchStarted && !state.isGameOver && cardEventController != null
     // Drops come only from finished online casual/ranked matches that were not tournament or bot matches.
     val finishedCardMatchId = state.currentMatchId?.takeIf {
@@ -1338,6 +1407,16 @@ private fun GameContent(
             navigateToAppRoute("/card-event") { closeLocalScreens(); controller.openHome(); showCardEvent = true }
         }
     }
+    // An invite link opens Friends once the account is signed in (the code itself waits in the controller).
+    val referralFriendsRequested by com.hienthai.fastowin.platform.ReferralDeepLinkRouter.friendsRequested.collectAsState()
+    LaunchedEffect(referralFriendsRequested, canOpenPushInbox, referralController) {
+        if (referralFriendsRequested && canOpenPushInbox && referralController != null &&
+            com.hienthai.fastowin.platform.ReferralDeepLinkRouter.consumeFriendsRequest()
+        ) {
+            closeLocalScreens()
+            openFriendsTab()
+        }
+    }
     val openGiftMailbox = {
         // Mở từ tab Tôi thì giữ tab Tôi bên dưới, để nút quay lại trở về Tôi thay vì Trang chủ.
         val fromProfile = state.isProfileOpen
@@ -1668,6 +1747,13 @@ private fun GameContent(
                 closeLocalScreens()
                 openRequestedFriends()
             }
+            // Web "play" button on fasttowin.xyz/invite/CODE: keep the code, then show Friends.
+            route.startsWith("/join/") -> {
+                com.hienthai.fastowin.platform.ReferralDeepLinkRouter.openUri(
+                    com.hienthai.fastowin.protocol.REFERRAL_APP_LINK_PREFIX + route.substringAfter("/join/").substringBefore('/'))
+                closeLocalScreens()
+                redirectRequest("/friends")
+            }
             route.startsWith("/friends/") -> {
                 val friendPath = route.substringAfter("/friends/")
                 val friendId = friendPath.substringBefore('/')
@@ -1963,7 +2049,10 @@ private fun GameContent(
             onGold = { openShopTab(ShopTab.GOLD) },
             onGems = { openShopTab(ShopTab.GEMS) }
         ) {
-            androidx.compose.runtime.CompositionLocalProvider(com.hienthai.fastowin.ui.components.LocalCardEvent provides cardEventBinding) {
+            androidx.compose.runtime.CompositionLocalProvider(
+                com.hienthai.fastowin.ui.components.LocalCardEvent provides cardEventBinding,
+                com.hienthai.fastowin.ui.screens.LocalReferralAccountDot provides referralDot
+            ) {
             screenStateHolder.SaveableStateProvider(screenStateKey) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     ArcadeBackdrop(modifier = Modifier.fillMaxSize()) {
@@ -2220,7 +2309,20 @@ private fun GameContent(
                     onOpenFriendProfile = openFriendProfile,
                     onOpenNotifications = openNotifications,
                     showBackButton = true,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize(),
+                    referral = referralController?.let { referrals ->
+                        com.hienthai.fastowin.ui.screens.ReferralBinding(
+                            state = referralState,
+                            nowMillis = referralNow,
+                            onDraftChange = referrals::updateDraft,
+                            onClaim = { referralScope.launch { referrals.claim() } },
+                            onShare = {
+                                referralShareText?.let { textSharer.share(it, referralShareTitle, referralCopiedNotice) }
+                            },
+                            onPlayNow = { controller.closeFriends(); openRoomsTab() },
+                            onDismissClaimed = referrals::dismissClaimed
+                        )
+                    }
                 )
 
                 // Cửa hàng phủ lên các tab (mở từ mục "Cửa hàng" ở tab Tôi thì Back quay lại Tôi).
@@ -2315,6 +2417,8 @@ private fun GameContent(
                     state = state,
                     onOpenFriends = if (isGuest) null else openFriendsTab,
                     friendBadgeCount = state.pendingSocialInvitationCount,
+                    friendsSubtitle = referralMenuHint,
+                    friendsDot = referralDot,
                     onOpenSeasonHistory = openSeasonHistory,
                     onOpenGifts = openGiftMailbox,
                     giftBadgeCount = mailboxState.availableCount,

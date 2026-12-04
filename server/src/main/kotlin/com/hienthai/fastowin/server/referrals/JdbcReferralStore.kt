@@ -42,7 +42,7 @@ sealed interface ReferralClaimOutcome {
 internal data class StoredOwnReferral(
     val inviterName: String?,
     val matches: Int,
-    val completed: Boolean,
+    val completedAtMillis: Long?,
     val inviteeRewarded: Boolean
 )
 
@@ -358,7 +358,8 @@ internal class JdbcReferralStore(private val c: Connection) {
                             frameId = r.getString("frame_id"),
                             matches = matches,
                             status = status,
-                            joinedAtEpochMillis = r.getTimestamp("created_at").time
+                            joinedAtEpochMillis = r.getTimestamp("created_at").time,
+                            completedAtEpochMillis = r.getTimestamp("completed_at")?.time
                         ))
                     }
                 }
@@ -380,7 +381,7 @@ internal class JdbcReferralStore(private val c: Connection) {
                 if (!r.next()) null else StoredOwnReferral(
                     inviterName = r.getString(1),
                     matches = r.getInt(2),
-                    completed = r.getTimestamp(3) != null,
+                    completedAtMillis = r.getTimestamp(3)?.time,
                     inviteeRewarded = r.getBoolean(4)
                 )
             }
@@ -396,7 +397,8 @@ internal class JdbcReferralStore(private val c: Connection) {
             inviterName = it.inviterName.orEmpty(),
             matches = it.matches,
             emailVerified = emailVerified(inviteeId),
-            rewarded = it.inviteeRewarded
+            rewarded = it.inviteeRewarded,
+            completedAtEpochMillis = it.completedAtMillis
         )
     }
 

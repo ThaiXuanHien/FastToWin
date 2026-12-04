@@ -163,7 +163,7 @@ class ReferralService(
         val identity = try {
             if (mutation) service.requireOrigin(context.origin) else context.origin?.let(service::requireOrigin)
             service.authorize(JdbcAdminTransaction(c), context.token, context.csrfToken, mutation, ownerOnly = mutation)
-        } catch (error: AdminException) { throw ReferralException(error.status, error.code, error.message ?: error.code) }
+        } catch (error: AdminException) { throw ReferralException(error.status, error.code, error.message) }
         if (identity.role == AdminRole.SUPPORT && mutation) {
             throw ReferralException(403, "FORBIDDEN", legacyFallback("Bạn không có quyền thực hiện thao tác này."))
         }

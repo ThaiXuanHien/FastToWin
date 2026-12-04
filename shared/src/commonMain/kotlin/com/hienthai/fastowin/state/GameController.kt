@@ -2623,6 +2623,13 @@ class GameController private constructor(
         }
     }
 
+    /** Reloads the friend list after a change made outside the socket, e.g. an invite code (#187). */
+    fun refreshFriendList() {
+        if (playerId == null) return
+        _uiState.update { it.copy(isFriendsLoading = it.isFriendsOpen) }
+        scope.launch { sendMessage(ClientMessage.GetFriends) }
+    }
+
     fun refreshClanSocial() {
         _uiState.update { it.copy(isClanSocialReady = false, isFriendsLoading = true, socialNotice = null, error = null) }
         scope.launch { sendMessage(ClientMessage.GetFriends) }

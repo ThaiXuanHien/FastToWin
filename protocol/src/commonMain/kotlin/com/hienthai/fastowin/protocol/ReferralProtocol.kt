@@ -61,7 +61,8 @@ data class ReferralInvitee(
     val frameId: String = "frame_default",
     val matches: Int,
     val status: ReferralInviteStatus,
-    val joinedAtEpochMillis: Long
+    val joinedAtEpochMillis: Long,
+    val completedAtEpochMillis: Long? = null
 )
 
 /** The caller's own progress as an invited player, while the claim is open or the referral exists. */
@@ -70,7 +71,9 @@ data class ReferralOwnProgress(
     val inviterName: String,
     val matches: Int,
     val emailVerified: Boolean,
-    val rewarded: Boolean
+    val rewarded: Boolean,
+    /** When the third match was counted (with a verified email); `null` while still playing. */
+    val completedAtEpochMillis: Long? = null
 )
 
 @Serializable
