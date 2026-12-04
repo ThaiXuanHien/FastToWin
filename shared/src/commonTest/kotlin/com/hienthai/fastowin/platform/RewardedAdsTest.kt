@@ -56,4 +56,23 @@ class RewardedAdsTest {
         assertEquals(null, devRewardedAdReceipt("user-1", "", "request-1"))
         assertEquals(null, devRewardedAdReceipt("user-1", "transaction-1", ""))
     }
+
+    @Test
+    fun `each mobile platform offers ads only when the server configured its own unit`() {
+        fun quota(platforms: List<RewardedAdPlatform>, availability: RewardedAdAvailability = RewardedAdAvailability.MOBILE_PRODUCTION) =
+            PlayQuotaSnapshot(quotaDate = "2027-01-15", nextResetAtEpochMillis = 1L, rewardedAdAvailability = availability, rewardedAdPlatforms = platforms)
+        val iosOnly = quota(listOf(RewardedAdPlatform.IOS))
+        assertEquals(RewardedAdAvailability.MOBILE_PRODUCTION, rewardedAdAvailabilityFor(iosOnly, "ios"))
+        assertEquals(RewardedAdAvailability.UNAVAILABLE, rewardedAdAvailabilityFor(iosOnly, "android"))
+        assertEquals(RewardedAdAvailability.MOBILE_PRODUCTION, rewardedAdAvailabilityFor(quota(listOf(RewardedAdPlatform.ANDROID, RewardedAdPlatform.IOS)), "android"))
+        // Older servers send no platform list: keep the shared flag.
+        assertEquals(RewardedAdAvailability.MOBILE_PRODUCTION, rewardedAdAvailabilityFor(quota(emptyList()), "android"))
+        // Web and dev builds are not filtered; missing quota stays unavailable.
+        assertEquals(RewardedAdAvailability.MOBILE_PRODUCTION, rewardedAdAvailabilityFor(iosOnly, "web"))
+        assertEquals(RewardedAdAvailability.DEV_SIMULATED, rewardedAdAvailabilityFor(quota(emptyList(), RewardedAdAvailability.DEV_SIMULATED), "android"))
+        assertEquals(RewardedAdAvailability.UNAVAILABLE, rewardedAdAvailabilityFor(null, "ios"))
+        // Old clients ignore the new field.
+        val legacy = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+        assertEquals(RewardedAdAvailability.MOBILE_PRODUCTION, legacy.decodeFromString<PlayQuotaSnapshot>(ProtocolJson.encodeToString(PlayQuotaSnapshot.serializer(), iosOnly)).rewardedAdAvailability)
+    }
 }

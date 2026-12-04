@@ -140,6 +140,7 @@ class GameEngine(
     private val testAccountDirectory: TestAccountDirectory = TestAccountDirectory.NONE,
     private val rewardedAdVerifier: RewardedAdVerifier = RejectingRewardedAdVerifier,
     private val rewardedAdAvailability: RewardedAdAvailability = RewardedAdAvailability.UNAVAILABLE,
+    private val rewardedAdPlatforms: List<com.hienthai.fastowin.protocol.RewardedAdPlatform> = emptyList(),
     private val storeSandboxEnabled: Boolean = false,
     private val timeAttackMillis: Long = DEFAULT_TIME_ATTACK_MILLIS,
     private val rematchTimeoutMillis: Long = DEFAULT_REMATCH_TIMEOUT_MILLIS,
@@ -2701,7 +2702,7 @@ class GameEngine(
     )
 
     private fun com.hienthai.fastowin.protocol.PlayQuotaSnapshot.withRewardedAdAvailability() =
-        copy(rewardedAdAvailability = this@GameEngine.rewardedAdAvailability)
+        copy(rewardedAdAvailability = this@GameEngine.rewardedAdAvailability, rewardedAdPlatforms = this@GameEngine.rewardedAdPlatforms)
 
     // Indirect balance/reward/clan snapshots must not acknowledge an unrelated profile write.
     private suspend fun loadProfile(playerId: String, isBackgroundRefresh: Boolean = true): List<Delivery> {

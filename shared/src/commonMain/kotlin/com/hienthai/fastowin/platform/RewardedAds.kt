@@ -3,7 +3,9 @@ package com.hienthai.fastowin.platform
 import androidx.compose.runtime.Composable
 import com.hienthai.fastowin.localization.LocalizedText
 import com.hienthai.fastowin.localization.TextKey
+import com.hienthai.fastowin.protocol.PlayQuotaSnapshot
 import com.hienthai.fastowin.protocol.RewardedAdAvailability
+import com.hienthai.fastowin.protocol.RewardedAdPlatform
 import com.hienthai.fastowin.protocol.RewardedAdProvider
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -66,6 +68,22 @@ fun devRewardedAdReceipt(
         providerTransactionId = transactionId,
         proof = "FASTTOWIN_DEV_REWARDED_V1:$userId:$transactionId"
     )
+}
+
+/**
+ * Availability for this device (#167): the server lists the platforms whose AdMob unit is configured,
+ * so an Android build does not offer ads when only iOS is switched on, and vice versa. An empty list
+ * comes from an older server, which only had the shared flag.
+ */
+fun rewardedAdAvailabilityFor(snapshot: PlayQuotaSnapshot?, devicePlatform: String): RewardedAdAvailability {
+    val availability = snapshot?.rewardedAdAvailability ?: RewardedAdAvailability.UNAVAILABLE
+    if (availability != RewardedAdAvailability.MOBILE_PRODUCTION || snapshot == null || snapshot.rewardedAdPlatforms.isEmpty()) return availability
+    val platform = when (devicePlatform.lowercase()) {
+        "android" -> RewardedAdPlatform.ANDROID
+        "ios" -> RewardedAdPlatform.IOS
+        else -> return availability
+    }
+    return if (platform in snapshot.rewardedAdPlatforms) availability else RewardedAdAvailability.UNAVAILABLE
 }
 
 internal class DefaultRewardedAdGateway(

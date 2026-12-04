@@ -14,7 +14,9 @@ Created 2026-12-02 from the live App Store listing `id6835730095`:
 - Rewarded unit "iOS Rewarded +2 online matches": `ca-app-pub-1914037185148012/8657927943`, reward `2 online_matches`, SSV not configured yet
 - Repository variables `ADMOB_IOS_APP_ID` and `ADMOB_IOS_AD_UNIT_ID` hold these for the TestFlight workflow.
 
-app-ads.txt: `https://fasttowin.xyz/app-ads.txt` already has the right line, but the App Store listing has no Marketing URL (`sellerUrl` is empty in the iTunes lookup), so AdMob cannot find the developer domain. The live 1.0.26 version locks that field, so on 2026-12-02 a draft version **1.0.27** (Prepare for Submission, Vietnamese localization) was created with Marketing URL `https://fasttowin.xyz`. After 1.0.27 is released, run "Check for updates" in AdMob.
+Update 2026-12-04: 1.0.27 and 1.0.28 (with Marketing URL `https://fasttowin.xyz`) are released and 1.0.29 is in review, so the listing now names the developer domain. Next owner step: AdMob → Apps → Fast To Win (iOS) → **Check for updates**.
+
+app-ads.txt (history): `https://fasttowin.xyz/app-ads.txt` already has the right line, but the App Store listing had no Marketing URL (`sellerUrl` is empty in the iTunes lookup), so AdMob cannot find the developer domain. The live 1.0.26 version locks that field, so on 2026-12-02 a draft version **1.0.27** (Prepare for Submission, Vietnamese localization) was created with Marketing URL `https://fasttowin.xyz`. After 1.0.27 is released, run "Check for updates" in AdMob.
 
 ## How it works
 
@@ -49,6 +51,8 @@ Set by Xcode build settings (Info.plist placeholders). Defaults in the project: 
 TestFlight: run **iOS TestFlight** with `admob_mode`. TEST/LIVE read repository variables `ADMOB_IOS_APP_ID`, `ADMOB_IOS_AD_UNIT_ID` and (TEST) `ADMOB_IOS_TEST_DEVICE_IDS`. DEMO uses Google's sample IDs and only exercises the UI: the server session carries the owned unit, so DEMO never completes a reward.
 
 Backend: `FASTTOWIN_ADMOB_ENABLED=true` plus `FASTTOWIN_ADMOB_IOS_AD_UNIT_ID` enables iOS sessions. Android stays off unless `FASTTOWIN_ADMOB_ANDROID_AD_UNIT_ID` is also set.
+
+Per-platform availability: quota snapshots carry `rewardedAdPlatforms` (the platforms with a configured unit). A client only offers the ad when its own platform is listed, so enabling iOS alone never shows a broken ad button in an Android LIVE build (and vice versa). Older servers send an empty list and clients fall back to the shared `rewardedAdAvailability` flag; older clients ignore the field.
 
 TEST caution: iOS has no SDK "is test device" check, so an own unit on a device that is not registered could serve real ads. Also register the iPhone under AdMob → Settings → Test devices.
 

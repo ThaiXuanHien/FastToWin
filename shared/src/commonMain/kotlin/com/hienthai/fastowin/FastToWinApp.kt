@@ -362,6 +362,7 @@ fun FastToWinApp(
             } else {
                 GameContent(
                     serverUrl = serverUrl,
+                    devicePlatform = devicePlatform,
                     resumeTokenStore = resumeTokenStore,
                     accountUserId = authState.session?.userId,
                     accountDisplayName = authState.session?.displayName,
@@ -415,6 +416,7 @@ fun FastToWinApp(
 @Composable
 private fun GameContent(
     serverUrl: String,
+    devicePlatform: String,
     resumeTokenStore: ResumeTokenStore,
     accountUserId: String?,
     accountDisplayName: String?,
@@ -564,11 +566,9 @@ private fun GameContent(
         }
     }
 
-    LaunchedEffect(rewardedAdGateway, state.playQuota?.rewardedAdAvailability) {
-        rewardedAdGateway.configure(
-            state.playQuota?.rewardedAdAvailability
-                ?: com.hienthai.fastowin.protocol.RewardedAdAvailability.UNAVAILABLE
-        )
+    val rewardedAdAvailability = com.hienthai.fastowin.platform.rewardedAdAvailabilityFor(state.playQuota, devicePlatform)
+    LaunchedEffect(rewardedAdGateway, rewardedAdAvailability) {
+        rewardedAdGateway.configure(rewardedAdAvailability)
     }
 
     LaunchedEffect(rewardedAdGateway) {

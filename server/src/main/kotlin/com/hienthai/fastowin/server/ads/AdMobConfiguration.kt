@@ -19,6 +19,8 @@ data class AdMobConfiguration(val androidAdUnitId: String?, val iosAdUnitId: Str
         RewardedAdPlatform.ANDROID -> androidAdUnitId
         RewardedAdPlatform.IOS -> iosAdUnitId
     }
+    /** Platforms with a configured unit, so each client can tell whether its own ads are on. */
+    val platforms: List<RewardedAdPlatform> get() = RewardedAdPlatform.entries.filter { unitFor(it) != null }
     fun acceptsUnit(unit: String) = listOfNotNull(androidAdUnitId, iosAdUnitId).any { unit == it || unit == it.substringAfter('/') }
     companion object {
         private val UNIT = Regex("ca-app-pub-[0-9]{16}/[0-9]{10}")
