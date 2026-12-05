@@ -12,7 +12,9 @@ import kotlinx.serialization.Serializable
     val code: String, val scope: MissionScope, val action: MissionAction, val period: MissionCadence,
     val difficulty: MissionDifficulty, val target: Int, val reward: MissionReward,
     val matchType: MatchType? = null, val accuracyPercent: Int? = null,
-    val startsOn: String? = null, val endsOn: String? = null, val streakThreshold: Int? = null
+    val startsOn: String? = null, val endsOn: String? = null, val streakThreshold: Int? = null,
+    /** Optional admin override of the auto-generated player description (#196); blank means auto. */
+    val descriptionVi: String? = null, val descriptionEn: String? = null
 )
 @Serializable data class MissionDraftRequest(val draft: MissionConfig, val expectedVersion: Long = 0, val reason: String, val requestId: String)
 @Serializable data class MissionMutationRequest(val expectedVersion: Long, val reason: String, val requestId: String)
@@ -23,9 +25,13 @@ import kotlinx.serialization.Serializable
     val period: MissionCadence, val difficulty: MissionDifficulty, val periodStart: String, val periodEndExclusive: String,
     val target: Int, val progress: Int, val personalContribution: Int, val reward: MissionReward,
     val state: MissionClaimState, val titleKey: String, val titleArguments: Map<String,String>,
-    val matchType: MatchType? = null, val accuracyPercent: Int? = null, val streakThreshold: Int? = null
+    val matchType: MatchType? = null, val accuracyPercent: Int? = null, val streakThreshold: Int? = null,
+    val descriptionVi: String? = null, val descriptionEn: String? = null
 )
 @Serializable data class MissionListResponse(val items: List<MissionInstanceView>, val serverNowEpochMillis: Long)
 @Serializable data class MissionClaimRequest(val requestId: String)
 @Serializable data class MissionClaimResponse(val instanceId: String, val state: MissionClaimState, val reward: MissionReward)
 @Serializable data class MissionApiError(val code: String, val message: String)
+
+/** Longest admin description override accepted by the server and admin form (#196). */
+const val MISSION_DESCRIPTION_MAX_LENGTH = 160

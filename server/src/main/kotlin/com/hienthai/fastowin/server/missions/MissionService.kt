@@ -109,6 +109,10 @@ class MissionService(
         if(value.matchType!=null && value.action in setOf(MissionAction.WIN_STREAK,MissionAction.CHECK_IN,MissionAction.DONATE_GOLD,MissionAction.DONATE_GEMS)) invalid()
         val start=value.startsOn?.let { date(it) };val end=value.endsOn?.let { date(it) }
         if(start!=null && end!=null && start>=end) invalid()
+        // #196: optional player-facing description override; the admin sends null for "auto".
+        listOfNotNull(value.descriptionVi,value.descriptionEn).forEach { text ->
+            if(text!=text.trim() || text.isEmpty() || text.length>MISSION_DESCRIPTION_MAX_LENGTH || text.any { it.isISOControl() }) invalid()
+        }
     }
     private fun date(value:String):LocalDate=try { LocalDate.parse(value).also { if(it.toString()!=value || it.year !in 1970..9999) invalid() } } catch(_:java.time.DateTimeException) { invalid() }
     private fun validId(value:String) { if(runCatching { UUID.fromString(value).toString()==value.lowercase() }.getOrDefault(false).not()) invalid() }
