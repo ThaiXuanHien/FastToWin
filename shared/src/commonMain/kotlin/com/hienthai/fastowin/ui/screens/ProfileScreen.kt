@@ -672,9 +672,10 @@ private fun ProfileIdentityPanel(
     val equippedFrame = progression.cosmetics.firstOrNull {
         it.type == CosmeticType.FRAME && it.equipped
     }?.id ?: "frame_default"
-    val equippedTitle = progression.cosmetics.firstOrNull {
+    val equippedTitleCosmetic = progression.cosmetics.firstOrNull {
         it.type == CosmeticType.TITLE && it.equipped
-    }?.localizedName() ?: localized(TextKey.Rookie)
+    }
+    val equippedTitle = equippedTitleCosmetic?.localizedName() ?: localized(TextKey.Rookie)
     val isMaxLevel = progression.level >= 100
     // Thẻ hồ sơ A1: avatar có khung, tên, danh hiệu tím, mã; cấp + XP; ô hạng vàng.
     Column(
@@ -710,7 +711,8 @@ private fun ProfileIdentityPanel(
                     val titleDescription = localized(TextKey.TitleValue, "title" to equippedTitle)
                     A1Tag(
                         equippedTitle,
-                        A1TagTone.PURPLE,
+                        // Danh hiệu Thần Tài (#193) dùng chip vàng cho nổi bật.
+                        if (equippedTitleCosmetic?.id == "title_god_of_wealth") A1TagTone.YELLOW else A1TagTone.PURPLE,
                         icon = Icons.Rounded.WorkspacePremium,
                         modifier = Modifier.clearAndSetSemantics { contentDescription = titleDescription },
                         maxLines = 2,

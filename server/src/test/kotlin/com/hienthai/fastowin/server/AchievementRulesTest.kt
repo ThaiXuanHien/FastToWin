@@ -7,7 +7,7 @@ import kotlin.test.assertTrue
 
 class AchievementRulesTest {
     @Test
-    fun `catalog contains the exact twenty approved achievements`() {
+    fun `catalog contains the exact twenty-one approved achievements`() {
         assertEquals(
             listOf(
                 ExpectedAchievement("FIRST_WIN", 1, MissionDifficulty.EASY, null, "title_first_battle"),
@@ -29,13 +29,14 @@ class AchievementRulesTest {
                 ExpectedAchievement("CLAN_GOLD_10000", 10_000, MissionDifficulty.HARD, "frame_dragon_might", null),
                 ExpectedAchievement("CLAN_GEMS_50", 50, MissionDifficulty.ELITE, "frame_emperor", null),
                 ExpectedAchievement("CLAN_QUESTS_10", 10, MissionDifficulty.HARD, null, "title_pillar"),
-                ExpectedAchievement("CLAN_LEVEL_10", 10, MissionDifficulty.ELITE, "frame_peerless", null)
+                ExpectedAchievement("CLAN_LEVEL_10", 10, MissionDifficulty.ELITE, "frame_peerless", null),
+                ExpectedAchievement("GOLD_EARNED_100000", 100_000, MissionDifficulty.ELITE, "frame_god_of_wealth", "title_god_of_wealth")
             ),
             ACHIEVEMENT_DEFINITIONS.map {
                 ExpectedAchievement(it.code, it.target, it.difficulty, it.frameId, it.titleId)
             }
         )
-        assertEquals(20, ACHIEVEMENT_DEFINITIONS.map { it.code }.distinct().size)
+        assertEquals(21, ACHIEVEMENT_DEFINITIONS.map { it.code }.distinct().size)
         assertTrue(ACHIEVEMENT_DEFINITIONS.all { it.titleKey.isNotBlank() && it.descriptionKey.isNotBlank() })
     }
 
@@ -56,7 +57,7 @@ class AchievementRulesTest {
                 MissionDifficulty.EASY to 4,
                 MissionDifficulty.NORMAL to 3,
                 MissionDifficulty.HARD to 7,
-                MissionDifficulty.ELITE to 6
+                MissionDifficulty.ELITE to 7
             ),
             ACHIEVEMENT_DEFINITIONS.groupingBy { it.difficulty }.eachCount()
         )

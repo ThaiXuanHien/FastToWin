@@ -40,6 +40,7 @@ internal val avatarFrameHoles: Map<String, AvatarFrameHole> = mapOf(
     "frame_dragon_might" to AvatarFrameHole(53f, 62f, 226f, 217f),
     "frame_supreme" to AvatarFrameHole(51f, 68f, 228f, 218f),
     "frame_peerless" to AvatarFrameHole(56f, 57f, 223f, 220f),
+    "frame_god_of_wealth" to AvatarFrameHole(54f, 54f, 226f, 226f),
 )
 
 /** Khung mùa giải ("season_..._diamond") dùng ảnh của khung bậc tương ứng. */
