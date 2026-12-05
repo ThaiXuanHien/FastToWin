@@ -97,9 +97,9 @@
 <path d="M1 15 Q10 11 24 19 Q28 22 24 24 Q14 18 1 20 Z" fill="#2b2f45" stroke="#1c4f86" stroke-width="2.5" stroke-linejoin="round"/>
 <path d="M-9 31 Q-6 44 0 54 Q6 44 9 31 Q0 35 -9 31 Z" fill="#2b2f45" stroke="#1c4f86" stroke-width="3" stroke-linejoin="round"/>
 </g></g></g>
-<path d="M150 446 L84 446 L102 473 L84 500 L150 500 Z" fill="#d42a38" stroke="#1c4f86" stroke-width="5" stroke-linejoin="round"/>
-<path d="M362 446 L428 446 L410 473 L428 500 L362 500 Z" fill="#d42a38" stroke="#1c4f86" stroke-width="5" stroke-linejoin="round"/>
-<path d="M130 486 L148 500 L148 486 Z M382 486 L364 500 L364 486 Z" fill="#8a1a22" stroke="#1c4f86" stroke-width="4" stroke-linejoin="round"/>
+<path d="M140 446 L72 446 L90 473 L72 500 L140 500 Z" fill="#d42a38" stroke="#1c4f86" stroke-width="5" stroke-linejoin="round"/>
+<path d="M372 446 L440 446 L422 473 L440 500 L372 500 Z" fill="#d42a38" stroke="#1c4f86" stroke-width="5" stroke-linejoin="round"/>
+<path d="M118 486 L138 500 L138 486 Z M394 486 L374 500 L374 486 Z" fill="#8a1a22" stroke="#1c4f86" stroke-width="4" stroke-linejoin="round"/>
 <g transform="translate(84 392) rotate(10)"><g transform="translate(-20 18)"><g>
 <path d="M-13.0 -3.5 Q-11.8 -21.3 0 -21.3 Q11.8 -21.3 13.0 -3.5 Z" fill="url(#ttGold)" stroke="#1c4f86" stroke-width="2.7" stroke-linejoin="round"/>
 <path d="M-7.1 -8.3 Q-5.9 -16.5 -1.2 -17.7" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none" opacity=".75"/>
@@ -145,7 +145,7 @@
 <circle r="10.1" fill="none" stroke="#d98a00" stroke-width="1.4"/>
 <rect x="-3.9" y="-3.9" width="7.8" height="7.8" rx="0.8" fill="#a32030" stroke="#1c4f86" stroke-width="1.7"/>
 <circle cx="-5.9" cy="-5.9" r="2.2" fill="#fff" opacity=".85"/></g></g></g>
-<path d="M130 432 Q256 421 382 432 L382 488 Q256 477 130 488 Z" fill="url(#ttRed)" stroke="#1c4f86" stroke-width="6" stroke-linejoin="round"/>
-<text x="256" y="467" text-anchor="middle" font-family="'Baloo 2',system-ui,sans-serif" font-weight="800" font-size="37" fill="#ffe066" stroke="#8a1a22" stroke-width="8" stroke-linejoin="round" paint-order="stroke" letter-spacing="1">THẦN TÀI</text>
+<path d="M118 430 Q256 418 394 430 L394 490 Q256 478 118 490 Z" fill="url(#ttRed)" stroke="#1c4f86" stroke-width="6" stroke-linejoin="round"/>
+<text x="256" y="469" text-anchor="middle" font-family="'Baloo 2',system-ui,sans-serif" font-weight="800" font-size="32" fill="#ffe066" stroke="#8a1a22" stroke-width="7" stroke-linejoin="round" paint-order="stroke" letter-spacing="1">THẦN TÀI</text>
 <path transform="translate(92 92)" d="M0 -9 Q1.8 -1.8 9 0 Q1.8 1.8 0 9 Q-1.8 1.8 -9 0 Q-1.8 -1.8 0 -9 Z" fill="#fff"/><path transform="translate(420 92)" d="M0 -8 Q1.6 -1.6 8 0 Q1.6 1.6 0 8 Q-1.6 1.6 -8 0 Q-1.6 -1.6 0 -8 Z" fill="#fff"/><path transform="translate(28 250)" d="M0 -8 Q1.6 -1.6 8 0 Q1.6 1.6 0 8 Q-1.6 1.6 -8 0 Q-1.6 -1.6 0 -8 Z" fill="#fff"/><path transform="translate(484 250)" d="M0 -9 Q1.8 -1.8 9 0 Q1.8 1.8 0 9 Q-1.8 1.8 -9 0 Q-1.8 -1.8 0 -9 Z" fill="#fff"/><path transform="translate(70 330)" d="M0 -7 Q1.4000000000000001 -1.4000000000000001 7 0 Q1.4000000000000001 1.4000000000000001 0 7 Q-1.4000000000000001 1.4000000000000001 -7 0 Q-1.4000000000000001 -1.4000000000000001 0 -7 Z" fill="#fff"/><path transform="translate(444 330)" d="M0 -7 Q1.4000000000000001 -1.4000000000000001 7 0 Q1.4000000000000001 1.4000000000000001 0 7 Q-1.4000000000000001 1.4000000000000001 -7 0 Q-1.4000000000000001 -1.4000000000000001 0 -7 Z" fill="#fff"/>
 </svg>

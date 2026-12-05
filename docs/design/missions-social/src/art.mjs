@@ -102,12 +102,12 @@ ${coins}
 ${beads}
 ${at(-48, 222, envelope, -14)}${at(48, 222, envelope, 14)}
 ${top}
-<path d="M150 446 L84 446 L102 473 L84 500 L150 500 Z" fill="#d42a38" stroke="${L}" stroke-width="5" stroke-linejoin="round"/>
-<path d="M362 446 L428 446 L410 473 L428 500 L362 500 Z" fill="#d42a38" stroke="${L}" stroke-width="5" stroke-linejoin="round"/>
-<path d="M130 486 L148 500 L148 486 Z M382 486 L364 500 L364 486 Z" fill="#8a1a22" stroke="${L}" stroke-width="4" stroke-linejoin="round"/>
+<path d="M140 446 L72 446 L90 473 L72 500 L140 500 Z" fill="#d42a38" stroke="${L}" stroke-width="5" stroke-linejoin="round"/>
+<path d="M372 446 L440 446 L422 473 L440 500 L372 500 Z" fill="#d42a38" stroke="${L}" stroke-width="5" stroke-linejoin="round"/>
+<path d="M118 486 L138 500 L138 486 Z M394 486 L374 500 L374 486 Z" fill="#8a1a22" stroke="${L}" stroke-width="4" stroke-linejoin="round"/>
 ${stack(84, 392, 10)}${stack(428, 392, -10)}
-<path d="M130 432 Q256 421 382 432 L382 488 Q256 477 130 488 Z" fill="url(#ttRed)" stroke="${L}" stroke-width="6" stroke-linejoin="round"/>
-<text x="256" y="467" text-anchor="middle" font-family="'Baloo 2',system-ui,sans-serif" font-weight="800" font-size="37" fill="#ffe066" stroke="#8a1a22" stroke-width="8" stroke-linejoin="round" paint-order="stroke" letter-spacing="1">THẦN TÀI</text>
+<path d="M118 430 Q256 418 394 430 L394 490 Q256 478 118 490 Z" fill="url(#ttRed)" stroke="${L}" stroke-width="6" stroke-linejoin="round"/>
+<text x="256" y="469" text-anchor="middle" font-family="'Baloo 2',system-ui,sans-serif" font-weight="800" font-size="32" fill="#ffe066" stroke="#8a1a22" stroke-width="7" stroke-linejoin="round" paint-order="stroke" letter-spacing="1">THẦN TÀI</text>
 ${glints}
 </svg>`;
 }
