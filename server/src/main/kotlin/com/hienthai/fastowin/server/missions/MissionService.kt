@@ -23,11 +23,29 @@ class MissionService(
         if(mutation) service.requireOrigin(context.origin) else context.origin?.let(service::requireOrigin)
         return service.authorize(admin,context.token,context.csrfToken,mutation,owner).also { if(it.role==AdminRole.SUPPORT) forbidden() }
     }
-    suspend fun list(context:MissionAdminContext,page:PageRequest=PageRequest(),query:String="",scope:MissionScope?=null,state:MissionCatalogState?=null):AdminPage<MissionAdminView> = storage(true) {
+    suspend fun list(context:MissionAdminContext,page:PageRequest=PageRequest(),query:String="",scope:MissionScope?=null,state:MissionCatalogState?=null,period:MissionCadence?=null):AdminPage<MissionAdminView> = storage(true) {
         authorize(context)
         if(query.length>128 || query.any(Char::isISOControl)) invalid()
-        val all=catalog().filter { (scope==null || it.draft.scope==scope) && (state==null || it.state==state) && it.draft.code.contains(query,true) }
+        val all=catalog().filter { (scope==null || it.draft.scope==scope) && (state==null || it.state==state) && (period==null || it.draft.period==period) && it.draft.code.contains(query,true) }
         page.result(all.drop(page.offset).take(page.pageSize),all.size.toLong())
+    }
+    /** What players see now and what the next period will show, per cadence (#198). */
+    suspend fun schedule(context:MissionAdminContext,scope:MissionScope):MissionScheduleResponse=storage(true) {
+        authorize(context)
+        val today=missionDate(nowMillis());val catalog=catalog()
+        fun period(cadence:MissionCadence,start:LocalDate,withStats:Boolean):MissionSchedulePeriod {
+            val (frozen,selected)=forecast(scope,cadence,start)
+            val stats=if(withStats) periodStats(start,selected.map { it.definitionId }) else emptyMap()
+            return MissionSchedulePeriod(start.toString(),nextPeriod(cadence,start).toString(),frozen,selected.map {
+                val (completed,claimed)=stats[it.definitionId]?:(0L to 0L)
+                MissionScheduleItem(it.definitionId,it.config.code,it.config.action,it.config.difficulty,it.config.pinned,completed,claimed)
+            })
+        }
+        MissionScheduleResponse(scope,MissionCadence.entries.map { cadence ->
+            val current=periodStart(cadence,today);val next=nextPeriod(cadence,today)
+            val pool=selections(scope,cadence,next).filterNot { it.config.pinned }.groupingBy { it.config.difficulty }.eachCount()
+            MissionScheduleCadence(cadence,period(cadence,current,true),period(cadence,next,false),pool,catalog.count { it.draft.scope==scope && it.draft.period==cadence })
+        },if(scope==MissionScope.PERSONAL) newbieRewards().size else 0)
     }
     suspend fun detail(context:MissionAdminContext,id:String):MissionAdminView=storage(true) { authorize(context);validId(id);find(id) }
     suspend fun create(context:MissionAdminContext,request:MissionDraftRequest):MissionAdminView=mutate(context,"CREATE",null,request.expectedVersion,request.reason,request.requestId,Json.encodeToString(request)) { _,actor ->

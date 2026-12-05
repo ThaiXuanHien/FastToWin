@@ -76,6 +76,21 @@ class JdbcMissionStore(private val c:Connection) {
         MissionSelection(it.getString("definition_id"),it.getLong("revision"),Json.decodeFromString(it.getString("config")))
     }.filter { it.config.scope==scope && it.config.period==period && it.config.code!="LEGACY_CLAN_QUEST" &&
         (it.config.startsOn==null || LocalDate.parse(it.config.startsOn)<=start) && (it.config.endsOn==null || start<LocalDate.parse(it.config.endsOn)) }
+    /** Read-only plan for admin views: the frozen list when one exists, else today's forecast (never freezes it). */
+    internal fun forecast(scope:MissionScope,period:MissionCadence,start:LocalDate):Pair<Boolean,List<MissionSelection>> {
+        rows("SELECT selection FROM mission_periods WHERE scope=? AND cadence=? AND period_start=?",listOf(scope.name,period.name,Date.valueOf(start))) { Json.decodeFromString<List<MissionSelection>>(it.getString(1)) }.singleOrNull()?.let { return true to it }
+        val pool=selections(scope,period,start)
+        return false to if(scope==MissionScope.CLAN) pool else planPersonal(period,start,pool)
+    }
+    /** Owners (players or clans) that finished / claimed each definition in one period. */
+    internal fun periodStats(start:LocalDate,definitions:List<String>):Map<String,Pair<Long,Long>> {
+        if(definitions.isEmpty()) return emptyMap()
+        val ids=definitions.map(::id)
+        val holders=ids.joinToString(",") { "?" }
+        val completed=rows("SELECT definition_id,count(*) FROM mission_instances WHERE period_start=? AND definition_id IN ($holders) AND progress>=(config::json->>'target')::int GROUP BY definition_id",listOf(Date.valueOf(start))+ids) { it.getString(1) to it.getLong(2) }.toMap()
+        val claimed=rows("SELECT i.definition_id,count(*) FROM mission_claims c JOIN mission_instances i ON i.id=c.instance_id WHERE i.period_start=? AND i.definition_id IN ($holders) GROUP BY i.definition_id",listOf(Date.valueOf(start))+ids) { it.getString(1) to it.getLong(2) }.toMap()
+        return definitions.associateWith { (completed[it]?:0L) to (claimed[it]?:0L) }
+    }
     internal fun plan(scope:MissionScope,period:MissionCadence,start:LocalDate):List<MissionSelection> {
         rows("SELECT selection FROM mission_periods WHERE scope=? AND cadence=? AND period_start=?",listOf(scope.name,period.name,Date.valueOf(start))) { Json.decodeFromString<List<MissionSelection>>(it.getString(1)) }.singleOrNull()?.let { return it }
         val pool=selections(scope,period,start)
