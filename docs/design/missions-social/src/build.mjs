@@ -56,6 +56,7 @@ const STYLE = `<style>body{margin:0}.cap{font:800 15px var(--f-display);color:va
 .fbtn.acc{background:linear-gradient(var(--g1),var(--g2));color:#fff;border-color:var(--gd);box-shadow:0 3px 0 var(--gd);text-shadow:0 1.5px 0 var(--gd)}
 .fbtn.sent{background:#eef3fa;color:var(--muted);border-color:#c3d3e6}
 .fbtn.fr{background:#dff8d0;color:#1f5a10;border-color:#6cc24a}
+.fbadge{position:absolute;right:-4px;bottom:-4px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:2.5px solid #fff;box-shadow:0 0 0 2px var(--line);color:#fff}.fbadge .ms{font-size:18px}.fbadge.add{background:var(--b2)}.fbadge.sent{background:#8aa0bd}.fbadge.acc{background:var(--g2)}.fbadge.fr{background:#2f9e44}
 .fbtn.ic{width:44px;height:44px;padding:0;border-radius:14px;border-width:2.5px}.fbtn.ic .ms{font-size:26px}.fbtn.ic.add,.fbtn.ic.acc{box-shadow:0 4px 0 var(--bd)}.fbtn.ic.acc{box-shadow:0 4px 0 var(--gd)}
 .stat{display:flex;justify-content:space-around;text-align:center}.stat b{display:block;font:800 18px var(--f-display);color:var(--ink)}.stat span{font:600 12.5px var(--f-body);color:var(--muted)}
 .rtile{flex:1;background:#fff;border:3px solid var(--line);border-radius:18px;box-shadow:0 4px 0 var(--line);display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px}
@@ -163,7 +164,7 @@ const thanTaiBoard = () => page('Danh hiệu + khung "Thần Tài" (#193)', [
   `<div class="panel-wrap" id="p1"><p class="cap">1. Khung "Thần Tài" (PNG 512×512) và cỡ nhỏ</p><div class="card" style="width:${W + 40}px;padding:20px;display:flex;flex-direction:column;align-items:center;gap:18px;background:linear-gradient(var(--sky2),var(--sky3))">
 ${avatar(300, 'thantai')}
 <div class="row" style="gap:22px;align-items:flex-end">${avatar(96, 'thantai')}${avatar(64, 'thantai')}${avatar(44, 'thantai')}${thanTaiBadgeSvg(56)}</div>
-</div><p class="cap2" style="width:${W + 40}px;margin-top:10px">Cùng phong cách khung Noel 2026 / May Mắn: viền navy dày, vòng đỏ son viền vàng, chuỗi đồng xu lỗ vuông, mây lành vàng, thỏi vàng toả sáng trên đỉnh, chồng thỏi vàng hai góc dưới, ruy băng "THẦN TÀI". Lỗ giữa giống khung Noel. Không vẽ hình ông Thần Tài. Ô vuông đỏ là biểu tượng thành tựu.</p></div>`,
+</div><p class="cap2" style="width:${W + 40}px;margin-top:10px">Cùng phong cách khung Noel 2026 / May Mắn: viền navy dày, vòng đỏ son viền vàng, chuỗi đồng xu lỗ vuông, khuôn mặt ông Thần Tài toả sáng trên đỉnh, chồng thỏi vàng hai góc dưới, ruy băng "THẦN TÀI". Lỗ giữa giống khung Noel. Mặt ông Thần Tài: mũ đỏ cánh chuồn, mắt cười, râu đen. Ô vuông đỏ là biểu tượng thành tựu.</p></div>`,
   screen(2, 'Thành tựu – đang tích luỹ', header('Thành tựu', '<span class="pill" style="padding:6px 12px">12/20</span>') + body([
     `<section class="card mc" style="border-color:#b36b00;box-shadow:0 5px 0 #b36b00">
 <div class="row" style="gap:12px;align-items:flex-start">${thanTaiBadgeSvg(56)}<div style="flex:1;min-width:0"><div class="mt"><div class="h3">Thần Tài</div><span class="tag r">Mới</span></div>
@@ -199,7 +200,7 @@ const FB = {
 /** Nút kết bạn: có chữ (Lịch sử, Bạn bè) hoặc chỉ icon (màn kết quả). */
 const fbtn = (state, iconOnly = false) => {
   const [cls, icon, label, aria] = FB[state];
-  return iconOnly ? `<span class="fbtn ${cls} ic" role="button" aria-label="${aria}" title="${label}">${ms(icon)}</span>` : `<span class="fbtn ${cls}">${ms(icon)}${label}</span>`;
+  return iconOnly ? `<span class="fbadge ${cls}" role="button" aria-label="${aria}" title="${label}">${ms(icon)}</span>` : `<span class="fbtn ${cls}">${ms(icon)}${label}</span>`;
 };
 const resultScreen = (state) => {
   const btn = fbtn(state, true);
@@ -211,7 +212,7 @@ ${`<header class="hdr"><a class="ib w" href="#" aria-label="Quay lại">${ms('ar
 <section class="card" style="padding:14px 12px 14px"><div class="vs">
 <div class="pcol">${avatar(72, 'lightning')}<span class="n">Bạn</span></div>
 <span class="score" style="color:var(--ink)">50</span><span class="d" style="margin-top:30px;color:var(--muted);font-size:20px">vs</span><span class="score" style="color:#b3202b">43</span>
-<div class="pcol">${avatar(72, '', AV2)}<span class="n">Minh Anh</span>${btn}</div></div>
+<div class="pcol"><span style="position:relative;display:inline-block">${avatar(72, '', AV2)}${btn}</span><span class="n">Minh Anh</span></div></div>
 <div style="border-top:2px dashed var(--alt2);margin:12px 0 10px"></div>
 <div class="stat"><div><b>1:14</b><span>Thời gian</span></div><div><b>98%</b><span>Chính xác</span></div><div><b>1,2s</b><span>Phản xạ TB</span></div></div></section>
 <div class="row" style="gap:10px"><div class="rtile">${coin(28)}<b>+100</b><span>Vàng</span></div><div class="rtile">${xp(28)}<b>+30</b><span>XP</span></div><div class="rtile">${ms('task_alt', 'font-size:30px;color:#3cc226')}<b>1/2</b><span>Nhiệm vụ</span></div></div>
@@ -221,10 +222,10 @@ ${`<header class="hdr"><a class="ib w" href="#" aria-label="Quay lại">${ms('ar
 </div>`;
 };
 const friendsBoard = () => page('Kết bạn sau trận, lịch sử đấu, đối thủ gần đây (#197)', [
-  screen(1, 'Màn kết quả – nút "Kết bạn" trên thẻ đối thủ', resultScreen('add'), { note: 'Nút icon 44dp (không chữ) ngay dưới tên đối thủ, đổi icon + màu theo trạng thái; trình đọc màn hình đọc "Kết bạn với Minh Anh". Nhấn giữ hiện chú thích. Không hiện khi đấu với máy, đối thủ chưa đăng ký hoặc đã chặn. Bảng "Báo cáo / chặn" giữ Báo cáo + Chặn, bỏ mục Kết bạn.' }),
-  `<div class="panel-wrap" id="p2"><p class="cap">2. Trạng thái nút (icon ở màn kết quả) và thông báo</p><div class="card pad" style="width:${W}px;display:flex;flex-direction:column;gap:14px">
+  screen(1, 'Màn kết quả – nút "Kết bạn" trên thẻ đối thủ', resultScreen('add'), { note: 'Icon tròn nhỏ ở mép dưới-phải avatar đối thủ (không dạng nút, vùng chạm 44dp), đổi icon + màu theo trạng thái; trình đọc màn hình đọc "Kết bạn với Minh Anh". Nhấn giữ hiện chú thích. Không hiện khi đấu với máy, đối thủ chưa đăng ký hoặc đã chặn. Bảng "Báo cáo / chặn" giữ Báo cáo + Chặn, bỏ mục Kết bạn.' }),
+  `<div class="panel-wrap" id="p2"><p class="cap">2. Trạng thái (icon ở mép avatar trên màn kết quả) và thông báo</p><div class="card pad" style="width:${W}px;display:flex;flex-direction:column;gap:14px">
 ${[['add', 'Chưa là bạn', 'Bấm → gửi lời mời, nút đổi ngay sang "Đã gửi"'], ['sent', 'Đã gửi lời mời', 'Không bấm được; về sau đối thủ chấp nhận thì thành "Bạn bè"'], ['acc', 'Đối thủ đã mời bạn', 'Bấm → thành bạn bè luôn'], ['fr', 'Đã là bạn bè', 'Bấm mở hồ sơ bạn']].map(([k, t, s]) =>
-  `<div class="row" style="gap:12px;align-items:flex-start"><span style="width:52px;flex:none;display:flex;justify-content:center">${fbtn(k, true)}</span><div style="flex:1"><div class="h3" style="font-size:15px">${t}</div><div class="small muted" style="font-weight:600">${s}</div><div class="small" style="font-weight:700;margin-top:6px;display:flex;align-items:center;gap:8px">Nơi khác: ${fbtn(k)}</div></div></div>`).join('')}
+  `<div class="row" style="gap:12px;align-items:flex-start"><span style="width:52px;flex:none;display:flex;justify-content:center"><span style="position:relative;display:inline-block">${avatar(44, '', AV2)}${fbtn(k, true)}</span></span><div style="flex:1"><div class="h3" style="font-size:15px">${t}</div><div class="small muted" style="font-weight:600">${s}</div><div class="small" style="font-weight:700;margin-top:6px;display:flex;align-items:center;gap:8px">Nơi khác: ${fbtn(k)}</div></div></div>`).join('')}
 <div style="border-top:2px dashed var(--alt2)"></div>
 <div class="toast">${ms('celebration', 'color:#3cc226')}<span><b>Minh Anh cũng đã mời bạn</b> — hai bạn đã thành bạn bè!</span></div>
 <div class="toast">${ms('check_circle', 'color:#2a7de0')}<span>Đã gửi lời mời kết bạn tới Minh Anh.</span></div>

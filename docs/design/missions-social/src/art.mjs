@@ -31,6 +31,36 @@ export const squareCoinG = (r = 20, grad = 'ttGold') => `<g><circle r="${r}" fil
 <rect x="${f(-r * 0.28)}" y="${f(-r * 0.28)}" width="${f(r * 0.56)}" height="${f(r * 0.56)}" rx="${f(r * 0.06)}" fill="#a32030" stroke="${L}" stroke-width="${f(r * 0.12)}"/>
 <circle cx="${f(-r * 0.42)}" cy="${f(-r * 0.42)}" r="${f(r * 0.16)}" fill="#fff" opacity=".85"/></g>`;
 
+
+/**
+ * Khuôn mặt ông Thần Tài kiểu hoạt hình (tâm ở giữa mặt): mũ đỏ có hai cánh chuồn, viên ngọc vàng,
+ * mắt cười híp, má hồng, ria mép và chòm râu đen ngắn.
+ */
+export const godFaceG = () => `<g>
+<defs><linearGradient id="ttSkin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe6c7"/><stop offset="1" stop-color="#f6b98a"/></linearGradient>
+<linearGradient id="ttHat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6b6b"/><stop offset="1" stop-color="#c81e2c"/></linearGradient></defs>
+<g stroke="${L}" stroke-width="4.5" stroke-linejoin="round">
+<path d="M-74 -30 Q-70 -42 -50 -38 L-30 -32 L-30 -22 L-50 -22 Q-72 -18 -74 -30 Z" fill="#2b2f45"/>
+<path d="M74 -30 Q70 -42 50 -38 L30 -32 L30 -22 L50 -22 Q72 -18 74 -30 Z" fill="#2b2f45"/>
+<circle cx="-8" cy="8" r="9" fill="url(#ttSkin)" transform="translate(-26 0)"/><circle cx="8" cy="8" r="9" fill="url(#ttSkin)" transform="translate(26 0)"/>
+<ellipse cx="0" cy="6" rx="33" ry="31" fill="url(#ttSkin)"/>
+<path d="M-34 -18 Q-34 -62 0 -62 Q34 -62 34 -18 Z" fill="url(#ttHat)"/>
+<rect x="-37" y="-24" width="74" height="12" rx="6" fill="url(#ttGold)"/>
+<circle cx="0" cy="-40" r="9" fill="url(#ttGold)"/>
+</g>
+<circle cx="0" cy="-40" r="3.6" fill="#c81e2c"/>
+<path d="M-16 -54 Q-6 -60 6 -58" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none" opacity=".55"/>
+<path d="M-66 -33 Q-58 -38 -48 -35" stroke="#8b93b8" stroke-width="3" stroke-linecap="round" fill="none"/><path d="M66 -33 Q58 -38 48 -35" stroke="#8b93b8" stroke-width="3" stroke-linecap="round" fill="none"/>
+<path d="M-22 -4 Q-15 -10 -8 -4" stroke="${L}" stroke-width="4" stroke-linecap="round" fill="none"/><path d="M8 -4 Q15 -10 22 -4" stroke="${L}" stroke-width="4" stroke-linecap="round" fill="none"/>
+<path d="M-24 -12 Q-16 -17 -8 -14" stroke="#2b2f45" stroke-width="3.5" stroke-linecap="round" fill="none"/><path d="M8 -14 Q16 -17 24 -12" stroke="#2b2f45" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+<ellipse cx="-21" cy="10" rx="7" ry="4.5" fill="#ff7f8f" opacity=".7"/><ellipse cx="21" cy="10" rx="7" ry="4.5" fill="#ff7f8f" opacity=".7"/>
+<ellipse cx="0" cy="6" rx="5" ry="4" fill="#f3a978" stroke="${L}" stroke-width="2.5"/>
+<path d="M-9 22 Q0 31 9 22 Z" fill="#c0392b" stroke="${L}" stroke-width="3" stroke-linejoin="round"/>
+<path d="M-1 15 Q-10 11 -24 19 Q-28 22 -24 24 Q-14 18 -1 20 Z" fill="#2b2f45" stroke="${L}" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M1 15 Q10 11 24 19 Q28 22 24 24 Q14 18 1 20 Z" fill="#2b2f45" stroke="${L}" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M-9 31 Q-6 44 0 54 Q6 44 9 31 Q0 35 -9 31 Z" fill="#2b2f45" stroke="${L}" stroke-width="3" stroke-linejoin="round"/>
+</g>`;
+
 const defs = `<defs>
 <linearGradient id="ttGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6c2"/><stop offset=".45" stop-color="#ffc928"/><stop offset="1" stop-color="#d98a00"/></linearGradient>
 <linearGradient id="ttGoldV" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3a6"/><stop offset=".5" stop-color="#f0b400"/><stop offset="1" stop-color="#ffe066"/></linearGradient>
@@ -41,8 +71,8 @@ const defs = `<defs>
 
 /**
  * Khung "Thần Tài" (cùng phong cách khung Noel 2026 / May Mắn): viền navy dày, vòng đỏ son, chuỗi đồng xu lỗ vuông,
- * vòng hạt vàng, mây lành vàng hai bên, thỏi vàng lớn toả sáng trên đỉnh, chồng thỏi vàng hai góc dưới,
- * ruy băng đỏ "THẦN TÀI". Lỗ giữa giống khung Noel (vòng hạt bán kính 186/512). Không vẽ hình nhân vật thần.
+ * vòng hạt vàng, khuôn mặt ông Thần Tài toả sáng trên đỉnh, chồng thỏi vàng hai góc dưới,
+ * ruy băng đỏ "THẦN TÀI". Lỗ giữa giống khung Noel (vòng hạt bán kính 186/512).
  */
 export function thanTaiFrameSvg(size = 148) {
   const C = 256;
@@ -51,13 +81,8 @@ export function thanTaiFrameSvg(size = 148) {
   let coins = '';
   for (let d = 62; d <= 298; d += 14.8) coins += at(d, 214, squareCoinG(20), d * 2);
   const beads = Array.from({ length: 36 }, (_, i) => { const [x, y] = pt(i * 10 + 5, 186); return `<circle cx="${f(x)}" cy="${f(y)}" r="3.2" fill="#fff8d6" stroke="#a36b00" stroke-width="1.2"/>`; }).join('');
-  // Mây lành (tường vân) vàng.
-  const cloud = (flip) => `<g transform="scale(${flip ? -1 : 1} 1)"><path d="M-40 10 Q-52 10 -50 -2 Q-48 -14 -34 -12 Q-32 -30 -12 -28 Q4 -40 18 -26 Q34 -30 38 -14 Q54 -12 50 4 Q48 14 36 12 Z" fill="url(#ttGold)" stroke="${L}" stroke-width="5" stroke-linejoin="round"/>
-<path d="M-24 -6 Q-18 -16 -8 -12 Q-2 -6 -10 0" fill="none" stroke="#c98700" stroke-width="3.5" stroke-linecap="round"/><path d="M12 -4 Q18 -14 28 -8" fill="none" stroke="#c98700" stroke-width="3.5" stroke-linecap="round"/>
-<path d="M-30 -18 Q-24 -24 -16 -22" stroke="#fff" stroke-width="3.5" stroke-linecap="round" fill="none" opacity=".8"/></g>`;
   const rays = Array.from({ length: 12 }, (_, i) => { const a = (-75 + i * 13.6) * Math.PI / 180; return `<path d="M${f(Math.sin(a) * 52)} ${f(-Math.cos(a) * 52 + 6)} L${f(Math.sin(a) * 80)} ${f(-Math.cos(a) * 80 + 6)}" stroke="#ffe066" stroke-width="${i % 2 ? 4 : 6}" stroke-linecap="round"/>`; }).join('');
-  const top = `<g transform="translate(256 56)"><circle r="70" fill="url(#ttHalo)"/>${rays}${ingotG(52)}
-<path transform="translate(-58 -40)" d="${star(9, 3.4)}" fill="#fff"/><path transform="translate(60 -34)" d="${star(7, 2.6)}" fill="#fff"/></g>`;
+  const top = `<g transform="translate(256 46)"><circle r="84" fill="url(#ttHalo)"/>${rays}<g transform="scale(1.15)">${godFaceG()}</g></g>`;
   const stack = (x, y, rot) => `<g transform="translate(${x} ${y}) rotate(${rot})"><g transform="translate(-20 18)">${ingotG(26)}</g><g transform="translate(22 18)">${ingotG(26)}</g><g transform="translate(0 -6)">${ingotG(30)}</g>
 <g transform="translate(-36 -14) scale(.8)">${squareCoinG(14)}</g></g>`;
   const glints = [[92, 92, 9], [420, 92, 8], [28, 250, 8], [484, 250, 9], [70, 330, 7], [444, 330, 7]].map(([x, y, r]) =>
@@ -71,7 +96,6 @@ ${coins}
 <circle cx="256" cy="256" r="186" fill="none" stroke="${L}" stroke-width="16"/>
 <circle cx="256" cy="256" r="186" fill="none" stroke="url(#ttGoldV)" stroke-width="9"/>
 ${beads}
-${at(-48, 222, cloud(false), -10)}${at(48, 222, cloud(true), 10)}
 ${top}
 <path d="M150 446 L84 446 L102 473 L84 500 L150 500 Z" fill="#d42a38" stroke="${L}" stroke-width="5" stroke-linejoin="round"/>
 <path d="M362 446 L428 446 L410 473 L428 500 L362 500 Z" fill="#d42a38" stroke="${L}" stroke-width="5" stroke-linejoin="round"/>
