@@ -52,3 +52,15 @@ test('player description is generated from action, match type and clan rules unl
   assert.deepEqual(validateMission({ ...base, descriptionVi: 'Hợp lệ' }), {});
   assert.ok(validateMission({ ...base, descriptionEn: 'x'.repeat(161) }).descriptionEn);
 });
+
+test('starter rewards are bounded integers with a reason, and every server code has a label (#195 #198)', async () => {
+  const { validateNewbieReward, newbieTexts } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+  assert.deepEqual(validateNewbieReward({ gold: 100, gems: 0, xp: 20 }, 'Tăng thưởng'), {});
+  const errors = validateNewbieReward({ gold: -1, gems: 1.5, xp: 1_000_001 }, ' ');
+  assert.deepEqual(Object.keys(errors).sort(), ['gems', 'gold', 'reason', 'xp']);
+  assert.ok(validateNewbieReward({ gold: 1, gems: 0, xp: 0 }, 'a\u0001b').reason);
+  const protocol = await readFile(new URL('../../protocol/src/commonMain/kotlin/com/hienthai/fastowin/protocol/MissionProtocol.kt', import.meta.url), 'utf8');
+  const codes = [...protocol.matchAll(/const val \w+ = "(NEWBIE_\w+)"/g)].map(match => match[1]);
+  assert.equal(codes.length, 10);
+  assert.deepEqual(Object.keys(newbieTexts).sort(), codes.sort());
+});
