@@ -30,6 +30,7 @@ class PostgresMissionRepository(private val source:DataSource) {
 internal data class MissionInstance(val id:String,val owner:String,val start:LocalDate,val selection:MissionSelection,val progress:Int,val legacySource:String?)
 
 class JdbcMissionStore(private val c:Connection) {
+    internal val connection:Connection get()=c
     internal val admin:AdminTransaction=JdbcAdminTransaction(c)
     fun lock() { c.createStatement().use { it.execute("SELECT pg_advisory_xact_lock(7421092187355)") } }
     internal fun <T> rows(sql:String,values:List<Any?> = emptyList(),read:(ResultSet)->T):List<T> = c.prepareStatement(sql).use { s ->
@@ -92,7 +93,7 @@ class JdbcMissionStore(private val c:Connection) {
     private fun instances(owner:String)=rows("SELECT * FROM mission_instances WHERE owner_id=? ORDER BY period_start,id",listOf(id(owner)),::instanceRow)
     private fun member(player:String,clan:String):Boolean=rows("SELECT 1 FROM clan_members WHERE clan_id=? AND user_id=? FOR SHARE",listOf(id(clan),id(player))) { true }.isNotEmpty()
     internal fun currentClan(player:String):String?=rows("SELECT clan_id FROM clan_members WHERE user_id=? FOR SHARE",listOf(id(player))) { it.getString(1) }.singleOrNull()
-    private fun activePlayer(player:String) { if(rows("SELECT id FROM users WHERE id=? AND status <> 'DELETED' FOR KEY SHARE",listOf(id(player))) { true }.isEmpty()) missing() }
+    internal fun activePlayer(player:String) { if(rows("SELECT id FROM users WHERE id=? AND status <> 'DELETED' FOR KEY SHARE",listOf(id(player))) { true }.isEmpty()) missing() }
     internal fun ensure(player:String,scope:MissionScope,date:LocalDate):List<MissionInstance> {
         activePlayer(player)
         val owner=if(scope==MissionScope.PERSONAL) player else currentClan(player)?:return emptyList()

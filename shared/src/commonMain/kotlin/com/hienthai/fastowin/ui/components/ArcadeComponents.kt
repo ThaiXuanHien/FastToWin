@@ -438,7 +438,9 @@ fun ArcadeSegmentedControl(
     enabled: (Int) -> Boolean = { true },
     itemTestTag: (Int) -> String? = { null },
     /** Cỡ chữ riêng từng nhãn (vd. lựa chọn Cỡ chữ: Nhỏ/Vừa/Lớn to dần). */
-    labelFontSizes: List<androidx.compose.ui.unit.TextUnit>? = null
+    labelFontSizes: List<androidx.compose.ui.unit.TextUnit>? = null,
+    /** Chia độ rộng theo độ dài nhãn (3 tab chật trên màn 360dp, vd. Ngày/Tuần/Tân thủ). */
+    widthByLabelLength: Boolean = false
 ) {
     Row(
         modifier = modifier
@@ -455,7 +457,7 @@ fun ArcadeSegmentedControl(
                 onClick = { onSelected(index) },
                 enabled = itemEnabled,
                 modifier = Modifier
-                    .weight(1f)
+                    .weight(if (widthByLabelLength) label.length.coerceAtLeast(1).toFloat() else 1f)
                     .heightIn(min = 48.dp)
                     .semantics {
                         this.selected = selected
@@ -473,7 +475,7 @@ fun ArcadeSegmentedControl(
                 shadowElevation = 0.dp
             ) {
                 Box(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = if (widthByLabelLength) 4.dp else 10.dp, vertical = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(

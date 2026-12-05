@@ -97,7 +97,7 @@ private fun mission(
     reward, state, "MissionAction${action.name}", args, MatchType.RANKED, accuracy
 )
 
-private fun designMissions() = listOf(
+internal fun designMissions() = listOf(
     mission("win3", MissionAction.WIN, MissionDifficulty.NORMAL, 3, 3, MissionReward(xp = 40, gold = 300, gems = 0), MissionClaimState.CLAIMABLE),
     mission("perfect", MissionAction.PERFECT_WIN, MissionDifficulty.NORMAL, 1, 0, MissionReward(xp = 30, gold = 200, gems = 0), MissionClaimState.IN_PROGRESS),
     mission("play5", MissionAction.PLAY, MissionDifficulty.EASY, 5, 3, MissionReward(xp = 0, gold = 150, gems = 0), MissionClaimState.IN_PROGRESS),
@@ -108,7 +108,7 @@ private fun designMissions() = listOf(
 )
 
 /** 16:18 giờ Việt Nam của một ngày cố định → ô "Làm mới 07:42". */
-private val missionsNow: Long = run {
+internal val missionsNow: Long = run {
     val dayStartVn = 1_795_000_000_000L - (1_795_000_000_000L + 7 * 3_600_000L) % 86_400_000L
     dayStartVn + (16 * 60 + 18) * 60_000L
 }
