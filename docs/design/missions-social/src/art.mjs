@@ -78,7 +78,8 @@ export function thanTaiFrameSvg(size = 148) {
   const pt = (deg, r) => [C + Math.sin((deg * Math.PI) / 180) * r, C - Math.cos((deg * Math.PI) / 180) * r];
   const at = (deg, r, body, rot = 0, s = 1) => { const [x, y] = pt(deg, r); return `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(rot)}) scale(${s})">${body}</g>`; };
   let coins = '';
-  for (let d = 62; d <= 298; d += 14.8) coins += at(d, 214, squareCoinG(20), d * 2);
+  // Đồng xu đối xứng hai bên quanh trục dọc (8 đồng mỗi bên).
+  for (let k = 0; k < 8; k++) { const o = 7.4 + k * 14.8; coins += at(180 - o, 214, squareCoinG(20), 180 - o) + at(180 + o, 214, squareCoinG(20), 180 + o); }
   const beads = Array.from({ length: 36 }, (_, i) => { const [x, y] = pt(i * 10 + 5, 186); return `<circle cx="${f(x)}" cy="${f(y)}" r="3.2" fill="#fff8d6" stroke="#a36b00" stroke-width="1.2"/>`; }).join('');
   // Bao lì xì đỏ hai bên đỉnh (thay mây vàng): nắp vàng, đồng xu lỗ vuông ở giữa.
   const envelope = `<g><rect x="-24" y="-32" width="48" height="64" rx="7" fill="url(#ttRed)" stroke="${L}" stroke-width="5"/>
