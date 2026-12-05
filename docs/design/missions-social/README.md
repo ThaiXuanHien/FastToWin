@@ -11,6 +11,7 @@ Dựng lại: `node docs/design/missions-social/src/build.mjs`, chụp: `node do
 | `FriendsAfterMatch.dc.html` / `.png` | #197 | Nút "Kết bạn" trên thẻ đối thủ ở màn kết quả · 4 trạng thái + thông báo (mời chéo, giới hạn/ngày) · Chi tiết trận từ Lịch sử thi đấu · mục "Đối thủ gần đây" ở Bạn bè |
 | `admin-missions.html`, `admin-missions-1440.png`, `admin-missions-390.png` | #198 | Tab Hằng ngày/Hằng tuần/Tân thủ · "Đang hiển thị trên app" + "Kỳ tới sẽ hiện" · nhãn Đang hiện/Trong kho/Nháp/Ngừng/Luôn hiện · cột mô tả người chơi thấy |
 | `admin-missions-tanthu.html`, `admin-missions-tanthu-1440.png` | #195 #198 | Tab Tân thủ: danh sách cố định, chỉ sửa thưởng |
+| `src/canvas.mjs` | — | Tách bảng thành từng artboard cho canvas dùng chung (trang **12 · Nhiệm vụ, Thần Tài, Kết bạn**): `Nv*`, `Tt*`, `Kb*`, `Adm*` |
 
 ## Quyết định thiết kế cần duyệt
 
