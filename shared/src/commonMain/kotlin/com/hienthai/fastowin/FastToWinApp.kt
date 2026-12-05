@@ -2244,6 +2244,13 @@ private fun GameContent(
                             onOpenMatchDetail = controller::openMatchDetail,
                             onOpenRewardEvent = openRewardEvent,
                             onCloseMatchDetail = controller::closeMatchDetail,
+                            onFriendAction = { userId, relation ->
+                                when (relation) {
+                                    com.hienthai.fastowin.ui.components.FriendRelation.FRIEND -> { controller.closeMatchDetail(); openFriendProfile(userId) }
+                                    com.hienthai.fastowin.ui.components.FriendRelation.SENT -> Unit
+                                    else -> controller.connectWithPlayer(userId)
+                                }
+                            },
                             onEquipCosmetics = controller::equipCosmetics,
                             onClaimMissionReward = controller::claimMissionReward,
                             onSave = controller::updateProfile,
@@ -2430,6 +2437,13 @@ private fun GameContent(
                     onOpenMatchDetail = controller::openMatchDetail,
                     onOpenRewardEvent = openRewardEvent,
                     onCloseMatchDetail = controller::closeMatchDetail,
+                    onFriendAction = { userId, relation ->
+                        when (relation) {
+                            com.hienthai.fastowin.ui.components.FriendRelation.FRIEND -> { controller.closeMatchDetail(); openFriendProfile(userId) }
+                            com.hienthai.fastowin.ui.components.FriendRelation.SENT -> Unit
+                            else -> controller.connectWithPlayer(userId)
+                        }
+                    },
                     onEquipCosmetics = controller::equipCosmetics,
                     onClaimMissionReward = controller::claimMissionReward,
                     onSave = controller::saveProfile,

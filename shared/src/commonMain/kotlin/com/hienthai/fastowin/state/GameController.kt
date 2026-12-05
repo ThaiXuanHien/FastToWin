@@ -1274,6 +1274,17 @@ class GameController private constructor(
         }
     }
 
+    /** Kết bạn với một người chơi từ lịch sử đấu (#197): chấp nhận nếu họ đã mời, không thì gửi lời mời. */
+    fun connectWithPlayer(userId: String) {
+        val social = _uiState.value.social
+        social.incomingRequests.firstOrNull { it.userId == userId }?.let {
+            respondFriendRequest(it.requestId, accept = true)
+            return
+        }
+        if (social.friends.any { it.userId == userId } || social.outgoingRequests.any { it.userId == userId }) return
+        social.recentPlayers.firstOrNull { it.userId == userId }?.let { sendFriendRequest(it.playerCode) }
+    }
+
     fun blockOpponentAfterMatch() {
         val state = _uiState.value
         val opponentId = state.opponent.id ?: return

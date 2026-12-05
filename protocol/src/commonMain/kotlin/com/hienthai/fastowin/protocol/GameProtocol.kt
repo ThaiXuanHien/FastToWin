@@ -712,7 +712,10 @@ data class RecentPlayerSnapshot(
     val avatarId: String? = null,
     val lastPlayedAtEpochMillis: Long,
     val matchesPlayed: Int,
-    val frameId: String = "frame_default"
+    val frameId: String = "frame_default",
+    /** Result of the latest match against this player, for "Đối thủ gần đây" (#197). */
+    val lastOutcome: MatchHistoryOutcome? = null,
+    val lastMatchType: MatchType? = null
 )
 
 @Serializable

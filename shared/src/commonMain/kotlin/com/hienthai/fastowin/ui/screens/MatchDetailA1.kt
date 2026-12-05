@@ -1,5 +1,7 @@
 package com.hienthai.fastowin.ui.screens
 
+import com.hienthai.fastowin.ui.components.relationTo
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +24,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.hienthai.fastowin.localization.TextKey
 import com.hienthai.fastowin.localization.localized
 import com.hienthai.fastowin.protocol.MatchDetailSnapshot
@@ -47,7 +50,9 @@ internal fun MatchDetailSheet(
     detail: MatchDetailSnapshot?,
     isLoading: Boolean,
     onDismiss: () -> Unit,
-    onOpenRewardEvent: ((String) -> Unit)? = null
+    onOpenRewardEvent: ((String) -> Unit)? = null,
+    social: com.hienthai.fastowin.protocol.FriendsSnapshot = com.hienthai.fastowin.protocol.FriendsSnapshot(),
+    onFriendAction: (String, com.hienthai.fastowin.ui.components.FriendRelation) -> Unit = { _, _ -> }
 ) {
     A1BottomSheet(
         title = localized(if (isLoading) TextKey.LoadingMatch else TextKey.MatchDetails),
@@ -81,6 +86,27 @@ internal fun MatchDetailSheet(
         Row(Modifier.fillMaxWidth().testTag("match_detail_scoreboard"), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             DetailTile(summary.playerScore.toString(), localized(TextKey.You), Modifier.weight(1f))
             DetailTile(summary.opponentScore.toString(), summary.opponentName, Modifier.weight(1f), background = Color(0xFFFFF0F0))
+        }
+        // #197: dòng đối thủ với nút kết bạn (trận với máy không lưu nên không có dòng này).
+        summary.opponentUserId?.let { opponentId ->
+            val relation = social.relationTo(opponentId) ?: return@let
+            val code = (social.recentPlayers.firstOrNull { it.userId == opponentId }?.playerCode
+                ?: social.friends.firstOrNull { it.userId == opponentId }?.playerCode)
+            Row(
+                Modifier.fillMaxWidth().background(Color(0xFFF4F9FF), RoundedCornerShape(14.dp))
+                    .border(2.dp, Color(0xFFB9D2EE), RoundedCornerShape(14.dp)).padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)
+                    .testTag("match_detail_opponent"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(summary.opponentName, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), color = A1Palette.Ink,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (code != null) Text(localized(TextKey.PlayerCodeShort, "code" to code), style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold, color = A1Palette.Muted)
+                }
+                com.hienthai.fastowin.ui.components.FriendStatusPill(relation, summary.opponentName, onClick = { onFriendAction(opponentId, relation) })
+            }
         }
         Row(Modifier.fillMaxWidth().testTag("match_detail_metrics"), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             DetailTile("$accuracy%", localized(TextKey.AccuracyLabel), Modifier.weight(1f))

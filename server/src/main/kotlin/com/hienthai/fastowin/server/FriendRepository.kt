@@ -21,8 +21,10 @@ sealed interface FriendRequestResult {
     data object AlreadyExists : FriendRequestResult
     data object AlreadyFriends : FriendRequestResult
     /** The other player had already asked the caller; entering their code accepts that request. */
-    data class IncomingPending(val requestId: String) : FriendRequestResult
+    data class IncomingPending(val requestId: String, val requesterId: String = "") : FriendRequestResult
     data object Blocked : FriendRequestResult
+    /** The caller already sent [limit] new requests today (Vietnam time, #197). */
+    data class DailyLimitReached(val limit: Int) : FriendRequestResult
 }
 
 sealed interface FriendResponseResult {

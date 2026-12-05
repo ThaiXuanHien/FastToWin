@@ -252,6 +252,8 @@ fun ProfileScreen(
     onRefresh: () -> Unit,
     onOpenMatchDetail: (String) -> Unit,
     onCloseMatchDetail: () -> Unit,
+    /** Kết bạn / chấp nhận / mở hồ sơ từ chi tiết trận (#197). */
+    onFriendAction: (String, com.hienthai.fastowin.ui.components.FriendRelation) -> Unit = { _, _ -> },
     onEquipCosmetics: (String, String) -> Unit,
     onClaimMissionReward: (String) -> Unit,
     onSave: (String, String?, ByteArray?) -> Unit,
@@ -432,7 +434,9 @@ fun ProfileScreen(
             detail = state.matchDetail,
             isLoading = state.isMatchDetailLoading,
             onDismiss = onCloseMatchDetail,
-            onOpenRewardEvent = onOpenRewardEvent
+            onOpenRewardEvent = onOpenRewardEvent,
+            social = state.social,
+            onFriendAction = onFriendAction
         )
     }
     LaunchedEffect(profile) {
@@ -1049,6 +1053,8 @@ fun ProfileSectionScreen(
     onRefresh: () -> Unit,
     onOpenMatchDetail: (String) -> Unit,
     onCloseMatchDetail: () -> Unit,
+    /** Kết bạn / chấp nhận / mở hồ sơ từ chi tiết trận (#197). */
+    onFriendAction: (String, com.hienthai.fastowin.ui.components.FriendRelation) -> Unit = { _, _ -> },
     onEquipCosmetics: (String, String) -> Unit,
     onClaimMissionReward: (String) -> Unit,
     onSave: (String, String?) -> Unit,
@@ -1075,7 +1081,9 @@ fun ProfileSectionScreen(
             detail = state.matchDetail,
             isLoading = state.isMatchDetailLoading,
             onDismiss = onCloseMatchDetail,
-            onOpenRewardEvent = onOpenRewardEvent
+            onOpenRewardEvent = onOpenRewardEvent,
+            social = state.social,
+            onFriendAction = onFriendAction
         )
     }
 
@@ -1878,8 +1886,10 @@ private fun MatchDetailDialog(
     detail: MatchDetailSnapshot?,
     isLoading: Boolean,
     onDismiss: () -> Unit,
-    onOpenRewardEvent: ((String) -> Unit)? = null
-) = MatchDetailSheet(detail, isLoading, onDismiss, onOpenRewardEvent)
+    onOpenRewardEvent: ((String) -> Unit)? = null,
+    social: com.hienthai.fastowin.protocol.FriendsSnapshot = com.hienthai.fastowin.protocol.FriendsSnapshot(),
+    onFriendAction: (String, com.hienthai.fastowin.ui.components.FriendRelation) -> Unit = { _, _ -> }
+) = MatchDetailSheet(detail, isLoading, onDismiss, onOpenRewardEvent, social, onFriendAction)
 
 /** Tên phần thưởng mùa (khung/danh hiệu) theo ngôn ngữ đang dùng, tra theo id trong danh mục tiến trình. */
 @Composable

@@ -1826,7 +1826,28 @@ class GameEngine(
             FriendRequestResult.AlreadyExists -> listOf(error(playerId, "FRIEND_REQUEST_ALREADY_SENT", legacyFallback("Bạn đã gửi lời mời kết bạn cho người này rồi.")))
             FriendRequestResult.AlreadyFriends -> listOf(error(playerId, "ALREADY_FRIENDS", legacyFallback("Hai người đã là bạn bè.")))
             // Người kia đã mời mình trước: nhập mã của họ coi như chấp nhận lời mời đó.
-            is FriendRequestResult.IncomingPending -> respondFriendRequest(playerId, ClientMessage.RespondFriendRequest(result.requestId, accept = true))
+            is FriendRequestResult.IncomingPending -> {
+                // #197: both asked each other, so they are friends now; say so instead of a plain "accepted".
+                val other = result.requesterId.takeIf { it.isNotEmpty() }
+                    ?.let { playerProfileRepository.findByPlayerId(it)?.displayName }
+                    ?.let { moderatedName(UgcTargetType.PLAYER_PROFILE, result.requesterId, it, "Player") }
+                respondFriendRequest(playerId, ClientMessage.RespondFriendRequest(result.requestId, accept = true)).map { delivery ->
+                    val notice = delivery.message as? ServerMessage.SocialNotice
+                    if (other == null || notice?.code != "FRIEND_REQUEST_ACCEPTED" || delivery.recipients?.contains(playerId) != true) delivery
+                    else delivery.copy(message = notice.copy(
+                        message = legacyFallback("$other cũng đã mời bạn — hai bạn đã thành bạn bè!"),
+                        messageKey = TextKey.FriendMutualAcceptedNotice.name,
+                        messageArgs = mapOf("player" to other),
+                        code = "FRIEND_MUTUAL"
+                    ))
+                }
+            }
+            is FriendRequestResult.DailyLimitReached -> listOf(error(
+                playerId,
+                "FRIEND_REQUEST_DAILY_LIMIT",
+                legacyFallback("Hôm nay bạn đã gửi đủ ${result.limit} lời mời kết bạn. Thử lại sau 00:00."),
+                messageArgs = mapOf("limit" to result.limit.toString())
+            ))
             FriendRequestResult.Blocked -> listOf(error(
                 playerId,
                 "INTERACTION_BLOCKED",
