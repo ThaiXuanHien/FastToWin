@@ -88,7 +88,7 @@ export function thanTaiFrameSvg(size = 148) {
 <path d="M-17 -6 L-17 22" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".45"/></g>`;
   const rays = Array.from({ length: 12 }, (_, i) => { const a = (-75 + i * 13.6) * Math.PI / 180; return `<path d="M${f(Math.sin(a) * 52)} ${f(-Math.cos(a) * 52 + 6)} L${f(Math.sin(a) * 80)} ${f(-Math.cos(a) * 80 + 6)}" stroke="#ffe066" stroke-width="${i % 2 ? 4 : 6}" stroke-linecap="round"/>`; }).join('');
   const top = `<g transform="translate(256 46)"><circle r="84" fill="url(#ttHalo)"/>${rays}<g transform="scale(1.15)">${godFaceG()}</g></g>`;
-  const stack = (x, y, rot) => `<g transform="translate(${x} ${y}) rotate(${rot})"><g transform="translate(-20 18)">${ingotG(26)}</g><g transform="translate(22 18)">${ingotG(26)}</g><g transform="translate(0 -6)">${ingotG(30)}</g>
+  const stack = (x, y, rot, flip = false) => `<g transform="translate(${x} ${y}) rotate(${rot})${flip ? ' scale(-1 1)' : ''}"><g transform="translate(-20 18)">${ingotG(26)}</g><g transform="translate(22 18)">${ingotG(26)}</g><g transform="translate(0 -6)">${ingotG(30)}</g>
 <g transform="translate(-36 -14) scale(.8)">${squareCoinG(14)}</g></g>`;
   const glints = [[92, 92, 9], [420, 92, 8], [28, 250, 8], [484, 250, 9], [70, 330, 7], [444, 330, 7]].map(([x, y, r]) =>
     `<path transform="translate(${x} ${y})" d="M0 ${-r} Q${r * 0.2} ${-r * 0.2} ${r} 0 Q${r * 0.2} ${r * 0.2} 0 ${r} Q${-r * 0.2} ${r * 0.2} ${-r} 0 Q${-r * 0.2} ${-r * 0.2} 0 ${-r} Z" fill="#fff"/>`).join('');
@@ -106,7 +106,7 @@ ${top}
 <path d="M140 446 L72 446 L90 473 L72 500 L140 500 Z" fill="#d42a38" stroke="${L}" stroke-width="5" stroke-linejoin="round"/>
 <path d="M372 446 L440 446 L422 473 L440 500 L372 500 Z" fill="#d42a38" stroke="${L}" stroke-width="5" stroke-linejoin="round"/>
 <path d="M118 486 L138 500 L138 486 Z M394 486 L374 500 L374 486 Z" fill="#8a1a22" stroke="${L}" stroke-width="4" stroke-linejoin="round"/>
-${stack(84, 392, 10)}${stack(428, 392, -10)}
+${stack(84, 392, 10)}${stack(428, 392, -10, true)}
 <path d="M118 430 Q256 418 394 430 L394 490 Q256 478 118 490 Z" fill="url(#ttRed)" stroke="${L}" stroke-width="6" stroke-linejoin="round"/>
 <text x="256" y="469" text-anchor="middle" font-family="'Baloo 2',system-ui,sans-serif" font-weight="800" font-size="32" fill="#ffe066" stroke="#8a1a22" stroke-width="7" stroke-linejoin="round" paint-order="stroke" letter-spacing="1">THẦN TÀI</text>
 ${glints}

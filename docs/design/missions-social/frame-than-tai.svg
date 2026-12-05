@@ -122,7 +122,7 @@
 <g transform="translate(-36 -14) scale(.8)"><g><circle r="14" fill="url(#ttGold)" stroke="#1c4f86" stroke-width="3.1"/>
 <circle r="10.1" fill="none" stroke="#d98a00" stroke-width="1.4"/>
 <rect x="-3.9" y="-3.9" width="7.8" height="7.8" rx="0.8" fill="#a32030" stroke="#1c4f86" stroke-width="1.7"/>
-<circle cx="-5.9" cy="-5.9" r="2.2" fill="#fff" opacity=".85"/></g></g></g><g transform="translate(428 392) rotate(-10)"><g transform="translate(-20 18)"><g>
+<circle cx="-5.9" cy="-5.9" r="2.2" fill="#fff" opacity=".85"/></g></g></g><g transform="translate(428 392) rotate(-10) scale(-1 1)"><g transform="translate(-20 18)"><g>
 <path d="M-13.0 -3.5 Q-11.8 -21.3 0 -21.3 Q11.8 -21.3 13.0 -3.5 Z" fill="url(#ttGold)" stroke="#1c4f86" stroke-width="2.7" stroke-linejoin="round"/>
 <path d="M-7.1 -8.3 Q-5.9 -16.5 -1.2 -17.7" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none" opacity=".75"/>
 <path d="M-26.0 -3.5 Q-29.5 -14.2 -17.7 -13.0 Q-11.8 -4.7 0 -5.3 Q11.8 -4.7 17.7 -13.0 Q29.5 -14.2 26.0 -3.5 Q23.6 13.0 0 14.2 Q-23.6 13.0 -26.0 -3.5 Z" fill="url(#ttGold)" stroke="#1c4f86" stroke-width="3.0" stroke-linejoin="round"/>
