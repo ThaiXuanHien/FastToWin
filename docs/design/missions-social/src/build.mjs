@@ -56,6 +56,7 @@ const STYLE = `<style>body{margin:0}.cap{font:800 15px var(--f-display);color:va
 .fbtn.acc{background:linear-gradient(var(--g1),var(--g2));color:#fff;border-color:var(--gd);box-shadow:0 3px 0 var(--gd);text-shadow:0 1.5px 0 var(--gd)}
 .fbtn.sent{background:#eef3fa;color:var(--muted);border-color:#c3d3e6}
 .fbtn.fr{background:#dff8d0;color:#1f5a10;border-color:#6cc24a}
+.fbtn.ic{width:44px;height:44px;padding:0;border-radius:14px;border-width:2.5px}.fbtn.ic .ms{font-size:26px}.fbtn.ic.add,.fbtn.ic.acc{box-shadow:0 4px 0 var(--bd)}.fbtn.ic.acc{box-shadow:0 4px 0 var(--gd)}
 .stat{display:flex;justify-content:space-around;text-align:center}.stat b{display:block;font:800 18px var(--f-display);color:var(--ink)}.stat span{font:600 12.5px var(--f-body);color:var(--muted)}
 .rtile{flex:1;background:#fff;border:3px solid var(--line);border-radius:18px;box-shadow:0 4px 0 var(--line);display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px}
 .rtile b{font:800 20px var(--f-display);color:var(--ink)}.rtile>span:last-child{font:600 12.5px var(--f-body);color:var(--muted)}
@@ -189,13 +190,19 @@ ${avatar(300, 'thantai')}
 ].join('\n'), (W + 40 + 26) + 3 * (W + 26) + 6);
 
 // ---------- Kết bạn sau trận ----------
+const FB = {
+  add: ['add', 'person_add', 'Kết bạn', 'Kết bạn với Minh Anh'],
+  sent: ['sent', 'schedule_send', 'Đã gửi', 'Đã gửi lời mời kết bạn'],
+  acc: ['acc', 'how_to_reg', 'Chấp nhận', 'Chấp nhận lời mời kết bạn của Minh Anh'],
+  fr: ['fr', 'group', 'Bạn bè', 'Đã là bạn bè – mở hồ sơ'],
+};
+/** Nút kết bạn: có chữ (Lịch sử, Bạn bè) hoặc chỉ icon (màn kết quả). */
+const fbtn = (state, iconOnly = false) => {
+  const [cls, icon, label, aria] = FB[state];
+  return iconOnly ? `<span class="fbtn ${cls} ic" role="button" aria-label="${aria}" title="${label}">${ms(icon)}</span>` : `<span class="fbtn ${cls}">${ms(icon)}${label}</span>`;
+};
 const resultScreen = (state) => {
-  const btn = {
-    add: `<span class="fbtn add">${ms('person_add')}Kết bạn</span>`,
-    sent: `<span class="fbtn sent">${ms('schedule_send')}Đã gửi</span>`,
-    acc: `<span class="fbtn acc">${ms('how_to_reg')}Chấp nhận</span>`,
-    fr: `<span class="fbtn fr">${ms('group')}Bạn bè</span>`,
-  }[state];
+  const btn = fbtn(state, true);
   return `<div class="deco burst" style="top:150px"></div><div class="deco hill" style="height:300px"></div><div class="deco hill2" style="height:220px"></div>
 ${`<header class="hdr"><a class="ib w" href="#" aria-label="Quay lại">${ms('arrow_back')}</a></header>`}
 <div style="position:relative;z-index:2;padding:22px 16px 24px;display:flex;flex-direction:column;gap:14px">
@@ -214,10 +221,10 @@ ${`<header class="hdr"><a class="ib w" href="#" aria-label="Quay lại">${ms('ar
 </div>`;
 };
 const friendsBoard = () => page('Kết bạn sau trận, lịch sử đấu, đối thủ gần đây (#197)', [
-  screen(1, 'Màn kết quả – nút "Kết bạn" trên thẻ đối thủ', resultScreen('add'), { note: 'Nút xanh "Kết bạn" ngay dưới tên đối thủ (36dp, vùng chạm 44dp). Không hiện khi đấu với máy, đối thủ chưa đăng ký hoặc đã chặn. Bảng "Báo cáo / chặn" giữ Báo cáo + Chặn, bỏ mục Kết bạn.' }),
-  `<div class="panel-wrap" id="p2"><p class="cap">2. Trạng thái nút và thông báo</p><div class="card pad" style="width:${W}px;display:flex;flex-direction:column;gap:14px">
+  screen(1, 'Màn kết quả – nút "Kết bạn" trên thẻ đối thủ', resultScreen('add'), { note: 'Nút icon 44dp (không chữ) ngay dưới tên đối thủ, đổi icon + màu theo trạng thái; trình đọc màn hình đọc "Kết bạn với Minh Anh". Nhấn giữ hiện chú thích. Không hiện khi đấu với máy, đối thủ chưa đăng ký hoặc đã chặn. Bảng "Báo cáo / chặn" giữ Báo cáo + Chặn, bỏ mục Kết bạn.' }),
+  `<div class="panel-wrap" id="p2"><p class="cap">2. Trạng thái nút (icon ở màn kết quả) và thông báo</p><div class="card pad" style="width:${W}px;display:flex;flex-direction:column;gap:14px">
 ${[['add', 'Chưa là bạn', 'Bấm → gửi lời mời, nút đổi ngay sang "Đã gửi"'], ['sent', 'Đã gửi lời mời', 'Không bấm được; về sau đối thủ chấp nhận thì thành "Bạn bè"'], ['acc', 'Đối thủ đã mời bạn', 'Bấm → thành bạn bè luôn'], ['fr', 'Đã là bạn bè', 'Bấm mở hồ sơ bạn']].map(([k, t, s]) =>
-  `<div class="row" style="gap:12px"><span style="width:118px;flex:none;display:flex;justify-content:center">${{ add: `<span class="fbtn add">${ms('person_add')}Kết bạn</span>`, sent: `<span class="fbtn sent">${ms('schedule_send')}Đã gửi</span>`, acc: `<span class="fbtn acc">${ms('how_to_reg')}Chấp nhận</span>`, fr: `<span class="fbtn fr">${ms('group')}Bạn bè</span>` }[k]}</span><div style="flex:1"><div class="h3" style="font-size:15px">${t}</div><div class="small muted" style="font-weight:600">${s}</div></div></div>`).join('')}
+  `<div class="row" style="gap:12px;align-items:flex-start"><span style="width:52px;flex:none;display:flex;justify-content:center">${fbtn(k, true)}</span><div style="flex:1"><div class="h3" style="font-size:15px">${t}</div><div class="small muted" style="font-weight:600">${s}</div><div class="small" style="font-weight:700;margin-top:6px;display:flex;align-items:center;gap:8px">Nơi khác: ${fbtn(k)}</div></div></div>`).join('')}
 <div style="border-top:2px dashed var(--alt2)"></div>
 <div class="toast">${ms('celebration', 'color:#3cc226')}<span><b>Minh Anh cũng đã mời bạn</b> — hai bạn đã thành bạn bè!</span></div>
 <div class="toast">${ms('check_circle', 'color:#2a7de0')}<span>Đã gửi lời mời kết bạn tới Minh Anh.</span></div>
