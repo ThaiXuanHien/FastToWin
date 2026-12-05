@@ -164,7 +164,7 @@ const thanTaiBoard = () => page('Danh hiệu + khung "Thần Tài" (#193)', [
   `<div class="panel-wrap" id="p1"><p class="cap">1. Khung "Thần Tài" (PNG 512×512) và cỡ nhỏ</p><div class="card" style="width:${W + 40}px;padding:20px;display:flex;flex-direction:column;align-items:center;gap:18px;background:linear-gradient(var(--sky2),var(--sky3))">
 ${avatar(300, 'thantai')}
 <div class="row" style="gap:22px;align-items:flex-end">${avatar(96, 'thantai')}${avatar(64, 'thantai')}${avatar(44, 'thantai')}${thanTaiBadgeSvg(56)}</div>
-</div><p class="cap2" style="width:${W + 40}px;margin-top:10px">Cùng phong cách khung Noel 2026 / May Mắn: viền navy dày, vòng đỏ son viền vàng, chuỗi đồng xu lỗ vuông, khuôn mặt ông Thần Tài toả sáng trên đỉnh, chồng thỏi vàng hai góc dưới, ruy băng "THẦN TÀI". Lỗ giữa giống khung Noel. Mặt ông Thần Tài: mũ đỏ cánh chuồn, mắt cười, râu đen. Ô vuông đỏ là biểu tượng thành tựu.</p></div>`,
+</div><p class="cap2" style="width:${W + 40}px;margin-top:10px">Cùng phong cách khung Noel 2026 / May Mắn: viền navy dày, vòng đỏ son viền vàng, chuỗi đồng xu lỗ vuông, khuôn mặt ông Thần Tài toả sáng trên đỉnh, chồng thỏi vàng hai góc dưới, ruy băng "THẦN TÀI". Lỗ giữa giống khung Noel. Mặt ông Thần Tài: mũ đỏ cánh chuồn, mắt cười, râu đen; hai bao lì xì hai bên đỉnh. Ô vuông đỏ là biểu tượng thành tựu.</p></div>`,
   screen(2, 'Thành tựu – đang tích luỹ', header('Thành tựu', '<span class="pill" style="padding:6px 12px">12/20</span>') + body([
     `<section class="card mc" style="border-color:#b36b00;box-shadow:0 5px 0 #b36b00">
 <div class="row" style="gap:12px;align-items:flex-start">${thanTaiBadgeSvg(56)}<div style="flex:1;min-width:0"><div class="mt"><div class="h3">Thần Tài</div><span class="tag r">Mới</span></div>
