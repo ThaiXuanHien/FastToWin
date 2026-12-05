@@ -485,5 +485,7 @@ ClanRaceTitle, ClanRacePrizes, ClanRacePerMember, ClanRaceEligibility, ClanRaceW
     ReferralErrorRateLimited, ReferralErrorNetwork, ReferralProgressTitle, ReferralProgressTitleNoName, ReferralProgressSubtitle,
     ReferralProgressA11y, ReferralPlayNowCaps, ReferralRewardedTitle, ReferralRewardedSubtitle, ReferralClaimedTitle, ReferralClaimedBody,
     ReferralClaimedRewardTag, ReferralMatchesTag, ReferralLater, ReferralMenuClaimHint, ReferralMenuProgress, ReferralBadgeDescription,
-    ReferralAmountGold, ReferralAmountGems, ReferralAmountBoth
+    ReferralAmountGold, ReferralAmountGems, ReferralAmountBoth,
+    // Lucky wheel (issue #189)
+    LuckyWheelTitle, LuckyWheelHomeShortcut, LuckyWheelHomeBadge, LuckyWheelLoading, LuckyWheelErrorGeneric, LuckyWheelUnavailable, LuckyWheelA11y, LuckyWheelFreeLabel, LuckyWheelAdLabel, LuckyWheelSpinning, LuckyWheelSpinFree, LuckyWheelSpin, LuckyWheelAdCreditTag, LuckyWheelWatchAdSpin, LuckyWheelWatchAdExtra, LuckyWheelDoneToday, LuckyWheelWebAdNote, LuckyWheelNextFree, LuckyWheelOdds, LuckyWheelHistory, LuckyWheelSlotGold, LuckyWheelSlotGems, LuckyWheelSlotXp, LuckyWheelSlotPlays, LuckyWheelSlotFrameTitle, LuckyWheelSlotFrame, LuckyWheelSlotTitle, LuckyWheelOddsTitle, LuckyWheelOddsNote, LuckyWheelOwnedGems, LuckyWheelOddsFooter, LuckyWheelHistoryTitle, LuckyWheelHistoryNote, LuckyWheelHistoryEmpty, LuckyWheelHistoryEmptyHint, LuckyWheelConvertedFrom, LuckyWheelSourceFree, LuckyWheelSourceAd, LuckyWheelJackpotRibbon, LuckyWheelNewFrame, LuckyWheelOwnedBody, LuckyWheelErrorNoFree, LuckyWheelErrorNoAd, LuckyWheelAdGranted, LuckyWheelWalletSource
 }
