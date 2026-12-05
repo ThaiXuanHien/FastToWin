@@ -603,6 +603,14 @@ private fun GameContent(
                 { if (currentMissionOwner == accountUserId) controller.refreshProfileAfterGiftClaim() }
             )
     }
+    // #194: sau khi xem quảng cáo, server cộng nhiệm vụ khi nhận SSV; tải lại danh sách để thẻ cập nhật.
+    LaunchedEffect(rewardedAdGateway, personalMissions) {
+        rewardedAdGateway.receipts.collect {
+            kotlinx.coroutines.delay(2_500)
+            personalMissions?.refresh()
+        }
+    }
+
     val clanMissions = remember(serverUrl, accountUserId, isGuest, authRequestConfigurator, controller) {
         if (isGuest || accountUserId == null || accessTokenProvider == null) null else
             com.hienthai.fastowin.state.MissionController(
@@ -2252,6 +2260,9 @@ private fun GameContent(
                             onRefreshMissions = { missionScope.launch { personalMissions?.refresh() } },
                             onClaimMissionInstance = { id -> missionScope.launch { personalMissions?.claim(id) } },
                             onDismissMissionReward = { personalMissions?.clearLastClaimedReward() },
+                            onWatchAdMission = if (com.hienthai.fastowin.platform.rewardedAdsSupportedOnPlatform()) {
+                                { (state.profile?.userId ?: accountUserId)?.let(rewardedAdGateway::show) }
+                            } else null,
                             checkInMonth = checkInDetailMonth
                         )
                     }
