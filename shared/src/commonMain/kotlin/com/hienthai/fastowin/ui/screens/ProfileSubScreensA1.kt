@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -341,6 +342,7 @@ private fun achievementTile(code: String): Triple<ImageVector, Color, Color> = w
     code.startsWith("CHECKIN") || code.startsWith("DAILY_STREAK") -> Triple(Icons.Rounded.CalendarMonth, A1Palette.Red2, Color.White)
     code.startsWith("CLAN") -> Triple(Icons.Rounded.Groups, A1Palette.Blue2, Color.White)
     code.startsWith("PLAYER_LEVEL") -> Triple(Icons.Rounded.WorkspacePremium, A1Palette.Green2, Color.White)
+    code.startsWith("GOLD_EARNED") -> Triple(Icons.Rounded.Savings, A1Palette.Red2, Color.White)
     else -> Triple(Icons.Rounded.WorkspacePremium, A1Palette.Yellow2, A1YellowIconInk)
 }
 

@@ -1135,7 +1135,7 @@ class PostgresPlayerProfileRepository(
                             userId = userId,
                             candidates = completedAchievementCodes(
                                 achievementProgress(connection, userId),
-                                setOf("PLAYER_LEVEL_30")
+                                PROGRESSION_ACHIEVEMENT_CODES
                             ),
                             occurredAt = occurredAt,
                             matchId = null

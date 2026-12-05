@@ -43,7 +43,7 @@ class PostgresAchievementRewardTest {
                 val achievements = PostgresPlayerProfileRepository(dataSource)
                     .findByPlayerId(player.playerId)!!
                     .achievements
-                assertEquals(20, achievements.size)
+                assertEquals(21, achievements.size)
                 val firstWin = achievements.single { it.code == "FIRST_WIN" }
                 assertTrue(firstWin.unlocked)
                 assertEquals(1, firstWin.progress)

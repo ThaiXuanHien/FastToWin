@@ -728,6 +728,39 @@ private fun GameContent(
                 referralPromptSeenUsers = (appPreferences.referralPromptSeenUsers + accountUserId).takeLast(20)))
         }
     }
+    // #193: hộp thoại "Mở khoá Thần Tài" hiện một lần cho mỗi tài khoản khi thành tựu vừa mở (kể cả cấp bù).
+    val godOfWealthAchievement = state.profile?.achievements?.firstOrNull {
+        it.code == com.hienthai.fastowin.ui.components.GOD_OF_WEALTH_ACHIEVEMENT && it.unlocked
+    }
+    var showGodOfWealth by remember(accountUserId) { mutableStateOf(false) }
+    LaunchedEffect(godOfWealthAchievement != null, accountUserId, state.isMatchStarted) {
+        if (godOfWealthAchievement != null && accountUserId != null && !state.isMatchStarted &&
+            accountUserId !in appPreferences.godOfWealthCelebratedUsers
+        ) {
+            showGodOfWealth = true
+            onPreferencesChange(appPreferences.copy(
+                godOfWealthCelebratedUsers = (appPreferences.godOfWealthCelebratedUsers + accountUserId).takeLast(20)))
+        }
+    }
+    if (showGodOfWealth && godOfWealthAchievement != null) {
+        val profile = state.profile
+        com.hienthai.fastowin.ui.components.GodOfWealthUnlockDialog(
+            displayName = profile?.displayName.orEmpty(),
+            avatarId = profile?.avatarId,
+            userId = profile?.userId,
+            rewardGold = godOfWealthAchievement.rewardGold,
+            rewardGems = godOfWealthAchievement.rewardGems,
+            rewardXp = godOfWealthAchievement.rewardXp,
+            onWearNow = {
+                showGodOfWealth = false
+                controller.equipCosmetics(
+                    com.hienthai.fastowin.ui.components.GOD_OF_WEALTH_FRAME,
+                    com.hienthai.fastowin.ui.components.GOD_OF_WEALTH_TITLE
+                )
+            },
+            onLater = { showGodOfWealth = false }
+        )
+    }
     val referralShareTitle = localized(TextKey.ReferralShareTitle)
     val referralCopiedNotice = localized(TextKey.ReferralCopiedNotice)
     val referralShareText = referralSummary?.let { localized(TextKey.ReferralShareText, "link" to it.link, "code" to it.code) }
