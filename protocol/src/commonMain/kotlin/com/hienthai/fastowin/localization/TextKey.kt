@@ -485,5 +485,9 @@ ClanRaceTitle, ClanRacePrizes, ClanRacePerMember, ClanRaceEligibility, ClanRaceW
     ReferralErrorRateLimited, ReferralErrorNetwork, ReferralProgressTitle, ReferralProgressTitleNoName, ReferralProgressSubtitle,
     ReferralProgressA11y, ReferralPlayNowCaps, ReferralRewardedTitle, ReferralRewardedSubtitle, ReferralClaimedTitle, ReferralClaimedBody,
     ReferralClaimedRewardTag, ReferralMatchesTag, ReferralLater, ReferralMenuClaimHint, ReferralMenuProgress, ReferralBadgeDescription,
-    ReferralAmountGold, ReferralAmountGems, ReferralAmountBoth
+    ReferralAmountGold, ReferralAmountGems, ReferralAmountBoth,
+    // #196 mission descriptions
+    MissionDescPLAY, MissionDescWIN, MissionDescCORRECT, MissionDescACCURACY, MissionDescPERFECT_WIN, MissionDescWIN_STREAK,
+    MissionDescCHECK_IN, MissionDescDONATE_GOLD, MissionDescDONATE_GEMS, MissionDescOnlyRanked, MissionDescOnlyCasual,
+    MissionDescClanShared, MissionDescClanStreak
 }
