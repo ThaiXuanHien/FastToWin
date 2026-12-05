@@ -45,11 +45,17 @@ internal fun luckyWheelTexts(language: AppLanguage): Map<TextKey, String> = if (
     TextKey.LuckyWheelSourceAd to "QC",
     TextKey.LuckyWheelJackpotRibbon to "{name}!",
     TextKey.LuckyWheelNewFrame to "Khung avatar mới",
-    TextKey.LuckyWheelOwnedBody to "Bạn đã có phần thưởng {name}, mỗi món trùng đổi thành Gem.",
+    TextKey.LuckyWheelOwnedBody to "Bạn đã có {what} {name},\nmỗi món trùng đổi thành {gems} Gem.",
     TextKey.LuckyWheelErrorNoFree to "Hôm nay bạn đã dùng lượt miễn phí.",
     TextKey.LuckyWheelErrorNoAd to "Chưa có lượt quay từ quảng cáo.",
     TextKey.LuckyWheelAdGranted to "Đã nhận 1 lượt quay",
-    TextKey.LuckyWheelWalletSource to "Vòng quay may mắn"
+    TextKey.LuckyWheelWalletSource to "Vòng quay may mắn",
+    TextKey.LuckyWheelToday to "Hôm nay",
+    TextKey.LuckyWheelYesterday to "Hôm qua",
+    TextKey.LuckyWheelHistoryGold to "{amount} vàng",
+    TextKey.LuckyWheelOwnedWhatBoth to "khung và danh hiệu",
+    TextKey.LuckyWheelOwnedWhatFrame to "khung",
+    TextKey.LuckyWheelOwnedWhatTitle to "danh hiệu"
 ) else mapOf(
     TextKey.LuckyWheelTitle to "Lucky wheel",
     TextKey.LuckyWheelHomeShortcut to "Wheel",
@@ -91,9 +97,15 @@ internal fun luckyWheelTexts(language: AppLanguage): Map<TextKey, String> = if (
     TextKey.LuckyWheelSourceAd to "Ad",
     TextKey.LuckyWheelJackpotRibbon to "{name}!",
     TextKey.LuckyWheelNewFrame to "New avatar frame",
-    TextKey.LuckyWheelOwnedBody to "You already own the {name} reward, so each duplicate becomes Gems.",
+    TextKey.LuckyWheelOwnedBody to "You already own the {name} {what},\neach duplicate becomes {gems} Gems.",
     TextKey.LuckyWheelErrorNoFree to "You've used today's free spin.",
     TextKey.LuckyWheelErrorNoAd to "No ad spin is waiting.",
     TextKey.LuckyWheelAdGranted to "1 spin added",
-    TextKey.LuckyWheelWalletSource to "Lucky wheel"
+    TextKey.LuckyWheelWalletSource to "Lucky wheel",
+    TextKey.LuckyWheelToday to "Today",
+    TextKey.LuckyWheelYesterday to "Yesterday",
+    TextKey.LuckyWheelHistoryGold to "{amount} Gold",
+    TextKey.LuckyWheelOwnedWhatBoth to "frame and title",
+    TextKey.LuckyWheelOwnedWhatFrame to "frame",
+    TextKey.LuckyWheelOwnedWhatTitle to "title"
 )

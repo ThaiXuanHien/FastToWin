@@ -128,7 +128,7 @@ fun luckyWheelHistory() = WheelFrame { Wheel(wheelState(free = 0, adLeft = 1), s
 @Preview(name = "wheel_jackpot_vi_phone_360", widthDp = 360, heightDp = 740)
 @Composable
 fun luckyWheelJackpot() = WheelFrame {
-    LuckyWheelJackpotContent(LuckyWheelGrant(frameId = "frame_lucky_wheel", titleId = "title_lucky_wheel"), LuckyWheelPlayer("HienTX", "player_blue", ""), {}, {})
+    LuckyWheelJackpotContent(LuckyWheelGrant(frameId = "frame_lucky_wheel", titleId = "title_lucky_wheel"), LuckyWheelPlayer("HienTX", "player_blue", ""), {}, {}, animate = false)
 }
 
 @PreviewTest
@@ -137,7 +137,7 @@ fun luckyWheelJackpot() = WheelFrame {
 fun luckyWheelJackpotOwned() = WheelFrame {
     LuckyWheelJackpotContent(
         LuckyWheelGrant(gems = 20, frameId = "frame_lucky_wheel", titleId = "title_lucky_wheel", duplicateFrame = true, duplicateTitle = true),
-        LuckyWheelPlayer("HienTX", "player_blue", ""), {}, {}
+        LuckyWheelPlayer("HienTX", "player_blue", ""), {}, {}, animate = false
     )
 }
 
