@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -106,6 +107,7 @@ import com.hienthai.fastowin.protocol.rankedTierFor
 import com.hienthai.fastowin.state.GameState
 import com.hienthai.fastowin.state.PlayerState
 import com.hienthai.fastowin.state.PostMatchFriendStatus
+import com.hienthai.fastowin.ui.components.relation
 import com.hienthai.fastowin.state.matchTypeLabelKey
 import com.hienthai.fastowin.ui.components.A1BottomSheet
 import com.hienthai.fastowin.ui.components.A1CoinIcon
@@ -361,7 +363,15 @@ fun ResultScreen(
                     accuracy = accuracy,
                     onOpponentInfo = if (opponentFriend == null) null else ({
                         onOpenFriendProfile(opponentFriend.userId)
-                    })
+                    }),
+                    onFriendAction = { relation ->
+                        when (relation) {
+                            com.hienthai.fastowin.ui.components.FriendRelation.FRIEND -> state.opponent.id?.let(onOpenFriendProfile)
+                            com.hienthai.fastowin.ui.components.FriendRelation.ADD,
+                            com.hienthai.fastowin.ui.components.FriendRelation.ACCEPT -> onConnectOpponent()
+                            com.hienthai.fastowin.ui.components.FriendRelation.SENT -> Unit
+                        }
+                    }
                 )
                 ResultRewardRow(state = state, outcome = outcome)
                 ResultCardEventRow(state.currentMatchId)
@@ -600,7 +610,8 @@ private fun ResultStatsCard(
     myScore: Int,
     opponentScore: Int,
     accuracy: Int,
-    onOpponentInfo: (() -> Unit)?
+    onOpponentInfo: (() -> Unit)?,
+    onFriendAction: ((com.hienthai.fastowin.ui.components.FriendRelation) -> Unit)? = null
 ) {
     val opponent = state.opponents.firstOrNull() ?: state.opponent
     val opponentAvatar = if (state.isBotMatch) opponent.copy(id = null) else opponent
@@ -628,10 +639,14 @@ private fun ResultStatsCard(
                 modifier = Modifier.padding(horizontal = 4.dp)
             )
             ScoreText(opponentScore, A1Palette.RedText, TextAlign.End, Modifier.weight(1f).padding(end = 10.dp))
+            val relation = if (is2v2 || state.isBotMatch) null else state.postMatchFriendStatus.relation()
             PlayerColumn(
                 opponentAvatar,
                 opponentName,
-                Modifier.then(if (onOpponentInfo == null) Modifier else Modifier.clickable(onClick = onOpponentInfo))
+                Modifier.then(if (onOpponentInfo == null) Modifier else Modifier.clickable(onClick = onOpponentInfo)),
+                badge = if (relation == null || onFriendAction == null) null else ({
+                    com.hienthai.fastowin.ui.components.FriendStatusBadge(relation, state.opponent.name, onClick = { onFriendAction(relation) })
+                })
             )
         }
         // Gạch đứt phân cách + 3 chỉ số.
@@ -663,13 +678,17 @@ private fun ResultStatsCard(
 }
 
 @Composable
-private fun PlayerColumn(player: PlayerState, name: String, modifier: Modifier = Modifier) {
+private fun PlayerColumn(player: PlayerState, name: String, modifier: Modifier = Modifier, badge: (@Composable () -> Unit)? = null) {
     Column(
         modifier = modifier.widthIn(max = 96.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        PlayerAvatar(player.name, player.avatarId, player.id, player.frameId, size = 64.dp)
+        // Icon kết bạn (#197) nằm ở mép dưới-phải avatar, vùng chạm 44dp tràn ra ngoài avatar.
+        Box {
+            PlayerAvatar(player.name, player.avatarId, player.id, player.frameId, size = 64.dp)
+            if (badge != null) Box(Modifier.align(Alignment.BottomEnd).offset(x = 14.dp, y = 14.dp)) { badge() }
+        }
         Text(
             name,
             style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, lineHeight = 18.sp),
@@ -998,7 +1017,7 @@ private fun RematchButton(state: GameState, onRematch: () -> Unit, modifier: Mod
     }
 }
 
-/** Bảng "Báo cáo / chặn": kết bạn, báo cáo người chơi và chặn (giữ đủ luồng an toàn bắt buộc). */
+/** Bảng "Báo cáo / chặn": báo cáo người chơi và chặn. Kết bạn đã chuyển ra icon ở mép avatar (#197). */
 @Composable
 private fun OpponentSafetySheet(state: GameState, onConnect: () -> Unit, onBlock: () -> Unit, onDismiss: () -> Unit) {
     val friendLabel = when (state.postMatchFriendStatus) {
@@ -1019,16 +1038,6 @@ private fun OpponentSafetySheet(state: GameState, onConnect: () -> Unit, onBlock
             subtitle = friendLabel.takeIf { !canConnect }
         )
         com.hienthai.fastowin.ui.components.A1ActionList {
-            com.hienthai.fastowin.ui.components.A1ActionListItem(
-                icon = Icons.Rounded.GroupAdd,
-                tone = com.hienthai.fastowin.ui.components.A1IconTone.BLUE,
-                title = if (canConnect) friendLabel else localized(TextKey.AddFriend),
-                onClick = onConnect,
-                enabled = canConnect,
-                showChevron = true,
-                showDivider = false,
-                modifier = Modifier.testTag("opponent_action_friend")
-            )
             if (report != null) {
                 com.hienthai.fastowin.ui.components.A1ActionListItem(
                     icon = Icons.Rounded.Flag,

@@ -1,5 +1,11 @@
 package com.hienthai.fastowin.ui.screens
 
+import com.hienthai.fastowin.ui.components.relationTo
+
+import com.hienthai.fastowin.ui.components.FriendStatusPill
+
+import com.hienthai.fastowin.ui.components.FriendRelation
+
 import com.hienthai.fastowin.ui.components.UgcReportMenuItem
 import com.hienthai.fastowin.protocol.UgcTargetType
 
@@ -121,7 +127,9 @@ fun FriendsScreen(
     /** Lỗi đã hiện bằng thông báo nhanh thì xoá khỏi trạng thái. */
     onDismissError: (String) -> Unit = {},
     /** Mời bạn có thưởng (#187); null khi chưa đăng nhập hoặc chưa tải được. */
-    referral: ReferralBinding? = null
+    referral: ReferralBinding? = null,
+    /** Đồng hồ cho "5 phút trước" ở mục Đối thủ gần đây (ảnh chụp test truyền giá trị cố định). */
+    nowEpochMillis: (() -> Long)? = null
 ) {
     SystemBackHandler(enabled = showBackButton, onBack = onBack)
     var playerCode by remember { mutableStateOf("") }
@@ -132,6 +140,7 @@ fun FriendsScreen(
     var visibleFriendCount by remember { mutableStateOf(DEFAULT_ARCADE_PAGE_SIZE) }
     var visibleOutgoingRequestCount by remember { mutableStateOf(DEFAULT_ARCADE_PAGE_SIZE) }
     var visibleBlockedPlayerCount by remember { mutableStateOf(DEFAULT_ARCADE_PAGE_SIZE) }
+    var showAllRecentOpponents by remember { mutableStateOf(false) }
     val canInvite = state.isRoomHost &&
         state.currentRoomId != null &&
         state.lobbyStage == LobbyStage.ROOM_WAITING
@@ -402,6 +411,66 @@ fun FriendsScreen(
                             }
                         }
 
+                        // #197: tối đa 10 đối thủ người thật gần nhất (bỏ người đã chặn); đã là bạn vẫn hiện để biết.
+                        val recentOpponents = state.social.recentPlayers
+                            .filter { recent -> state.social.blockedPlayers.none { it.userId == recent.userId } }
+                            .take(RECENT_OPPONENT_LIMIT)
+                        if (recentOpponents.isNotEmpty()) {
+                            item(key = "recent_opponents") {
+                                SocialCard(
+                                    title = localized(TextKey.RecentOpponentsTitle),
+                                    meta = {
+                                        Text(localized(TextKey.RecentOpponentsMeta), style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.Bold, color = A1Palette.Muted)
+                                    }
+                                ) {
+                                    val visible = if (showAllRecentOpponents) recentOpponents else recentOpponents.take(RECENT_OPPONENT_PREVIEW)
+                                    visible.forEachIndexed { index, recent ->
+                                        val relation = state.social.relationTo(recent.userId) ?: FriendRelation.ADD
+                                        val outcome = recent.lastOutcome?.let { result ->
+                                            localized(when (result) {
+                                                com.hienthai.fastowin.protocol.MatchHistoryOutcome.WIN -> TextKey.Win
+                                                com.hienthai.fastowin.protocol.MatchHistoryOutcome.LOSS -> TextKey.Loss
+                                                com.hienthai.fastowin.protocol.MatchHistoryOutcome.DRAW -> TextKey.Draw
+                                            })
+                                        }
+                                        val ranked = if (recent.lastMatchType == com.hienthai.fastowin.protocol.MatchType.RANKED) localized(TextKey.Ranked) else null
+                                        val time = if (nowEpochMillis != null) relativeDayTime(recent.lastPlayedAtEpochMillis, nowEpochMillis())
+                                            else relativeDayTime(recent.lastPlayedAtEpochMillis)
+                                        SocialRow(
+                                            avatar = { PlayerAvatar(recent.displayName, recent.avatarId, recent.userId, recent.frameId, size = 52.dp) },
+                                            title = recent.displayName,
+                                            subtitle = listOfNotNull(outcome, ranked, time).joinToString(" · "),
+                                            subtitleMaxLines = 2,
+                                            showDivider = index < visible.lastIndex,
+                                            onClick = { onOpenFriendProfile(recent.userId) },
+                                            modifier = Modifier.testTag("recent_opponent:${recent.userId}")
+                                        ) {
+                                            FriendStatusPill(relation, recent.displayName, onClick = {
+                                                when (relation) {
+                                                    FriendRelation.ADD -> onSendRequest(recent.playerCode)
+                                                    FriendRelation.ACCEPT -> state.social.incomingRequests.firstOrNull { it.userId == recent.userId }
+                                                        ?.let { onRespondRequest(it.requestId, true) }
+                                                    FriendRelation.FRIEND -> onOpenFriendProfile(recent.userId)
+                                                    FriendRelation.SENT -> Unit
+                                                }
+                                            }, modifier = Modifier.padding(end = 8.dp))
+                                        }
+                                    }
+                                    if (!showAllRecentOpponents && recentOpponents.size > visible.size) {
+                                        ArcadeActionButton(
+                                            label = localized(TextKey.RecentOpponentsMore),
+                                            onClick = { showAllRecentOpponents = true },
+                                            style = ArcadeActionStyle.OUTLINE,
+                                            compact = true,
+                                            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 10.dp)
+                                                .testTag("recent_opponents_more")
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         item(key = "friend_list") {
                             SocialCard(
                                 title = localized(TextKey.FriendList),
@@ -610,6 +679,7 @@ private fun SocialRow(
     showDivider: Boolean,
     modifier: Modifier = Modifier,
     subtitleColor: Color = A1Palette.Muted,
+    subtitleMaxLines: Int = 1,
     onClick: (() -> Unit)? = null,
     /** Nút thao tác nằm thành hàng riêng bên dưới, rộng hết thẻ (lời mời kết bạn, lời mời đang chờ). */
     actionsBelow: (@Composable RowScope.() -> Unit)? = null,
@@ -636,7 +706,7 @@ private fun SocialRow(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, color = A1Palette.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(subtitle, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = subtitleColor,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    maxLines = subtitleMaxLines, overflow = TextOverflow.Ellipsis)
             }
             actions()
         }
@@ -798,6 +868,9 @@ private fun FriendActionsSheet(
  * Offline friends can still be invited: the server stores the invitation and sends a push.
  * iOS suspends a backgrounded app, so its player shows offline while still reachable by push.
  */
+private const val RECENT_OPPONENT_LIMIT = 10
+private const val RECENT_OPPONENT_PREVIEW = 4
+
 internal fun isInvitablePresence(presence: FriendPresence): Boolean =
     presence == FriendPresence.ONLINE || presence == FriendPresence.OFFLINE
 

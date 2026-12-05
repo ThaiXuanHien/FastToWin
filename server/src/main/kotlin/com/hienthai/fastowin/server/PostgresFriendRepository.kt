@@ -1,5 +1,7 @@
 package com.hienthai.fastowin.server
 
+import com.hienthai.fastowin.protocol.MatchHistoryOutcome
+import com.hienthai.fastowin.protocol.MatchType
 import com.hienthai.fastowin.protocol.FriendRequestSnapshot
 import com.hienthai.fastowin.protocol.FriendSnapshot
 import com.hienthai.fastowin.protocol.BlockedPlayerSnapshot
@@ -11,7 +13,13 @@ import java.sql.SQLException
 import java.util.UUID
 import javax.sql.DataSource
 
-class PostgresFriendRepository(private val dataSource: DataSource) : FriendRepository {
+/** Daily cap on new friend requests per player (#197); override with FASTTOWIN_FRIEND_REQUEST_DAILY_LIMIT. */
+const val FRIEND_REQUEST_DAILY_LIMIT = 30
+
+class PostgresFriendRepository(
+    private val dataSource: DataSource,
+    private val dailyRequestLimit: Int = System.getenv("FASTTOWIN_FRIEND_REQUEST_DAILY_LIMIT")?.toIntOrNull()?.takeIf { it > 0 } ?: FRIEND_REQUEST_DAILY_LIMIT
+) : FriendRepository {
     override suspend fun load(userId: String): StoredFriends = withContext(Dispatchers.IO) {
         dataSource.connection.use { connection ->
             val currentId = UUID.fromString(userId)
@@ -72,22 +80,31 @@ class PostgresFriendRepository(private val dataSource: DataSource) : FriendRepos
             }
             val recentPlayers = connection.prepareStatement(
                 """
+                WITH games AS (
+                    SELECT opponent_player.user_id AS opponent_id, m.ended_at, m.match_type, current_player.outcome
+                    FROM match_players current_player
+                    JOIN matches m ON m.id = current_player.match_id
+                    JOIN match_players opponent_player
+                      ON opponent_player.match_id = current_player.match_id
+                     AND opponent_player.user_id <> current_player.user_id
+                    WHERE current_player.user_id = ?
+                ), latest AS (
+                    SELECT DISTINCT ON (opponent_id) opponent_id, ended_at, match_type, outcome
+                    FROM games ORDER BY opponent_id, ended_at DESC
+                ), counts AS (
+                    SELECT opponent_id, COUNT(*) AS matches_played FROM games GROUP BY opponent_id
+                )
                 SELECT opponent.id, profile.display_name, profile.player_code, profile.avatar_url,
                        COALESCE(opponent_stats.equipped_frame_id, 'frame_default') AS frame_id,
-                       MAX(m.ended_at) AS last_played_at, COUNT(*) AS matches_played
-                FROM match_players current_player
-                JOIN matches m ON m.id = current_player.match_id
-                JOIN match_players opponent_player
-                  ON opponent_player.match_id = current_player.match_id
-                 AND opponent_player.user_id <> current_player.user_id
-                JOIN users opponent ON opponent.id = opponent_player.user_id
+                       latest.ended_at AS last_played_at, counts.matches_played,
+                       latest.match_type AS last_match_type, latest.outcome AS last_outcome
+                FROM latest
+                JOIN counts ON counts.opponent_id = latest.opponent_id
+                JOIN users opponent ON opponent.id = latest.opponent_id
                 JOIN profiles profile ON profile.user_id = opponent.id
                 LEFT JOIN player_stats opponent_stats ON opponent_stats.user_id = opponent.id
-                WHERE current_player.user_id = ?
-                  AND opponent.account_type = 'REGISTERED'
+                WHERE opponent.account_type = 'REGISTERED'
                   AND opponent.status = 'ACTIVE'
-                GROUP BY opponent.id, profile.display_name, profile.player_code, profile.avatar_url,
-                         opponent_stats.equipped_frame_id
                 ORDER BY last_played_at DESC
                 LIMIT 20
                 """.trimIndent()
@@ -102,7 +119,9 @@ class PostgresFriendRepository(private val dataSource: DataSource) : FriendRepos
                             avatarId = result.getString("avatar_url"),
                             lastPlayedAtEpochMillis = result.getTimestamp("last_played_at").time,
                             matchesPlayed = result.getInt("matches_played"),
-                            frameId = result.getString("frame_id")
+                            frameId = result.getString("frame_id"),
+                            lastOutcome = result.getString("last_outcome")?.let { value -> MatchHistoryOutcome.entries.firstOrNull { it.name == value } },
+                            lastMatchType = result.getString("last_match_type")?.let { value -> MatchType.entries.firstOrNull { it.name == value } }
                         ))
                     }
                 }
@@ -117,6 +136,50 @@ class PostgresFriendRepository(private val dataSource: DataSource) : FriendRepos
         nowMillis: Long
     ): FriendRequestResult = withContext(Dispatchers.IO) {
         dataSource.connection.use { connection ->
+            connection.autoCommit = false
+            try {
+                val result = sendRequest(connection, userId, playerCode, nowMillis)
+                // Only a request that actually goes out counts toward today's cap; a refused one rolls back.
+                if (result is FriendRequestResult.Success && !consumeDailyRequest(connection, UUID.fromString(userId), nowMillis)) {
+                    connection.rollback()
+                    return@withContext FriendRequestResult.DailyLimitReached(dailyRequestLimit)
+                }
+                connection.commit()
+                result
+            } catch (error: Throwable) {
+                connection.rollback()
+                throw error
+            } finally {
+                connection.autoCommit = true
+            }
+        }
+    }
+
+    /** Counts per Vietnam day in a table of its own, so sending and cancelling cannot reset the cap. */
+    private fun consumeDailyRequest(connection: java.sql.Connection, requesterId: UUID, nowMillis: Long): Boolean {
+        val day = java.time.Instant.ofEpochMilli(nowMillis).atZone(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate()
+        return connection.prepareStatement(
+            """
+            INSERT INTO friend_request_daily_counts (user_id, request_day, sent_count) VALUES (?, ?, 1)
+            ON CONFLICT (user_id, request_day) DO UPDATE SET sent_count = friend_request_daily_counts.sent_count + 1
+            WHERE friend_request_daily_counts.sent_count < ?
+            RETURNING sent_count
+            """.trimIndent()
+        ).use { statement ->
+            statement.setObject(1, requesterId)
+            statement.setObject(2, day)
+            statement.setInt(3, dailyRequestLimit)
+            statement.executeQuery().use { it.next() }
+        }
+    }
+
+    private fun sendRequest(
+        connection: java.sql.Connection,
+        userId: String,
+        playerCode: String,
+        nowMillis: Long
+    ): FriendRequestResult {
+        run {
             val requesterId = UUID.fromString(userId)
             val addresseeId = connection.prepareStatement(
                 """
@@ -128,12 +191,13 @@ class PostgresFriendRepository(private val dataSource: DataSource) : FriendRepos
                 statement.executeQuery().use { result ->
                     if (result.next()) result.getObject("id", UUID::class.java) else null
                 }
-            } ?: return@withContext FriendRequestResult.PlayerNotFound
-            if (requesterId == addresseeId) return@withContext FriendRequestResult.SelfRequest
+            } ?: return FriendRequestResult.PlayerNotFound
+            if (requesterId == addresseeId) return FriendRequestResult.SelfRequest
             if (isBlockedEitherWay(connection, requesterId, addresseeId)) {
-                return@withContext FriendRequestResult.Blocked
+                return FriendRequestResult.Blocked
             }
-            try {
+            val savepoint = connection.setSavepoint()
+            return try {
                 connection.prepareStatement(
                     """
                     INSERT INTO friendships (id, requester_id, addressee_id, status, created_at, updated_at)
@@ -150,6 +214,7 @@ class PostgresFriendRepository(private val dataSource: DataSource) : FriendRepos
                 FriendRequestResult.Success(addresseeId.toString())
             } catch (error: SQLException) {
                 if (error.sqlState != "23505") throw error
+                connection.rollback(savepoint)
                 val reopened = connection.prepareStatement(
                     """
                     UPDATE friendships
@@ -184,7 +249,7 @@ class PostgresFriendRepository(private val dataSource: DataSource) : FriendRepos
                         else when {
                             result.getString("status") == "ACCEPTED" -> FriendRequestResult.AlreadyFriends
                             result.getObject("requester_id", UUID::class.java) == addresseeId ->
-                                FriendRequestResult.IncomingPending(result.getObject("id", UUID::class.java).toString())
+                                FriendRequestResult.IncomingPending(result.getObject("id", UUID::class.java).toString(), addresseeId.toString())
                             else -> FriendRequestResult.AlreadyExists
                         }
                     }
