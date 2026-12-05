@@ -2263,6 +2263,20 @@ private fun GameContent(
                             onWatchAdMission = if (com.hienthai.fastowin.platform.rewardedAdsSupportedOnPlatform()) {
                                 { (state.profile?.userId ?: accountUserId)?.let(rewardedAdGateway::show) }
                             } else null,
+                            onClaimNewbieMission = { code -> missionScope.launch { personalMissions?.claimNewbie(code) } },
+                            onNewbieMissionAction = { code ->
+                                // Mỗi nhiệm vụ Tân thủ mở nơi làm được nó (#195).
+                                when (code) {
+                                    com.hienthai.fastowin.protocol.NewbieMissionCodes.AVATAR -> openAccountTab()
+                                    com.hienthai.fastowin.protocol.NewbieMissionCodes.FRIEND,
+                                    com.hienthai.fastowin.protocol.NewbieMissionCodes.INVITE,
+                                    com.hienthai.fastowin.protocol.NewbieMissionCodes.CHALLENGE -> openFriendsTab()
+                                    com.hienthai.fastowin.protocol.NewbieMissionCodes.CLAN,
+                                    com.hienthai.fastowin.protocol.NewbieMissionCodes.DONATE -> openClanTab()
+                                    com.hienthai.fastowin.protocol.NewbieMissionCodes.PURCHASE -> openShop()
+                                    else -> openHome()
+                                }
+                            },
                             checkInMonth = checkInDetailMonth
                         )
                     }

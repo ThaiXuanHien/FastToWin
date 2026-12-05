@@ -13,10 +13,12 @@ data class MissionState(
     val loadError: String? = null,
     val pendingIds: Set<String> = emptySet(),
     val itemErrors: Map<String, String> = emptyMap(),
-    val lastClaimedReward: MissionClaimResponse? = null
+    val lastClaimedReward: MissionClaimResponse? = null,
+    /** "Tân thủ" one-time missions (#195), personal scope only; empty when the server has none. */
+    val newbie: List<NewbieMissionView> = emptyList()
 ) {
     val claimableCount: Int
-        get() = items.count { it.state == MissionClaimState.CLAIMABLE }
+        get() = items.count { it.state == MissionClaimState.CLAIMABLE } + newbie.count { it.state == MissionClaimState.CLAIMABLE }
 }
 
 /** Owns only server snapshots and request intent; reward calculation stays on the server. */
@@ -55,11 +57,15 @@ class MissionController(
         mutableState.value = mutableState.value.copy(isLoading = true, loadError = null)
         try {
             val response = gateway.list(owner.scope)
+            // The starter tab is optional: an older server or a failed read only hides it.
+            val newbie = if (owner.scope == MissionScope.PERSONAL) {
+                try { gateway.newbie().items } catch (cancelled: CancellationException) { throw cancelled } catch (_: Throwable) { mutableState.value.newbie }
+            } else emptyList()
             if (!current(fence) || version != loadVersion) return
             val byId = response.items.associateBy { it.instanceId }
             // Claimed past periods may disappear from this endpoint; only a wallet reread can reconcile them.
             val reconciled = intents.keys.filter { id ->
-                id !in walletReconciled && (byId[id] == null || byId[id]?.state == MissionClaimState.CLAIMED)
+                !id.startsWith(NEWBIE_PREFIX) && id !in walletReconciled && (byId[id] == null || byId[id]?.state == MissionClaimState.CLAIMED)
             }
             response.items.filter { it.state == MissionClaimState.CLAIMED }.forEach { claimed += it.instanceId }
             val items = response.items.map { item ->
@@ -67,6 +73,7 @@ class MissionController(
             }
             mutableState.value = mutableState.value.copy(
                 items = items,
+                newbie = newbie.map { if (NEWBIE_PREFIX + it.code in claimed) it.copy(state = MissionClaimState.CLAIMED) else it },
                 itemErrors = mutableState.value.itemErrors.filterKeys { id -> items.any { it.instanceId == id && it.state != MissionClaimState.CLAIMED } }
             )
             if (reconciled.isNotEmpty()) {
@@ -110,6 +117,34 @@ class MissionController(
         }
     }
 
+    /** Claims a one-time starter mission; keys share pending/error maps as "newbie:CODE". */
+    suspend fun claimNewbie(code: String) {
+        val id = NEWBIE_PREFIX + code
+        val before = mutableState.value
+        if (closed || context?.identity == null || context?.view == "closed" || id in before.pendingIds ||
+            before.newbie.none { it.code == code && it.state == MissionClaimState.CLAIMABLE }) return
+        val fence = generation
+        loadVersion++
+        val intent = intents.getOrPut(id, requestId)
+        mutableState.value = before.copy(pendingIds = before.pendingIds + id, itemErrors = before.itemErrors - id, isLoading = false)
+        try {
+            val receipt = gateway.claimNewbie(code, intent)
+            if (!current(fence)) return
+            if (receipt.code != code || receipt.state != MissionClaimState.CLAIMED) throw MissionApiException("NETWORK_ERROR")
+            claimed += id
+            mutableState.value = mutableState.value.copy(newbie = mutableState.value.newbie.map {
+                if (it.code == code) it.copy(state = MissionClaimState.CLAIMED) else it
+            }, lastClaimedReward = MissionClaimResponse(id, MissionClaimState.CLAIMED, receipt.reward))
+            if (walletReconciled.add(id)) refreshProfile()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Throwable) {
+            if (current(fence)) mutableState.value = mutableState.value.copy(itemErrors = mutableState.value.itemErrors + (id to error.code()))
+        } finally {
+            if (current(fence)) mutableState.value = mutableState.value.copy(pendingIds = mutableState.value.pendingIds - id)
+        }
+    }
+
     fun clearLastClaimedReward() {
         mutableState.value = mutableState.value.copy(lastClaimedReward = null)
     }
@@ -122,6 +157,7 @@ class MissionController(
         intents.clear(); claimed.clear(); walletReconciled.clear()
         gateway.close()
     }
+    private companion object { const val NEWBIE_PREFIX = "newbie:" }
     private fun current(fence: Long) = !closed && fence == generation
     private fun Throwable.code() = (this as? MissionApiException)?.code ?: "NETWORK_ERROR"
 }

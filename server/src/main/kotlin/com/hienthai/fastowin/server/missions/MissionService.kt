@@ -86,6 +86,27 @@ class MissionService(
         validId(id);validRequest(request.requestId)
         return storage { claim(player,id,request.requestId,nowMillis()) }
     }
+    suspend fun newbie(player:String):NewbieMissionListResponse=storage { NewbieMissionListResponse(newbieMissions(player,nowMillis()),nowMillis()) }
+    suspend fun claimNewbie(player:String,code:String,request:MissionClaimRequest):NewbieMissionClaimResponse {
+        validRequest(request.requestId)
+        return storage { claimNewbie(player,code,nowMillis()) }
+    }
+    suspend fun newbieRewards(context:MissionAdminContext):List<NewbieRewardAdminView> = storage(true) { authorize(context);newbieRewards() }
+    /** Owner-only: the new reward applies to later claims; audited with the reason. */
+    suspend fun updateNewbieReward(context:MissionAdminContext,code:String,request:NewbieRewardUpdateRequest):NewbieRewardAdminView=storage(true) {
+        val actor=authorize(context,true,true)
+        if(code !in NewbieMissionCodes.all) missing()
+        if(request.expectedVersion<1 || request.reason.isBlank() || request.reason.length>500 || request.reason.any(Char::isISOControl)) invalid()
+        validRequest(request.requestId)
+        val reward=request.reward
+        if(reward.contributionPoints!=0 || listOf(reward.gold,reward.gems,reward.xp).any { it !in 0..1_000_000 }) invalid()
+        val before=newbieRewards().firstOrNull { it.code==code }?:missing()
+        // A retried request finds its own change already applied.
+        if(before.version==request.expectedVersion+1 && before.reward==reward) return@storage before
+        val after=updateNewbieReward(code,reward,request.expectedVersion)
+        admin.appendAudit(AuditEntry(UUID.randomUUID().toString(),actor.id,"NEWBIE_REWARD_UPDATE",null,request.requestId,request.reason,Json.encodeToString(before),Json.encodeToString(after),nowMillis()))
+        after
+    }
     private fun effective(config:MissionConfig):LocalDate {
         val next=nextPeriod(config.period,missionDate(nowMillis()))
         val from=config.startsOn?.let(LocalDate::parse)?.coerceAtLeast(next)?:next

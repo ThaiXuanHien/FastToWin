@@ -41,3 +41,28 @@ const val MISSION_DESCRIPTION_MAX_LENGTH = 160
 
 /** Request header listing optional mission actions the client can decode, e.g. "WATCH_AD" (#194). */
 const val MISSION_FEATURES_HEADER = "X-FTW-Mission-Actions"
+
+/**
+ * One-time "Tân thủ" missions (#195). The list is fixed in code; admins only tune rewards.
+ * Codes stay plain strings so a client ignores codes it does not know yet.
+ */
+object NewbieMissionCodes {
+    const val AVATAR = "NEWBIE_AVATAR"
+    const val FRIEND = "NEWBIE_FRIEND"
+    const val INVITE = "NEWBIE_INVITE"
+    const val CHALLENGE = "NEWBIE_CHALLENGE"
+    const val RANKED = "NEWBIE_RANKED"
+    const val CLAN = "NEWBIE_CLAN"
+    const val WHEEL = "NEWBIE_WHEEL"
+    const val WHEEL_50 = "NEWBIE_WHEEL_50"
+    const val DONATE = "NEWBIE_DONATE"
+    const val PURCHASE = "NEWBIE_PURCHASE"
+    val all: List<String> = listOf(AVATAR, FRIEND, INVITE, CHALLENGE, RANKED, CLAN, WHEEL, WHEEL_50, DONATE, PURCHASE)
+}
+/** Spins needed for "Quay Vòng quay 50 lần". */
+const val NEWBIE_WHEEL_SPIN_TARGET = 50
+@Serializable data class NewbieMissionView(val code: String, val reward: MissionReward, val state: MissionClaimState, val progress: Int = 0, val target: Int = 1)
+@Serializable data class NewbieMissionListResponse(val items: List<NewbieMissionView>, val serverNowEpochMillis: Long)
+@Serializable data class NewbieMissionClaimResponse(val code: String, val state: MissionClaimState, val reward: MissionReward)
+@Serializable data class NewbieRewardAdminView(val code: String, val reward: MissionReward, val version: Long, val claimedCount: Long)
+@Serializable data class NewbieRewardUpdateRequest(val reward: MissionReward, val expectedVersion: Long, val reason: String, val requestId: String)
