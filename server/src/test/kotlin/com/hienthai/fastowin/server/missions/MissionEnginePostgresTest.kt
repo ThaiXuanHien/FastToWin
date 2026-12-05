@@ -67,6 +67,39 @@ class MissionEnginePostgresTest {
         }
     }
 
+    @Test fun `pinned watch ad mission is always offered, hidden from old clients and counts each ad once`() = runTest {
+        database { source ->
+            val player=PostgresGuestIdentityRepository(source).resolveGuest("Ad watcher",null,1000).playerId
+            val repository=PostgresMissionRepository(source)
+            var now=Instant.parse("2026-10-24T06:00:00Z").toEpochMilli()
+            val admins=AdminService(PostgresAdminRepository(source),AdminConfiguration("https://admin.example",false),nowMillis={now})
+            admins.bootstrapOwner("owner@example.com","GoodPassword123!")
+            val login=admins.login("owner@example.com","GoodPassword123!","https://admin.example","127.0.0.1")
+            val context=MissionAdminContext(login.token,login.response.csrfToken,"https://admin.example")
+            val service=MissionService(repository,admins,{now})
+            // A clan ad mission and a pinned clan mission are refused.
+            assertFailsWith<AdminException> { service.create(context,MissionDraftRequest(MissionConfig("CLAN_AD",MissionScope.CLAN,MissionAction.WATCH_AD,MissionCadence.DAILY,MissionDifficulty.EASY,1,MissionReward(10,50)),reason="Fixture",requestId="clan-ad")) }
+            assertFailsWith<AdminException> { service.create(context,MissionDraftRequest(MissionConfig("CLAN_PIN",MissionScope.CLAN,MissionAction.PLAY,MissionCadence.DAILY,MissionDifficulty.EASY,1,MissionReward(10,50),pinned=true),reason="Fixture",requestId="clan-pin")) }
+            val ad=service.create(context,MissionDraftRequest(MissionConfig("DAILY_WATCH_AD_1",MissionScope.PERSONAL,MissionAction.WATCH_AD,MissionCadence.DAILY,MissionDifficulty.EASY,1,MissionReward(10,50),pinned=true),reason="Fixture",requestId="create-ad"))
+            service.publish(context,ad.id,MissionMutationRequest(ad.version,"Publish","publish-ad"))
+            now=Instant.parse("2026-10-25T06:00:00Z").toEpochMilli()
+            // Pinned: offered on top of the 4 rotating slots, and only to clients that can decode it.
+            assertTrue(service.personal(player).items.none { it.action==MissionAction.WATCH_AD })
+            val offered=service.personal(player,adMissions=true).items
+            assertEquals(1,offered.count { it.code=="DAILY_WATCH_AD_1" })
+            assertTrue(offered.count { it.period==MissionCadence.DAILY && it.code!="DAILY_WATCH_AD_1" }>=1)
+            repository.transaction { record(MissionProgressEvent("ad:tx-1",player,now,adWatched=true)) }
+            repository.transaction { record(MissionProgressEvent("ad:tx-1",player,now,adWatched=true)) }
+            repository.transaction { record(MissionProgressEvent("match:x",player,now,matchType=MatchType.CASUAL,played=true)) }
+            val instance=service.personal(player,adMissions=true).items.single { it.code=="DAILY_WATCH_AD_1" }
+            assertEquals(1,instance.progress)
+            assertEquals(MissionClaimState.CLAIMABLE,instance.state)
+            // The next day the pinned mission is offered again, fresh.
+            now=Instant.parse("2026-10-26T06:00:00Z").toEpochMilli()
+            assertEquals(0,service.personal(player,adMissions=true).items.single { it.code=="DAILY_WATCH_AD_1" && it.periodStart=="2026-10-26" }.progress)
+        }
+    }
+
     @Test fun `distinct simultaneous events preserve updates while replay does not`() = runTest {
         database { source ->
             val player=PostgresGuestIdentityRepository(source).resolveGuest("Concurrent",null,1000).playerId

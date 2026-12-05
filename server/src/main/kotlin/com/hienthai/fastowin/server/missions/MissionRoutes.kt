@@ -16,10 +16,12 @@ import java.nio.charset.CodingErrorAction
 import java.sql.SQLException
 
 private val missionJson=Json { ignoreUnknownKeys=false }
+/** Only clients that can decode WATCH_AD receive ad missions; the web build never sends it (#194). */
+private fun ApplicationCall.supportsAdMissions():Boolean=request.headers[MISSION_FEATURES_HEADER].orEmpty().split(',').any { it.trim()==MissionAction.WATCH_AD.name }
 fun Route.missionRoutes(service:MissionService,auth:AuthenticationService,adminEnabled:Boolean) {
     route("/api/missions") {
-        get { call.respondMission { call.respond(service.personal(call.player(auth))) } }
-        get("/personal") { call.respondMission { call.respond(service.personal(call.player(auth))) } }
+        get { call.respondMission { call.respond(service.personal(call.player(auth),call.supportsAdMissions())) } }
+        get("/personal") { call.respondMission { call.respond(service.personal(call.player(auth),call.supportsAdMissions())) } }
         get("/clan") { call.respondMission { call.respond(service.clan(call.player(auth))) } }
         post("/{id}/claim") { call.respondMission { call.respond(service.claim(call.player(auth),call.id(),call.body())) } }
     }

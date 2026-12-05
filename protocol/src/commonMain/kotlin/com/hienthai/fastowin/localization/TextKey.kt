@@ -489,5 +489,7 @@ ClanRaceTitle, ClanRacePrizes, ClanRacePerMember, ClanRaceEligibility, ClanRaceW
     // #196 mission descriptions
     MissionDescPLAY, MissionDescWIN, MissionDescCORRECT, MissionDescACCURACY, MissionDescPERFECT_WIN, MissionDescWIN_STREAK,
     MissionDescCHECK_IN, MissionDescDONATE_GOLD, MissionDescDONATE_GEMS, MissionDescOnlyRanked, MissionDescOnlyCasual,
-    MissionDescClanShared, MissionDescClanStreak
+    MissionDescClanShared, MissionDescClanStreak,
+    // #194 watch-ad mission
+    MissionActionWATCH_AD, MissionDescWATCH_AD, MissionWatchAdGo, MissionWatchAdChooseTitle, MissionWatchAdForPlays, MissionWatchAdUnavailable, MissionDailyPinnedTag
 }

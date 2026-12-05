@@ -18,6 +18,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.WatchLater
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.SmartDisplay
+import com.hienthai.fastowin.protocol.MissionAction
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -79,7 +82,8 @@ fun A1MissionsContent(
     state: MissionState,
     onRefresh: () -> Unit,
     onClaim: (String) -> Unit,
-    onDismissReward: () -> Unit = {}
+    onDismissReward: () -> Unit = {},
+    onWatchAd: (() -> Unit)? = null
 ) {
     var dismissedRewardId by remember { mutableStateOf<String?>(null) }
     state.lastClaimedReward?.takeIf { it.instanceId != dismissedRewardId }?.let { receipt ->
@@ -154,7 +158,8 @@ fun A1MissionsContent(
                     mission = mission,
                     pending = mission.instanceId in state.pendingIds,
                     hasError = state.itemErrors[mission.instanceId] != null,
-                    onClaim = { onClaim(mission.instanceId) }
+                    onClaim = { onClaim(mission.instanceId) },
+                    onWatchAd = onWatchAd
                 )
             }
         }
@@ -163,7 +168,8 @@ fun A1MissionsContent(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun A1MissionCard(mission: MissionInstanceView, pending: Boolean, hasError: Boolean, onClaim: () -> Unit) {
+private fun A1MissionCard(mission: MissionInstanceView, pending: Boolean, hasError: Boolean, onClaim: () -> Unit, onWatchAd: (() -> Unit)? = null) {
+    val watchAd = mission.action == MissionAction.WATCH_AD
     val claimable = mission.state == MissionClaimState.CLAIMABLE
     val claimed = mission.state == MissionClaimState.CLAIMED
     Column(
@@ -185,6 +191,8 @@ private fun A1MissionCard(mission: MissionInstanceView, pending: Boolean, hasErr
             when {
                 claimed -> A1Tag(localized(TextKey.Claimed), A1TagTone.INK, icon = Icons.Rounded.Check)
                 claimable -> A1Tag(localized(TextKey.MissionDoneTag), A1TagTone.GREEN)
+                // Nhiệm vụ xem quảng cáo luôn có mỗi ngày (ghim, không xoay vòng) nên thay nhãn độ khó.
+                watchAd -> A1Tag(localized(TextKey.MissionDailyPinnedTag), A1TagTone.PURPLE, icon = Icons.Rounded.PushPin)
                 else -> {
                     val (label, tone) = when (mission.difficulty) {
                         MissionDifficulty.EASY -> TextKey.DifficultyEasy to A1TagTone.BLUE
@@ -224,6 +232,16 @@ private fun A1MissionCard(mission: MissionInstanceView, pending: Boolean, hasErr
                 if (mission.reward.xp > 0) RewardAmountChip({
                     Icon(Icons.Rounded.Star, contentDescription = null, tint = A1Palette.Blue2, modifier = Modifier.size(20.dp))
                 }, "+${mission.reward.xp} XP")
+            }
+            if (watchAd && !claimable && onWatchAd != null) {
+                ArcadeActionButton(
+                    label = localized(TextKey.MissionWatchAdGo),
+                    onClick = onWatchAd,
+                    icon = Icons.Rounded.SmartDisplay,
+                    style = ArcadeActionStyle.PRIMARY,
+                    compact = true,
+                    modifier = Modifier.width(IntrinsicSize.Max).testTag("watch_ad_mission:${mission.instanceId}")
+                )
             }
             if (claimable) {
                 ArcadeActionButton(

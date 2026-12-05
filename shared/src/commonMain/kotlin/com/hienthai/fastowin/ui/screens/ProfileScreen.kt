@@ -1058,6 +1058,8 @@ fun ProfileSectionScreen(
     onRefreshMissions: () -> Unit = {},
     onClaimMissionInstance: (String) -> Unit = {},
     onDismissMissionReward: () -> Unit = {},
+    /** "Đi xem" của nhiệm vụ xem quảng cáo (#194); null khi nền tảng không có quảng cáo. */
+    onWatchAdMission: (() -> Unit)? = null,
     checkInMonth: String? = null,
     /** Đồng hồ cho ô "Làm mới" của màn Nhiệm vụ (ảnh chụp test truyền giá trị cố định). */
     nowEpochMillis: (() -> Long)? = null
@@ -1148,7 +1150,8 @@ fun ProfileSectionScreen(
                             state = missionState,
                             onRefresh = onRefreshMissions,
                             onClaim = onClaimMissionInstance,
-                            onDismissReward = onDismissMissionReward
+                            onDismissReward = onDismissMissionReward,
+                            onWatchAd = onWatchAdMission
                         )
                         ProfileSection.COLLECTION -> A1CollectionContent(
                             state = state,
