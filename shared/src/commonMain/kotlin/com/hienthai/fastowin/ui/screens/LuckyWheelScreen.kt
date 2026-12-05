@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -622,14 +623,25 @@ private fun SpinCounter(icon: androidx.compose.ui.graphics.vector.ImageVector, v
         Box(Modifier.size(38.dp).background(boxColor, RoundedCornerShape(12.dp)).border(2.dp, boxBorder, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
             Icon(icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
         }
+        // CSS line boxes (22px/1 and 12px/1.2, 2px gap): each line sits centred in a box of that height,
+        // so the two lines keep the design's spacing whatever the font's own ascent and descent.
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(value, style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 22.sp, lineHeightStyle = TightLines), fontWeight = FontWeight.ExtraBold,
-                color = if (on) A1Palette.Ink else A1Palette.Muted, maxLines = 1, softWrap = false)
-            Text(label, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 14.4.sp, lineHeightStyle = TightLines), fontWeight = FontWeight.SemiBold,
-                color = A1Palette.Muted, maxLines = 1, softWrap = false)
+            LineBox(22.dp) {
+                Text(value, style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp), fontWeight = FontWeight.ExtraBold,
+                    color = if (on) A1Palette.Ink else A1Palette.Muted, maxLines = 1, softWrap = false, modifier = Modifier.wrapContentHeight(unbounded = true))
+            }
+            LineBox(14.4.dp) {
+                Text(label, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), fontWeight = FontWeight.SemiBold,
+                    color = A1Palette.Muted, maxLines = 1, softWrap = false, modifier = Modifier.wrapContentHeight(unbounded = true))
+            }
         }
     }
 }
+
+/** A CSS line box: [height] tall, the text centred in it and allowed to spill over (glyphs are never clipped). */
+@Composable
+private fun LineBox(height: androidx.compose.ui.unit.Dp, content: @Composable () -> Unit) =
+    Box(Modifier.height(height), contentAlignment = Alignment.CenterStart) { content() }
 
 /** CSS line boxes: no extra font padding above the first and below the last line. */
 private val TightLines = androidx.compose.ui.text.style.LineHeightStyle(
