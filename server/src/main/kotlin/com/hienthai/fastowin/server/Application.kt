@@ -17,6 +17,8 @@ import com.hienthai.fastowin.server.cardevents.cardEventAdminRoutes
 import com.hienthai.fastowin.server.titles.TitleSource
 import com.hienthai.fastowin.server.titles.titleRoutes
 import com.hienthai.fastowin.server.cardevents.cardEventRoutes
+import com.hienthai.fastowin.server.luckywheel.luckyWheelAdminRoutes
+import com.hienthai.fastowin.server.luckywheel.luckyWheelRoutes
 import com.hienthai.fastowin.server.referrals.referralAdminRoutes
 import com.hienthai.fastowin.server.referrals.referralRoutes
 import com.hienthai.fastowin.server.announcements.AnnouncementService
@@ -152,6 +154,9 @@ fun Application.gameModule(
     cardEventService: com.hienthai.fastowin.server.cardevents.CardEventService = com.hienthai.fastowin.server.cardevents.CardEventService(null),
     cardEventAdminService: com.hienthai.fastowin.server.cardevents.CardEventAdminService =
         com.hienthai.fastowin.server.cardevents.CardEventAdminService(null, adminService),
+    luckyWheelService: com.hienthai.fastowin.server.luckywheel.LuckyWheelService = com.hienthai.fastowin.server.luckywheel.LuckyWheelService(null),
+    luckyWheelAdminService: com.hienthai.fastowin.server.luckywheel.LuckyWheelAdminService =
+        com.hienthai.fastowin.server.luckywheel.LuckyWheelAdminService(null, adminService),
     clanRaceService: ClanRaceService = ClanRaceService(null, adminService),
     clanRaceSettlement: ClanRaceSettlement? = null,
     clanRaceDelivery: ClanRaceDelivery? = null,
@@ -272,6 +277,8 @@ fun Application.gameModule(
     routing { rewardEventRoutes(rewardEventService, adminService != null) }
     routing { cardEventRoutes(cardEventService, authService) }
     if (adminService != null) routing { cardEventAdminRoutes(cardEventAdminService) }
+    routing { luckyWheelRoutes(luckyWheelService, authService) }
+    if (adminService != null) routing { luckyWheelAdminRoutes(luckyWheelAdminService) }
     routing { referralRoutes(referralService, authService, rateLimiter) }
     if (adminService != null) routing { referralAdminRoutes(referralService) }
     routing { announcementRoutes(announcementService, authService, adminService != null) }

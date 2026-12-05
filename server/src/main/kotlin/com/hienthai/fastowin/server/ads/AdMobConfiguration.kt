@@ -41,3 +41,5 @@ fun RewardedAdPlatform.adMobProvider(): RewardedAdProvider = when (this) {
 class AdMobInvalidRequest : RuntimeException()
 class AdMobUnavailable : RuntimeException()
 class AdMobTooManySessions : RuntimeException()
+/** No more lucky wheel ads today, or the wheel is not live (#189). */
+class AdMobLuckyWheelLimit : RuntimeException()

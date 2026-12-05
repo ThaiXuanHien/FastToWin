@@ -12,18 +12,21 @@ class AdMobService(
     private val newIntentAllowed: () -> Boolean = { true },
     private val rewardedAdAvailability: RewardedAdAvailability
 ) {
-    suspend fun prepare(userId: String, requestId: String, platform: RewardedAdPlatform = RewardedAdPlatform.ANDROID): RewardedAdSessionView {
+    suspend fun prepare(
+        userId: String, requestId: String, platform: RewardedAdPlatform = RewardedAdPlatform.ANDROID,
+        purpose: RewardedAdPurpose = RewardedAdPurpose.PLAY_QUOTA
+    ): RewardedAdSessionView {
         val config = configuration ?: throw AdMobUnavailable()
         val unit = config.unitFor(platform) ?: throw AdMobUnavailable()
         if (!Regex("[A-Za-z0-9_-]{1,64}").matches(requestId)) throw AdMobInvalidRequest()
         val existing = repository.findRequest(userId, requestId)
         if (existing != null) {
-            // A retried request ID must not switch platform/unit.
-            if (existing.provider != platform.adMobProvider()) throw AdMobInvalidRequest()
+            // A retried request ID must not switch platform/unit or what the ad pays for.
+            if (existing.provider != platform.adMobProvider() || existing.purpose != purpose) throw AdMobInvalidRequest()
             return view(existing, nowMillis())
         }
         if (!newIntentAllowed()) throw AdMobUnavailable()
-        return view(repository.prepare(userId, requestId, unit, nowMillis(), platform.adMobProvider()), nowMillis())
+        return view(repository.prepare(userId, requestId, unit, nowMillis(), platform.adMobProvider(), purpose), nowMillis())
     }
     suspend fun status(userId: String, sessionId: String): RewardedAdSessionView? {
         if (configuration == null) throw AdMobUnavailable()
@@ -44,7 +47,9 @@ class AdMobService(
         session.id, session.customData, session.adUnitId, session.expiresAt,
         if (session.transactionId != null) RewardedAdSessionStatus.GRANTED else if (now >= session.expiresAt) RewardedAdSessionStatus.EXPIRED else RewardedAdSessionStatus.PENDING,
         session.transactionId,
-        if (session.transactionId != null) quota.getSnapshot(session.userId, now).copy(rewardedAdAvailability = rewardedAdAvailability) else null,
-        serverNowEpochMillis = now
+        if (session.transactionId != null && session.purpose == RewardedAdPurpose.PLAY_QUOTA)
+            quota.getSnapshot(session.userId, now).copy(rewardedAdAvailability = rewardedAdAvailability) else null,
+        serverNowEpochMillis = now,
+        purpose = session.purpose
     )
 }
