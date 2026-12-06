@@ -83,11 +83,15 @@ test('report draft survives target tabs, keyboard resize and scrolling', async (
     await page.evaluate(() => window.__setReportKeyboardHeight(window.innerHeight));
     await player.navigate(() => page.goto('/friends'));
     await expect(tag(page, 'friends_screen')).toBeAttached();
-    // A new account sees the invite-code field in place of the friend-code field (#187).
-    const backgroundInput = page.locator(
-      'input[data-fasttowin-native-input][aria-label="Nhập mã mời"], input[data-fasttowin-native-input][aria-label="Mã người chơi"]',
-    );
+    // A new account sees the invite-code field in place of the friend-code field (#187), but the
+    // referral summary arrives after the friend list: until then the screen briefly shows the
+    // friend-code field, which the claim card then replaces with a new, empty input. Wait for the
+    // settled claim card so the draft goes into the field that stays behind the report sheet.
+    await expect(tag(page, 'referral_claim_card')).toBeAttached();
+    await expect(page.locator('input[data-fasttowin-native-input][aria-label="Mã người chơi"]')).toHaveCount(0);
+    const backgroundInput = page.locator('input[data-fasttowin-native-input][aria-label="Nhập mã mời"]');
     await backgroundInput.fill('FTWKEEP12');
+    await expect(backgroundInput).toHaveValue('FTWKEEP12');
     await expect(tag(page, `report:PLAYER_PROFILE:${host.playerId}`)).not.toBeAttached();
     const friendMenu = tag(page, `friend_more:${host.playerId}`);
     for (let scroll = 0; scroll < 8 && await friendMenu.count() === 0; scroll++) {
