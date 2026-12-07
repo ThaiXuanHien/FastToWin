@@ -87,11 +87,12 @@ class VerifiedRewardedAdGateway(
             error = if (state.value.availability == RewardedAdAvailability.UNAVAILABLE) null else state.value.error)
         if (!busy && store.read(api.ownerId) != null && !mutableState.value.isPendingVerification) start(recoverOnly = true)
     }
-    override fun show(userId: String) {
+    override fun show(userId: String) = show(userId, RewardedAdPurpose.PLAY_QUOTA)
+    override fun show(userId: String, purpose: RewardedAdPurpose) {
         if (closed || busy || userId != api.ownerId || !state.value.isReady) return
-        start(recoverOnly = false)
+        start(recoverOnly = false, purpose)
     }
-    private fun start(recoverOnly: Boolean) {
+    private fun start(recoverOnly: Boolean, purpose: RewardedAdPurpose = RewardedAdPurpose.PLAY_QUOTA) {
         busy = true
         val fence = ++generation
         mutableState.value = state.value.copy(isLoading = true, error = null, notice = LocalizedText(TextKey.RewardedAdLoading),
@@ -109,7 +110,7 @@ class VerifiedRewardedAdGateway(
                 }
                 // Avoid consuming the server's bounded pending-session quota on no-fill.
                 if (!driver.load()) { fail(TextKey.RewardedAdUnavailable); return@launch }
-                val session = api.prepare(Random.nextLong().toULong().toString(16) + Random.nextLong().toULong().toString(16), driver.platform)
+                val session = api.prepare(Random.nextLong().toULong().toString(16) + Random.nextLong().toULong().toString(16), driver.platform, purpose)
                 currentCoroutineContext().ensureActive()
                 val serverNow = session.serverNowEpochMillis ?: nowMillis()
                 if (!current(fence) || (driver.adUnitId != null && session.adUnitId != driver.adUnitId) || session.expiresAtEpochMillis <= serverNow) {
@@ -144,10 +145,12 @@ class VerifiedRewardedAdGateway(
                 when (result.status) {
                     RewardedAdSessionStatus.GRANTED -> {
                         val transaction = result.providerTransactionId?.takeIf { it.isNotBlank() }
-                        if (transaction == null || result.quota == null) return@withTimeoutOrNull false
-                        if (emitted.add(sessionId)) mutableReceipts.emit(RewardedAdReceipt(sessionId, driver.platform.adMobProvider(), transaction, sessionId))
+                        val wheel = result.purpose == RewardedAdPurpose.LUCKY_WHEEL
+                        if (transaction == null || (!wheel && result.quota == null)) return@withTimeoutOrNull false
+                        if (emitted.add(sessionId)) mutableReceipts.emit(RewardedAdReceipt(sessionId, driver.platform.adMobProvider(), transaction, sessionId, result.purpose))
                         store.write(api.ownerId, null)
-                        mutableState.value = state.value.copy(isPendingVerification = false, presentationOutcome = null, notice = LocalizedText(TextKey.RewardedAdGranted), error = null)
+                        mutableState.value = state.value.copy(isPendingVerification = false, presentationOutcome = null,
+                            notice = LocalizedText(if (wheel) TextKey.LuckyWheelAdGranted else TextKey.RewardedAdGranted), error = null)
                         return@withTimeoutOrNull true
                     }
                     RewardedAdSessionStatus.EXPIRED, RewardedAdSessionStatus.FAILED -> {
