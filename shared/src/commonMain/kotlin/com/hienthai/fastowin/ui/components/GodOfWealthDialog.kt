@@ -98,24 +98,7 @@ fun GodOfWealthUnlockDialog(
                 GodOfWealthTitleChip(localized(TextKey.TitleGodOfWealthName), large = true)
                 A1Tag(localized(TextKey.GodOfWealthFrameChip), A1TagTone.YELLOW, icon = Icons.Rounded.AccountCircle, medium = true)
             }
-            // Phần thưởng có icon như design: đồng Vàng, Gem, sao XP.
-            if (rewardGold > 0 || rewardGems > 0 || rewardXp > 0) {
-                val rewardStyle = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, lineHeight = 22.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (rewardGold > 0) Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        A1CoinIcon(size = 22.dp)
-                        Text("+${com.hienthai.fastowin.ui.format.fullNumber(rewardGold.toLong())}", style = rewardStyle, color = A1Palette.Ink)
-                    }
-                    if (rewardGems > 0) Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        A1GemIcon(size = 21.dp)
-                        Text("+$rewardGems", style = rewardStyle, color = A1Palette.Ink)
-                    }
-                    if (rewardXp > 0) Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.Icon(Icons.Rounded.Star, contentDescription = null, tint = A1Palette.Blue2, modifier = Modifier.size(22.dp))
-                        Text("+" + localized(TextKey.GiftXpReward, "count" to rewardXp), style = rewardStyle, color = A1Palette.Ink)
-                    }
-                }
-            }
+            GodOfWealthRewardRow(rewardGold, rewardGems, rewardXp)
             ArcadeActionButton(
                 label = localized(TextKey.WearNowCaps),
                 onClick = onWearNow,
@@ -205,3 +188,86 @@ fun GodOfWealthTitleChip(
 
 private val TitleChipEdge = Color(0xFFB36B00)
 private val TitleChipInk = Color(0xFF7A1A00)
+
+/** Phần thưởng có icon như design: đồng Vàng, Gem, sao XP (hộp thoại mở khoá và chi tiết thành tựu). */
+@Composable
+fun GodOfWealthRewardRow(rewardGold: Int, rewardGems: Int, rewardXp: Int, modifier: Modifier = Modifier) {
+    if (rewardGold <= 0 && rewardGems <= 0 && rewardXp <= 0) return
+    val rewardStyle = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, lineHeight = 22.sp)
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (rewardGold > 0) Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+            A1CoinIcon(size = 22.dp)
+            Text("+${com.hienthai.fastowin.ui.format.fullNumber(rewardGold.toLong())}", style = rewardStyle, color = A1Palette.Ink)
+        }
+        if (rewardGems > 0) Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+            A1GemIcon(size = 21.dp)
+            Text("+$rewardGems", style = rewardStyle, color = A1Palette.Ink)
+        }
+        if (rewardXp > 0) Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.Icon(Icons.Rounded.Star, contentDescription = null, tint = A1Palette.Blue2, modifier = Modifier.size(22.dp))
+            Text("+" + localized(TextKey.GiftXpReward, "count" to rewardXp), style = rewardStyle, color = A1Palette.Ink)
+        }
+    }
+}
+
+/**
+ * Biểu tượng thành tựu Thần Tài (design ThanTai ô 2): ô đỏ viền navy, quầng sáng vàng, thỏi vàng, hai ngôi sao.
+ * Vẽ theo SVG viewBox 64.
+ */
+@Composable
+fun GodOfWealthIngotBadge(modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 56.dp) {
+    androidx.compose.foundation.Canvas(modifier.size(size)) {
+        val u = this.size.minDimension / 64f
+        fun p(x: Float, y: Float) = Offset(x * u, y * u)
+        val navy = Color(0xFF1C4F86)
+        // Ô đỏ bo 17, viền navy 3.
+        drawRoundRect(
+            Brush.verticalGradient(0f to Color(0xFFFF8A7A), 0.55f to Color(0xFFFF4F5A), 1f to Color(0xFFD42A38), startY = 3 * u, endY = 61 * u),
+            topLeft = p(3f, 3f), size = androidx.compose.ui.geometry.Size(58 * u, 58 * u), cornerRadius = CornerRadius(17 * u)
+        )
+        drawRoundRect(navy, topLeft = p(3f, 3f), size = androidx.compose.ui.geometry.Size(58 * u, 58 * u), cornerRadius = CornerRadius(17 * u),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(3 * u))
+        // Quầng sáng.
+        drawCircle(Brush.radialGradient(0f to Color(0xFFFFF5B0), 0.6f to Color(0x8CFFE066), 1f to Color(0x00FFE066), center = p(32f, 30f), radius = 22 * u),
+            radius = 22 * u, center = p(32f, 30f))
+        // Thỏi vàng: toạ độ SVG nhân 0.5 rồi dời (32, 38).
+        fun q(x: Float, y: Float) = p(32f + x * 0.5f, 38f + y * 0.5f)
+        val gold = Brush.linearGradient(0f to Color(0xFFFFF6C2), 0.45f to Color(0xFFFFC928), 1f to Color(0xFFD98A00), start = q(-44f, -36f), end = q(44f, 24f))
+        val top = Path().apply {
+            moveTo(q(-22f, -6f).x, q(-22f, -6f).y)
+            quadraticTo(q(-20f, -36f).x, q(-20f, -36f).y, q(0f, -36f).x, q(0f, -36f).y)
+            quadraticTo(q(20f, -36f).x, q(20f, -36f).y, q(22f, -6f).x, q(22f, -6f).y)
+            close()
+        }
+        val stroke = { w: Float -> androidx.compose.ui.graphics.drawscope.Stroke(w * 0.5f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round) }
+        drawPath(top, gold); drawPath(top, navy, style = stroke(4.5f))
+        val shine1 = Path().apply { moveTo(q(-12f, -14f).x, q(-12f, -14f).y); quadraticTo(q(-10f, -28f).x, q(-10f, -28f).y, q(-2f, -30f).x, q(-2f, -30f).y) }
+        drawPath(shine1, Color.White.copy(alpha = 0.75f), style = stroke(4f))
+        val body = Path().apply {
+            val pts = listOf(
+                listOf(-50f, -24f, -30f, -22f), listOf(-20f, -8f, 0f, -9f), listOf(20f, -8f, 30f, -22f),
+                listOf(50f, -24f, 44f, -6f), listOf(40f, 22f, 0f, 24f), listOf(-40f, 22f, -44f, -6f)
+            )
+            moveTo(q(-44f, -6f).x, q(-44f, -6f).y)
+            pts.forEach { (cx, cy, x, y) -> quadraticTo(q(cx, cy).x, q(cx, cy).y, q(x, y).x, q(x, y).y) }
+            close()
+        }
+        drawPath(body, gold); drawPath(body, navy, style = stroke(5f))
+        val rim = Path().apply { moveTo(q(-34f, 2f).x, q(-34f, 2f).y); quadraticTo(q(0f, 12f).x, q(0f, 12f).y, q(34f, 2f).x, q(34f, 2f).y) }
+        drawPath(rim, Color(0xFFC98700), style = stroke(3.5f))
+        val shine2 = Path().apply { moveTo(q(-38f, -12f).x, q(-38f, -12f).y); quadraticTo(q(-36f, -18f).x, q(-36f, -18f).y, q(-31f, -17f).x, q(-31f, -17f).y) }
+        drawPath(shine2, Color.White.copy(alpha = 0.8f), style = stroke(3.5f))
+        // Hai ngôi sao trắng.
+        fun star(cx: Float, cy: Float, r: Float) {
+            val path = Path()
+            for (i in 0 until 10) {
+                val rr = if (i % 2 == 0) r else r * 0.4f
+                val a = -PI / 2 + i * PI / 5
+                val pt = p(cx + rr * cos(a).toFloat(), cy + rr * sin(a).toFloat())
+                if (i == 0) path.moveTo(pt.x, pt.y) else path.lineTo(pt.x, pt.y)
+            }
+            path.close(); drawPath(path, Color.White)
+        }
+        star(14f, 16f, 4.5f); star(50f, 20f, 3.5f)
+    }
+}

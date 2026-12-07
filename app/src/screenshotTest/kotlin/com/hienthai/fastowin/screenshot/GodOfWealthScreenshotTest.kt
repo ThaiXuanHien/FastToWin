@@ -17,6 +17,10 @@ import com.hienthai.fastowin.ui.components.GOD_OF_WEALTH_TITLE
 import com.hienthai.fastowin.ui.components.GodOfWealthUnlockDialog
 import com.hienthai.fastowin.ui.components.LocalAvatarFramePreview
 import com.hienthai.fastowin.ui.screens.ProfileScreen
+import com.hienthai.fastowin.ui.screens.AchievementDialog
+import com.hienthai.fastowin.protocol.AchievementSnapshot
+import com.hienthai.fastowin.protocol.MissionDifficulty
+import com.hienthai.fastowin.ui.components.GOD_OF_WEALTH_ACHIEVEMENT
 import com.hienthai.fastowin.ui.theme.FastToWinTheme
 
 /** #193: hộp thoại mở khoá Thần Tài và hồ sơ khi đeo khung + danh hiệu Thần Tài. */
@@ -76,3 +80,33 @@ fun godOfWealthProfile() {
         }
     }
 }
+
+/** Chi tiết thành tựu Thần Tài đang tích luỹ (64.200/100k). */
+@Composable
+private fun GodOfWealthAchievementPreview(language: AppLanguage) {
+    val achievement = AchievementSnapshot(
+        code = GOD_OF_WEALTH_ACHIEVEMENT, title = "Thần Tài", description = "", unlockedAtEpochMillis = 0L,
+        progress = 64_200, target = 100_000, difficulty = MissionDifficulty.ELITE,
+        rewardXp = 200, rewardGold = 1_000, rewardGems = 3,
+        frameId = GOD_OF_WEALTH_FRAME, titleId = GOD_OF_WEALTH_TITLE,
+        titleKey = "AchievementGoldEarned100000Title", descriptionKey = "AchievementGoldEarned100000Description"
+    )
+    ProvideLocalization(language) {
+        FastToWinTheme {
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                AchievementDialog(achievement, onDismiss = {})
+            }
+        }
+    }
+}
+
+@PreviewTest
+@Preview(name = "small_360", widthDp = 360, heightDp = 740)
+@Preview(name = "design_390", widthDp = 390, heightDp = 844)
+@Composable
+fun godOfWealthAchievementVietnamese() = GodOfWealthAchievementPreview(AppLanguage.VIETNAMESE)
+
+@PreviewTest
+@Preview(name = "small_360", widthDp = 360, heightDp = 740)
+@Composable
+fun godOfWealthAchievementEnglish() = GodOfWealthAchievementPreview(AppLanguage.ENGLISH)

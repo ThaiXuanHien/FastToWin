@@ -15,6 +15,8 @@ internal fun godOfWealthTexts(language: AppLanguage): Map<TextKey, String> = if 
     TextKey.GodOfWealthUnlockedBody to "Bạn đã kiếm được 100.000 Vàng. Nhận danh hiệu và khung avatar mới:",
     TextKey.GodOfWealthFrameChip to "Khung",
     TextKey.WearNowCaps to "ĐEO NGAY",
+    TextKey.GodOfWealthTitleChipLabel to "Danh hiệu",
+    TextKey.GodOfWealthFrameNameChip to "Khung Thần Tài",
 ) else mapOf(
     TextKey.AchievementGoldEarned100000Title to "God of Wealth",
     TextKey.AchievementGoldEarned100000Description to "Earn 100,000 Gold in total in the game (matches, missions, gifts…). Bought or exchanged Gold does not count.",
@@ -26,4 +28,6 @@ internal fun godOfWealthTexts(language: AppLanguage): Map<TextKey, String> = if 
     TextKey.GodOfWealthUnlockedBody to "You have earned 100,000 Gold. Your new title and avatar frame:",
     TextKey.GodOfWealthFrameChip to "Frame",
     TextKey.WearNowCaps to "WEAR NOW",
+    TextKey.GodOfWealthTitleChipLabel to "Title",
+    TextKey.GodOfWealthFrameNameChip to "God of Wealth frame",
 )

@@ -1,6 +1,9 @@
 package com.hienthai.fastowin.ui.screens
 
 import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.shape.CircleShape
 import com.hienthai.fastowin.ui.components.A1HeroTone
 import com.hienthai.fastowin.protocol.MissionDifficulty
@@ -365,6 +368,18 @@ private fun AchievementsCard(achievements: List<AchievementSnapshot>, onOpen: (A
                 achievements.sortedByDescending { it.unlocked }.forEach { achievement ->
                     val title = localizedAchievementTitle(achievement)
                     val state = if (achievement.unlocked) localized(TextKey.Unlocked) else localized(TextKey.Locked)
+                    val tileModifier = Modifier
+                        .testTag("profile_achievement:${achievement.code}")
+                        .clickable(role = Role.Button, onClickLabel = title) { onOpen(achievement) }
+                        .semantics {
+                            contentDescription = title
+                            stateDescription = state
+                        }
+                    // Thần Tài (#193) dùng biểu tượng thỏi vàng riêng như design.
+                    if (achievement.unlocked && achievement.code == com.hienthai.fastowin.ui.components.GOD_OF_WEALTH_ACHIEVEMENT) {
+                        com.hienthai.fastowin.ui.components.GodOfWealthIngotBadge(tileModifier, size = 52.dp)
+                        return@forEach
+                    }
                     val (icon, color, tint) = if (achievement.unlocked) achievementTile(achievement.code)
                         else Triple(Icons.Rounded.Lock, A1Palette.Ink, Color.White)
                     A1IconTile(
@@ -393,7 +408,11 @@ private fun AchievementsCard(achievements: List<AchievementSnapshot>, onOpen: (A
  * độ, các ô phần thưởng (Vàng / Gem / XP) và dòng mở khoá danh hiệu hoặc khung nếu có.
  */
 @Composable
-internal fun AchievementDialog(achievement: AchievementSnapshot, onDismiss: () -> Unit) {
+fun AchievementDialog(achievement: AchievementSnapshot, onDismiss: () -> Unit) {
+    if (achievement.code == com.hienthai.fastowin.ui.components.GOD_OF_WEALTH_ACHIEVEMENT) {
+        GodOfWealthAchievementDialog(achievement, onDismiss)
+        return
+    }
     val progress = achievement.progress.coerceIn(0, achievement.target.coerceAtLeast(1))
     val target = achievement.target.coerceAtLeast(1)
     // Thứ tự như thiết kế: nhãn độ khó → tên → mô tả → tiến độ → phần thưởng → dòng mở khoá → Đóng.
@@ -953,5 +972,57 @@ internal fun walletClockTime(timestampMillis: Long, nowMillis: Long? = null): St
         0L -> localized(TextKey.WalletTimeToday, "time" to "${local.hour.two()}:${local.minute.two()}")
         1L -> localized(TextKey.YesterdayShort)
         else -> "${local.day.two()}/${local.month.number.two()}"
+    }
+}
+
+/**
+ * Chi tiết thành tựu Thần Tài (#193) theo thẻ "Thành tựu – đang tích luỹ" của design: biểu tượng thỏi vàng nổi
+ * trên đầu, độ khó, tên, mô tả ⓘ, thanh tiến độ vàng "64.200/100k", chip danh hiệu + khung, phần thưởng có icon.
+ */
+@Composable
+private fun GodOfWealthAchievementDialog(achievement: AchievementSnapshot, onDismiss: () -> Unit) {
+    val target = achievement.target.coerceAtLeast(1)
+    val progress = achievement.progress.coerceIn(0, target)
+    ArcadeDialog(
+        title = "",
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("achievement_dialog"),
+        heroContent = { com.hienthai.fastowin.ui.components.GodOfWealthIngotBadge(size = 88.dp) },
+        heroOverlap = 44.dp
+    ) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            A1Tag(localized(TextKey.DifficultyElite), A1TagTone.PURPLE)
+            Text(localizedAchievementTitle(achievement), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black,
+                color = A1Palette.Ink, textAlign = TextAlign.Center, modifier = Modifier.testTag("achievement_title"))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
+                Icon(Icons.Rounded.Info, contentDescription = null, tint = Color(0xFF6A8BB5), modifier = Modifier.padding(top = 2.dp).size(16.dp))
+                Text(localizedAchievementDescription(achievement),
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 19.sp, letterSpacing = 0.sp),
+                    fontWeight = FontWeight.Medium, color = A1Palette.Muted)
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.weight(1f).height(14.dp).clip(CircleShape).background(A1Palette.SurfaceAlt2).border(2.dp, A1Palette.Line, CircleShape)) {
+                    Box(Modifier.fillMaxWidth(progress.toFloat() / target).height(14.dp)
+                        .background(Brush.verticalGradient(if (achievement.unlocked) listOf(A1Palette.Green1, A1Palette.Green2) else listOf(A1Palette.Yellow1, A1Palette.Yellow2)), CircleShape))
+                }
+                Text(
+                    if (achievement.unlocked) localized(TextKey.Unlocked)
+                    else "${com.hienthai.fastowin.ui.format.fullNumber(progress.toLong())}/${com.hienthai.fastowin.ui.format.compactNumber(target.toLong())}",
+                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), fontWeight = FontWeight.ExtraBold, color = A1Palette.Muted,
+                    modifier = Modifier.testTag("achievement_progress")
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                com.hienthai.fastowin.ui.components.GodOfWealthTitleChip(localized(TextKey.GodOfWealthTitleChipLabel))
+                A1Tag(localized(TextKey.GodOfWealthFrameNameChip), A1TagTone.YELLOW, icon = Icons.Rounded.AccountCircle, medium = true)
+            }
+            com.hienthai.fastowin.ui.components.GodOfWealthRewardRow(achievement.rewardGold, achievement.rewardGems, achievement.rewardXp)
+            ArcadeActionButton(
+                label = localized(TextKey.Close),
+                onClick = onDismiss,
+                style = ArcadeActionStyle.OUTLINE,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
     }
 }

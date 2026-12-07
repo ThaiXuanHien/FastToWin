@@ -492,5 +492,6 @@ ClanRaceTitle, ClanRacePrizes, ClanRacePerMember, ClanRaceEligibility, ClanRaceW
     // #193 Thần Tài
     AchievementGoldEarned100000Title, AchievementGoldEarned100000Description,
     FrameGodOfWealthName, FrameGodOfWealthUnlockDescription, TitleGodOfWealthName, TitleGodOfWealthUnlockDescription,
-    GodOfWealthUnlockedTitle, GodOfWealthUnlockedBody, GodOfWealthFrameChip, WearNowCaps
+    GodOfWealthUnlockedTitle, GodOfWealthUnlockedBody, GodOfWealthFrameChip, WearNowCaps,
+    GodOfWealthTitleChipLabel, GodOfWealthFrameNameChip
 }
