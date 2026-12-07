@@ -24,7 +24,8 @@ class ProgressionCatalogTest {
                 "frame_immortal" to "Bất Diệt",
                 "frame_dragon_might" to "Long Uy",
                 "frame_supreme" to "Chí Tôn",
-                "frame_peerless" to "Vô Song"
+                "frame_peerless" to "Vô Song",
+            "frame_god_of_wealth" to "Thần Tài"
             ),
             FRAME_CATALOG.map { it.id to it.fallbackName }
         )
@@ -45,7 +46,8 @@ class ProgressionCatalogTest {
                 "title_master" to "Cao Thủ",
                 "title_conqueror" to "Kẻ Chinh Phục",
                 "title_war_god" to "Chiến Thần",
-                "title_speed_king" to "Vua Tốc Độ"
+                "title_speed_king" to "Vua Tốc Độ",
+            "title_god_of_wealth" to "Thần Tài"
             ),
             TITLE_CATALOG.map { it.id to it.fallbackName }
         )

@@ -24,7 +24,8 @@ val FRAME_CATALOG = listOf(
     frame("frame_immortal", "Bất Diệt", "FrameImmortalName"),
     frame("frame_dragon_might", "Long Uy", "FrameDragonMightName"),
     frame("frame_supreme", "Chí Tôn", "FrameSupremeName"),
-    frame("frame_peerless", "Vô Song", "FramePeerlessName")
+    frame("frame_peerless", "Vô Song", "FramePeerlessName"),
+    frame("frame_god_of_wealth", "Thần Tài", "FrameGodOfWealthName")
 )
 
 val TITLE_CATALOG = listOf(
@@ -39,7 +40,8 @@ val TITLE_CATALOG = listOf(
     title("title_master", "Cao Thủ", "TitleMasterName"),
     title("title_conqueror", "Kẻ Chinh Phục", "TitleConquerorName"),
     title("title_war_god", "Chiến Thần", "TitleWarGodName"),
-    title("title_speed_king", "Vua Tốc Độ", "TitleSpeedKingName")
+    title("title_speed_king", "Vua Tốc Độ", "TitleSpeedKingName"),
+    title("title_god_of_wealth", "Thần Tài", "TitleGodOfWealthName")
 )
 
 private fun frame(id: String, fallbackName: String, nameKey: String) =
