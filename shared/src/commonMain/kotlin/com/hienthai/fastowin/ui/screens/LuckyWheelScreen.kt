@@ -572,7 +572,8 @@ private fun WheelGoldButton(label: String, onClick: () -> Unit, tag: String, ena
                 fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.ExtraBold,
                 shadow = if (enabled) androidx.compose.ui.graphics.Shadow(A1Palette.YellowDeep, Offset(0f, 2f * LocalDensity.current.density), 0f) else null
             ),
-            color = if (enabled) Color.White else Color(0xFFF2F4F8))
+            // Nút khoá (Hết lượt hôm nay): chữ xanh đậm trên nền xám nhạt, tương phản ~4.6:1 thay vì chữ trắng ~1.3:1.
+            color = if (enabled) Color.White else Color(0xFF4F6F96))
         trailing?.let { Spacer(Modifier.width(8.dp)); it() }
     }
 }

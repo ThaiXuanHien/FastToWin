@@ -47,6 +47,11 @@ h1 { margin:0; font:800 clamp(40px,6.4vw,64px)/1.02 var(--display); color:#fff; 
 .actions { display:flex; flex-wrap:wrap; gap:14px; align-items:center; }
 .store { display:inline-flex; align-items:center; gap:10px; height:60px; padding:0 20px; border-radius:18px; background:var(--ink); color:#fff; border:3px solid #0b2447; box-shadow:0 5px 0 #0b2447; font:800 17px var(--display); text-decoration:none; }
 .store small { display:block; font:600 11px system-ui,sans-serif; opacity:.85; line-height:1; }
+/* Chưa có link cửa hàng (vd. Google Play khi app còn thử nghiệm kín): nút "Sắp có trên …" không bấm được. */
+.store .soon-label { display:none; }
+.store-soon { opacity:.72; cursor:default; box-shadow:0 3px 0 #0b2447; }
+.store-soon .get-label { display:none; }
+.store-soon .soon-label { display:block; }
 .store-icon { width:26px; height:30px; border-radius:7px; border:3px solid #fff; }
 .store-play { border-radius:3px; border-width:0; background:conic-gradient(from 210deg,#3cc226 0 33%,#2a7de0 0 66%,#ffb300 0); clip-path:polygon(0 0,100% 50%,0 100%); }
 .soon { font-size:14px; font-weight:700; color:var(--ink); }

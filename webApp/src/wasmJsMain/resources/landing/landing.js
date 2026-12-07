@@ -42,6 +42,12 @@
                 link.setAttribute('rel', 'noopener');
                 link.hidden = false;
                 anyStore = true;
+            } else {
+                // Chưa phát hành trên cửa hàng này: hiện "Sắp có trên …", không bấm được.
+                link.removeAttribute('href');
+                link.setAttribute('aria-disabled', 'true');
+                link.classList.add('store-soon');
+                link.hidden = false;
             }
         });
         document.querySelectorAll('[data-stores-soon]').forEach(function (el) { el.hidden = anyStore; });
