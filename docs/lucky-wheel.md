@@ -53,6 +53,16 @@ không cộng lượt đấu và không dùng được làm bằng chứng nhậ
 | POST | `/admin/api/lucky-wheel/publish` | **Owner**: `{definition, effectiveFromEpochMillis?, expectedLatestVersion, reason}`; ghi audit `LUCKY_WHEEL_PUBLISH` |
 | GET | `/admin/api/lucky-wheel/stats?days=14` | Owner, Operator: theo ngày — người chơi, lượt miễn phí/QC, lượt QC đã xem, tổng thưởng, số lần trúng ô khung, đếm theo ô |
 
+## Trang admin web
+
+Menu **Vòng quay may mắn** (Owner, Operator; Support không thấy) — `server/src/main/resources/admin/admin-lucky-wheel.js`:
+- **Đang áp dụng**: phiên bản, bật/tắt, số lượt QC/ngày, người xuất bản, lý do và bảng 8 ô với tỉ lệ. Khung/danh hiệu không còn trong danh mục được cảnh báo.
+- **Đã hẹn giờ**, **Thống kê 14 ngày** (tổng + bảng theo ngày), **Lịch sử phiên bản**.
+- **Sửa và xuất bản** (chỉ Owner): điền sẵn cấu hình đang chạy, hoặc bảng đã duyệt nếu chưa có; tỉ lệ nhập theo %, hiện tổng ngay khi gõ;
+  nút Kiểm tra gọi `/validate`; hẹn giờ tuỳ chọn; bắt buộc lý do. Người khác vừa xuất bản → báo và cho tải lại.
+
+Ảnh: `docs/design/lucky-wheel/admin/` (390 và 1440 px).
+
 ## Migration
 
 `V97__lucky_wheel.sql` (V96 đã dùng ở nhánh mời bạn bè #187). Nhánh nào merge sau phải đổi số cho tăng dần, vì Flyway không cho chạy migration số nhỏ hơn bản đã áp dụng.

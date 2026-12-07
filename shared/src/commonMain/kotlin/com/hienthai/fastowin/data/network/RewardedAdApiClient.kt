@@ -17,6 +17,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 interface RewardedAdSessionGateway {
     val ownerId: String
     suspend fun prepare(requestId: String, platform: RewardedAdPlatform = RewardedAdPlatform.ANDROID): RewardedAdSessionView
+    /** An ad that pays for [purpose]; gateways that only know play quota refuse anything else. */
+    suspend fun prepare(requestId: String, platform: RewardedAdPlatform, purpose: RewardedAdPurpose): RewardedAdSessionView =
+        if (purpose == RewardedAdPurpose.PLAY_QUOTA) prepare(requestId, platform) else throw RewardedAdApiException()
     suspend fun status(sessionId: String): RewardedAdSessionView
     fun close()
 }
@@ -39,15 +42,19 @@ class RewardedAdApiClient(
         }
     }
     private var closed = false
-    override suspend fun prepare(requestId: String, platform: RewardedAdPlatform): RewardedAdSessionView {
+    override suspend fun prepare(requestId: String, platform: RewardedAdPlatform): RewardedAdSessionView =
+        prepare(requestId, platform, RewardedAdPurpose.PLAY_QUOTA)
+    override suspend fun prepare(requestId: String, platform: RewardedAdPlatform, purpose: RewardedAdPurpose): RewardedAdSessionView {
         if (!safeId(requestId)) throw RewardedAdApiException()
-        return request(null, requestId, platform)
+        return request(null, requestId, platform, purpose)
     }
     override suspend fun status(sessionId: String): RewardedAdSessionView {
         if (!safeId(sessionId)) throw RewardedAdApiException()
         return request(sessionId, null, RewardedAdPlatform.ANDROID)
     }
-    private suspend fun request(sessionId: String?, requestId: String?, platform: RewardedAdPlatform): RewardedAdSessionView {
+    private suspend fun request(
+        sessionId: String?, requestId: String?, platform: RewardedAdPlatform, purpose: RewardedAdPurpose = RewardedAdPurpose.PLAY_QUOTA
+    ): RewardedAdSessionView {
         if (closed || ownerId.isBlank()) throw RewardedAdApiException()
         try {
             return withTimeoutOrNull(timeoutMillis) {
@@ -60,7 +67,7 @@ class RewardedAdApiClient(
                         method = if (sessionId == null) HttpMethod.Post else HttpMethod.Get
                         if (requestId != null) {
                             contentType(ContentType.Application.Json)
-                            setBody(RewardedAdSessionRequest(requestId, platform))
+                            setBody(RewardedAdSessionRequest(requestId, platform, purpose))
                         }
                     }
                 }
@@ -71,7 +78,8 @@ class RewardedAdApiClient(
                 if (closed || !safeId(result.sessionId) || result.customData.isBlank() || result.customData.length > 1024 ||
                     result.adUnitId.isBlank() || result.adUnitId.length > 128 ||
                     (sessionId != null && result.sessionId != sessionId) ||
-                    (result.status == RewardedAdSessionStatus.GRANTED && (result.providerTransactionId.isNullOrBlank() || result.quota == null))) {
+                    (result.status == RewardedAdSessionStatus.GRANTED && (result.providerTransactionId.isNullOrBlank() ||
+                        (result.purpose == RewardedAdPurpose.PLAY_QUOTA && result.quota == null)))) {
                     throw RewardedAdApiException()
                 }
                 result
