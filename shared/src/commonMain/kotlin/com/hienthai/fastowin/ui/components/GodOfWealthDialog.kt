@@ -104,7 +104,7 @@ fun GodOfWealthUnlockDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (rewardGold > 0) Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                         A1CoinIcon(size = 22.dp)
-                        Text("+${com.hienthai.fastowin.ui.screens.groupThousands(rewardGold.toLong())}", style = rewardStyle, color = A1Palette.Ink)
+                        Text("+${com.hienthai.fastowin.ui.format.fullNumber(rewardGold.toLong())}", style = rewardStyle, color = A1Palette.Ink)
                     }
                     if (rewardGems > 0) Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                         A1GemIcon(size = 21.dp)
