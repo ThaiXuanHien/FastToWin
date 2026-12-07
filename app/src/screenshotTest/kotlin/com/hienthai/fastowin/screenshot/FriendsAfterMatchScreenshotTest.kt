@@ -110,7 +110,11 @@ fun friendsRecentOpponents() = ArcadeScreenshotFrame {
 @Preview(name = "small_360", widthDp = 360, heightDp = 800)
 @Composable
 fun matchDetailFriendRow() = ArcadeScreenshotFrame {
-    val profile = ArcadeScreenshotFixtures.profile()
+    // The history list behind the sheet shows "x ngày trước" against the real clock, so keep the fixture's
+    // matches at the same age instead of letting the image drift by a day every day.
+    val shift = System.currentTimeMillis() - ArcadeScreenshotFixtures.NOW_MILLIS
+    val fixture = ArcadeScreenshotFixtures.profile()
+    val profile = fixture.copy(recentMatches = fixture.recentMatches.map { it.copy(endedAtEpochMillis = it.endedAtEpochMillis + shift) })
     val match = profile.recentMatches.first().copy(opponentUserId = "player-2", matchType = MatchType.CASUAL, eloChange = 0)
     ProfileSectionScreen(
         state = ArcadeScreenshotFixtures.homeState().copy(profile = profile, social = social, matchDetail = MatchDetailSnapshot(match, 74_000L)),
