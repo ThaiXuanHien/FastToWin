@@ -22,11 +22,9 @@ import androidx.compose.material.icons.rounded.MilitaryTech
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.SportsKabaddi
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.VolunteerActivism
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -49,6 +47,9 @@ import com.hienthai.fastowin.protocol.MissionClaimState
 import com.hienthai.fastowin.protocol.NewbieMissionCodes
 import com.hienthai.fastowin.protocol.NewbieMissionView
 import com.hienthai.fastowin.ui.components.A1CoinIcon
+import com.hienthai.fastowin.ui.components.CrossedSwordsIcon
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.hienthai.fastowin.ui.components.A1GemIcon
 import com.hienthai.fastowin.ui.components.ArcadeActionButton
 import com.hienthai.fastowin.ui.components.ArcadeActionStyle
@@ -63,7 +64,7 @@ private fun newbieLook(code: String): NewbieLook? = when (code) {
     NewbieMissionCodes.AVATAR -> NewbieLook(Icons.Rounded.AccountCircle, A1Palette.Blue2, Color.White, TextKey.NewbieTitleAVATAR, TextKey.NewbieDescAVATAR, TextKey.NewbieGoChange)
     NewbieMissionCodes.FRIEND -> NewbieLook(Icons.Rounded.PersonAdd, A1Palette.Green2, Color.White, TextKey.NewbieTitleFRIEND, TextKey.NewbieDescFRIEND, TextKey.NewbieGoOpen)
     NewbieMissionCodes.INVITE -> NewbieLook(Icons.Rounded.GroupAdd, A1Palette.Blue2, Color.White, TextKey.NewbieTitleINVITE, TextKey.NewbieDescINVITE, TextKey.NewbieGoInvite)
-    NewbieMissionCodes.CHALLENGE -> NewbieLook(Icons.Rounded.SportsKabaddi, A1Palette.Purple2, Color.White, TextKey.NewbieTitleCHALLENGE, TextKey.NewbieDescCHALLENGE, TextKey.NewbieGoOpen)
+    NewbieMissionCodes.CHALLENGE -> NewbieLook(CrossedSwordsIcon, A1Palette.Purple2, Color.White, TextKey.NewbieTitleCHALLENGE, TextKey.NewbieDescCHALLENGE, TextKey.NewbieGoOpen)
     NewbieMissionCodes.RANKED -> NewbieLook(Icons.Rounded.MilitaryTech, A1Palette.Yellow2, YellowTileInk, TextKey.NewbieTitleRANKED, TextKey.NewbieDescRANKED, TextKey.NewbieGoPlay)
     NewbieMissionCodes.CLAN -> NewbieLook(Icons.Rounded.Shield, A1Palette.Green2, Color.White, TextKey.NewbieTitleCLAN, TextKey.NewbieDescCLAN, TextKey.NewbieGoOpen)
     NewbieMissionCodes.WHEEL -> NewbieLook(Icons.Rounded.Cyclone, A1Palette.Red2, Color.White, TextKey.NewbieTitleWHEEL, TextKey.NewbieDescWHEEL, TextKey.NewbieGoSpin)
@@ -105,27 +106,27 @@ internal fun A1NewbieMissions(
     }
     Column(Modifier.fillMaxWidth().a1Card().padding(vertical = 4.dp).testTag("newbie_list")) {
         visible.forEachIndexed { index, mission ->
-            if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 14.dp), thickness = 1.5.dp, color = Color(0xFFDCE7F5))
-            NewbieRow(mission, "newbie:${mission.code}" in pendingIds, itemErrors["newbie:${mission.code}"] != null, { onClaim(mission.code) }, onAction?.let { { it(mission.code) } })
+            NewbieRow(mission, index < visible.lastIndex, "newbie:${mission.code}" in pendingIds, itemErrors["newbie:${mission.code}"] != null, { onClaim(mission.code) }, onAction?.let { { it(mission.code) } })
         }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun NewbieRow(mission: NewbieMissionView, pending: Boolean, hasError: Boolean, onClaim: () -> Unit, onAction: (() -> Unit)?) {
+private fun NewbieRow(mission: NewbieMissionView, showDivider: Boolean, pending: Boolean, hasError: Boolean, onClaim: () -> Unit, onAction: (() -> Unit)?) {
     val look = newbieLook(mission.code) ?: return
     val claimed = mission.state == MissionClaimState.CLAIMED
     val claimable = mission.state == MissionClaimState.CLAIMABLE
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 14.dp, vertical = 10.dp).testTag("newbie_mission:${mission.code}"),
+        Modifier.fillMaxWidth().heightIn(min = 72.dp).a1DashedDivider(showDivider).padding(horizontal = 14.dp, vertical = 12.dp).testTag("newbie_mission:${mission.code}"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        A1IconTile(look.icon, look.tile, look.tint, modifier = Modifier.alpha(if (claimed) 0.55f else 1f))
-        Column(Modifier.weight(1f).alpha(if (claimed) 0.7f else 1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(localized(look.title), style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), fontWeight = FontWeight.ExtraBold, color = A1Palette.Ink)
-            Text(localized(look.description), style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 16.sp), fontWeight = FontWeight.SemiBold, color = A1Palette.Muted)
+        A1IconTile(look.icon, if (claimed) look.tile.desaturated() else look.tile, look.tint, modifier = Modifier.alpha(if (claimed) 0.7f else 1f))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            val textAlpha = if (claimed) 0.6f else 1f
+            Text(localized(look.title), style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.5.sp, lineHeight = 18.5.sp), fontWeight = FontWeight.ExtraBold, color = A1Palette.Ink, modifier = Modifier.alpha(textAlpha))
+            Text(localized(look.description), style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 17.5.sp, letterSpacing = 0.sp), fontWeight = FontWeight.Medium, color = A1Palette.Muted, modifier = Modifier.alpha(textAlpha))
             if (mission.target > 1 && !claimed) {
                 Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     A1ProgressBar((mission.progress.toFloat() / mission.target).coerceIn(0f, 1f),
@@ -134,17 +135,20 @@ private fun NewbieRow(mission: NewbieMissionView, pending: Boolean, hasError: Bo
                     Text("${mission.progress}/${mission.target}", style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), fontWeight = FontWeight.ExtraBold, color = A1Palette.Muted)
                 }
             }
-            FlowRow(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                if (mission.reward.gold > 0) SmallReward({ A1CoinIcon(size = 16.dp) }, "+${mission.reward.gold}")
-                if (mission.reward.gems > 0) SmallReward({ A1GemIcon(size = 14.dp) }, "+${mission.reward.gems}")
-                if (mission.reward.xp > 0) SmallReward({ Icon(Icons.Rounded.Star, null, tint = A1Palette.Blue2, modifier = Modifier.size(16.dp)) }, "+${mission.reward.xp} XP")
+            FlowRow(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                if (mission.reward.gold > 0) SmallReward({ A1CoinIcon(size = 20.dp) }, "+${mission.reward.gold}")
+                if (mission.reward.gems > 0) SmallReward({ A1GemIcon(size = 18.dp) }, "+${mission.reward.gems}")
+                if (mission.reward.xp > 0) SmallReward({ Icon(Icons.Rounded.Star, null, tint = A1Palette.Blue2, modifier = Modifier.size(22.dp)) }, "+${mission.reward.xp} XP")
             }
         }
         when {
             claimed -> {
                 val label = localized(TextKey.Claimed)
-                Box(Modifier.size(36.dp).semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Check, contentDescription = null, tint = A1Palette.Muted, modifier = Modifier.size(22.dp))
+                Box(
+                    Modifier.size(34.dp).background(ClaimedBadge, RoundedCornerShape(12.dp)).semantics { contentDescription = label },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                 }
             }
             claimable -> ArcadeActionButton(
@@ -166,10 +170,19 @@ private fun NewbieRow(mission: NewbieMissionView, pending: Boolean, hasError: Bo
     }
 }
 
+/** Nền ô "Đã nhận" (design .clm #4f6f96). */
+private val ClaimedBadge = Color(0xFF4F6F96)
+
+/** Icon nhiệm vụ đã nhận: bớt màu như filter grayscale(.6) của design. */
+private fun Color.desaturated(amount: Float = 0.6f): Color {
+    val gray = 0.299f * red + 0.587f * green + 0.114f * blue
+    return Color(red + (gray - red) * amount, green + (gray - green) * amount, blue + (gray - blue) * amount, alpha)
+}
+
 @Composable
 private fun SmallReward(icon: @Composable () -> Unit, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         icon()
-        Text(label, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), fontWeight = FontWeight.ExtraBold, color = A1Palette.Ink)
+        Text(label, style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp, lineHeight = 18.sp), fontWeight = FontWeight.ExtraBold, color = A1Palette.Ink)
     }
 }
