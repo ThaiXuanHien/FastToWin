@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -62,13 +64,22 @@ fun GodOfWealthUnlockDialog(
     ArcadeDialog(
         title = "",
         onDismissRequest = onLater,
-        modifier = Modifier.testTag("god_of_wealth_dialog"),
+        // Thẻ hẹp hơn hộp thoại thường: lề 24dp như design.
+        modifier = Modifier.padding(horizontal = 14.dp).testTag("god_of_wealth_dialog"),
         heroContent = {
-            Box(Modifier.size(196.dp).drawBehind { drawGoldRays(center, size.minDimension * 0.62f) }, contentAlignment = Alignment.Center) {
-                PlayerAvatar(displayName, avatarId, userId, frameId = GOD_OF_WEALTH_FRAME, size = 176.dp)
+            // Như design: mũ ông Thần Tài cao hơn mép trên thẻ ~93dp, tiêu đề "MỞ KHOÁ" cách ruy băng ~13dp
+            // (ảnh khung có lề trong suốt dưới ruy băng nên avatar tràn xuống dưới vùng hero).
+            Box(
+                Modifier.size(width = 240.dp, height = 240.dp)
+                    .drawBehind { drawGoldRays(Offset(size.width / 2, 130.dp.toPx()), 240.dp.toPx() * 0.62f) },
+                contentAlignment = Alignment.TopCenter
+            ) {
+                Box(Modifier.wrapContentSize(Alignment.TopCenter, unbounded = true).padding(top = 19.dp)) {
+                    PlayerAvatar(displayName, avatarId, userId, frameId = GOD_OF_WEALTH_FRAME, size = 222.dp)
+                }
             }
         },
-        heroOverlap = 98.dp
+        heroOverlap = 110.dp
     ) {
         Column(
             Modifier.fillMaxWidth(),
@@ -84,21 +95,26 @@ fun GodOfWealthUnlockDialog(
                 textAlign = TextAlign.Center
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                A1Tag(localized(TextKey.TitleGodOfWealthName), A1TagTone.YELLOW, icon = Icons.Rounded.WorkspacePremium)
-                A1Tag(localized(TextKey.GodOfWealthFrameChip), A1TagTone.YELLOW, icon = Icons.Rounded.AccountCircle)
+                GodOfWealthTitleChip(localized(TextKey.TitleGodOfWealthName), large = true)
+                A1Tag(localized(TextKey.GodOfWealthFrameChip), A1TagTone.YELLOW, icon = Icons.Rounded.AccountCircle, medium = true)
             }
-            val rewards = buildList {
-                if (rewardGold > 0) add("+${com.hienthai.fastowin.ui.screens.groupThousands(rewardGold.toLong())} ${localized(TextKey.Gold)}")
-                if (rewardGems > 0) add("+$rewardGems Gem")
-                if (rewardXp > 0) add("+$rewardXp XP")
-            }
-            if (rewards.isNotEmpty()) {
-                Text(
-                    rewards.joinToString("  ·  "),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = A1Palette.Ink,
-                    textAlign = TextAlign.Center
-                )
+            // Phần thưởng có icon như design: đồng Vàng, Gem, sao XP.
+            if (rewardGold > 0 || rewardGems > 0 || rewardXp > 0) {
+                val rewardStyle = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, lineHeight = 22.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (rewardGold > 0) Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        A1CoinIcon(size = 22.dp)
+                        Text("+${com.hienthai.fastowin.ui.screens.groupThousands(rewardGold.toLong())}", style = rewardStyle, color = A1Palette.Ink)
+                    }
+                    if (rewardGems > 0) Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        A1GemIcon(size = 21.dp)
+                        Text("+$rewardGems", style = rewardStyle, color = A1Palette.Ink)
+                    }
+                    if (rewardXp > 0) Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Icon(Icons.Rounded.Star, contentDescription = null, tint = A1Palette.Blue2, modifier = Modifier.size(22.dp))
+                        Text("+" + localized(TextKey.GiftXpReward, "count" to rewardXp), style = rewardStyle, color = A1Palette.Ink)
+                    }
+                }
             }
             ArcadeActionButton(
                 label = localized(TextKey.WearNowCaps),
@@ -107,7 +123,7 @@ fun GodOfWealthUnlockDialog(
                 modifier = Modifier.fillMaxWidth().testTag("god_of_wealth_wear")
             )
             ArcadeActionButton(
-                label = localized(TextKey.Later),
+                label = localized(TextKey.LaterSentence),
                 onClick = onLater,
                 style = ArcadeActionStyle.OUTLINE,
                 modifier = Modifier.fillMaxWidth().testTag("god_of_wealth_later")
@@ -151,3 +167,41 @@ private fun DrawScope.drawGoldRays(center: Offset, radius: Float) {
         drawPath(path, brush)
     }
 }
+
+/**
+ * Chip danh hiệu "Thần Tài" (#193, design .titlechip): nền vàng chuyển, viền và đế nâu, chữ đỏ nâu, nổi bật hơn
+ * chip danh hiệu thường.
+ */
+@Composable
+fun GodOfWealthTitleChip(
+    text: String,
+    modifier: Modifier = Modifier,
+    large: Boolean = false,
+    maxLines: Int = 1,
+    overflow: androidx.compose.ui.text.style.TextOverflow = androidx.compose.ui.text.style.TextOverflow.Clip
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier
+            .padding(bottom = 2.dp)
+            .drawBehind { drawRoundRect(TitleChipEdge, topLeft = Offset(0f, 2.dp.toPx()), size = size, cornerRadius = CornerRadius(12.dp.toPx())) }
+            .background(Brush.verticalGradient(listOf(Color(0xFFFFF3A6), Color(0xFFFFC928))), shape)
+            .border(2.dp, TitleChipEdge, shape)
+            .padding(horizontal = 12.dp, vertical = if (large) 4.dp else 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        androidx.compose.material3.Icon(Icons.Rounded.WorkspacePremium, contentDescription = null, tint = TitleChipInk, modifier = Modifier.size(if (large) 17.dp else 16.dp))
+        Text(
+            text,
+            style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp, lineHeight = 18.sp),
+            fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+            color = TitleChipInk,
+            maxLines = maxLines,
+            overflow = overflow
+        )
+    }
+}
+
+private val TitleChipEdge = Color(0xFFB36B00)
+private val TitleChipInk = Color(0xFF7A1A00)

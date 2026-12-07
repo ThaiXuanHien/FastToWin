@@ -709,10 +709,17 @@ private fun ProfileIdentityPanel(
                         overflow = TextOverflow.Ellipsis
                     )
                     val titleDescription = localized(TextKey.TitleValue, "title" to equippedTitle)
-                    A1Tag(
+                    // Danh hiệu Thần Tài (#193) dùng chip vàng-đỏ riêng cho nổi bật.
+                    if (equippedTitleCosmetic?.id == com.hienthai.fastowin.ui.components.GOD_OF_WEALTH_TITLE) {
+                        com.hienthai.fastowin.ui.components.GodOfWealthTitleChip(
+                            equippedTitle,
+                            modifier = Modifier.clearAndSetSemantics { contentDescription = titleDescription },
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    } else A1Tag(
                         equippedTitle,
-                        // Danh hiệu Thần Tài (#193) dùng chip vàng cho nổi bật.
-                        if (equippedTitleCosmetic?.id == "title_god_of_wealth") A1TagTone.YELLOW else A1TagTone.PURPLE,
+                        A1TagTone.PURPLE,
                         icon = Icons.Rounded.WorkspacePremium,
                         modifier = Modifier.clearAndSetSemantics { contentDescription = titleDescription },
                         maxLines = 2,
