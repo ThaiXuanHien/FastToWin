@@ -47,4 +47,16 @@ class MissionApiClientTest {
         val api=MissionApiClient("http://localhost",{"player"},client=client)
         assertEquals("NETWORK_ERROR",assertFailsWith<MissionApiException> { api.list(MissionScope.CLAN) }.code); assertEquals(1,requests); api.close()
     }
+    @Test fun `mission features header follows the current ad support`() = runTest {
+        val sent=mutableListOf<String?>()
+        val client=HttpClient(MockEngine { request ->
+            sent+=request.headers[MISSION_FEATURES_HEADER]
+            respond("""{"items":[],"serverNowEpochMillis":1}""",headers=headersOf(HttpHeaders.ContentType,"application/json"))
+        }) { install(ContentNegotiation) { json(ProtocolJson) } }
+        var adsWork=false
+        val api=MissionApiClient("https://example.invalid",{"player"},client=client,
+            missionFeatures={ if(adsWork) listOf(MissionAction.WATCH_AD) else emptyList() })
+        api.list(MissionScope.PERSONAL); adsWork=true; api.list(MissionScope.PERSONAL)
+        assertEquals(listOf<String?>(null,"WATCH_AD"),sent); api.close()
+    }
 }

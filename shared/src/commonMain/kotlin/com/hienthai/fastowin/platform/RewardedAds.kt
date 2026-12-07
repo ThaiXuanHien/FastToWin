@@ -50,6 +50,8 @@ interface RewardedAdGateway {
     fun showPrivacyOptions() = Unit
     val state: StateFlow<RewardedAdGatewayState>
     val receipts: Flow<RewardedAdReceipt>
+    /** False when this build has no ad SDK (AdMob mode DISABLED, web): it can never show a real ad. */
+    val offersRealAds: Boolean get() = true
 
     fun configure(availability: RewardedAdAvailability)
     fun show(userId: String)
@@ -76,6 +78,7 @@ fun devRewardedAdReceipt(
 internal class DefaultRewardedAdGateway(
     private val isWeb: Boolean
 ) : RewardedAdGateway {
+    override val offersRealAds: Boolean get() = false
     private val mutableState = MutableStateFlow(RewardedAdGatewayState())
     override val state: StateFlow<RewardedAdGatewayState> = mutableState.asStateFlow()
 
@@ -146,3 +149,11 @@ private fun randomRewardedAdId(): String = buildString {
 
 @Composable
 expect fun rememberRewardedAdGateway(sessionGateway: com.hienthai.fastowin.data.network.RewardedAdSessionGateway? = null): RewardedAdGateway
+
+/**
+ * #194: the "Xem 1 quảng cáo" daily mission is only offered when a real rewarded ad can be shown here:
+ * a build with an ad SDK and a server that pays verified mobile ads. A build with ads DISABLED must not
+ * show a mission the player can never finish.
+ */
+fun RewardedAdGateway.supportsWatchAdMission(): Boolean =
+    rewardedAdsSupportedOnPlatform() && offersRealAds && state.value.availability == RewardedAdAvailability.MOBILE_PRODUCTION
