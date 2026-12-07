@@ -52,7 +52,8 @@ internal val ACHIEVEMENT_DEFINITIONS = listOf(
     achievement("CLAN_GOLD_10000", legacyFallback("Long Uy"), legacyFallback("Quyên góp tổng cộng 10.000 Vàng."), MissionDifficulty.HARD, 10_000, frameId = "frame_dragon_might"),
     achievement("CLAN_GEMS_50", legacyFallback("Đế Vương"), legacyFallback("Quyên góp tổng cộng 50 Gem."), MissionDifficulty.ELITE, 50, frameId = "frame_emperor"),
     achievement("CLAN_QUESTS_10", legacyFallback("Trụ Cột"), legacyFallback("Nhận thưởng 10 nhiệm vụ bang."), MissionDifficulty.HARD, 10, titleId = "title_pillar"),
-    achievement("CLAN_LEVEL_10", legacyFallback("Vô Song"), legacyFallback("Thuộc bang khi bang đạt cấp 10."), MissionDifficulty.ELITE, 10, frameId = "frame_peerless")
+    achievement("CLAN_LEVEL_10", legacyFallback("Vô Song"), legacyFallback("Thuộc bang khi bang đạt cấp 10."), MissionDifficulty.ELITE, 10, frameId = "frame_peerless"),
+    achievement(GOLD_EARNED_ACHIEVEMENT, legacyFallback("Thần Tài"), legacyFallback("Kiếm tổng cộng 100.000 Vàng trong game."), MissionDifficulty.ELITE, 100_000, "frame_god_of_wealth", "title_god_of_wealth")
 )
 
 internal fun achievementDefinition(code: String): AchievementDefinition? =
@@ -67,6 +68,12 @@ internal val MATCH_ACHIEVEMENT_CODES = setOf(
     "RESPONSE_2500_TEN", "RESPONSE_1500_TEN"
 )
 
+/** "Thần Tài" (#193): lifetime earned Gold (player_stats.lifetime_earned_gold), checked wherever level 30 is. */
+internal const val GOLD_EARNED_ACHIEVEMENT = "GOLD_EARNED_100000"
+
+/** Achievements driven by account totals rather than one event; re-checked after any reward. */
+internal val PROGRESSION_ACHIEVEMENT_CODES = setOf("PLAYER_LEVEL_30", GOLD_EARNED_ACHIEVEMENT)
+
 internal val CHECK_IN_ACHIEVEMENT_CODES = setOf(
     "CHECKIN_STREAK_7", "CHECKIN_STREAK_30", "CHECKINS_50", "CHECKINS_100"
 )
@@ -75,7 +82,7 @@ internal fun achievementProgress(connection: Connection, userId: UUID): Map<Stri
     val stats = connection.prepareStatement(
         """
         SELECT wins, best_win_streak, experience_points,
-               best_daily_check_in_streak, total_daily_check_ins
+               best_daily_check_in_streak, total_daily_check_ins, lifetime_earned_gold
         FROM player_stats
         WHERE user_id = ?
         """.trimIndent()
@@ -87,7 +94,8 @@ internal fun achievementProgress(connection: Connection, userId: UUID): Map<Stri
                 bestWinStreak = result.getInt("best_win_streak"),
                 experiencePoints = result.getInt("experience_points"),
                 bestCheckInStreak = result.getInt("best_daily_check_in_streak"),
-                totalCheckIns = result.getInt("total_daily_check_ins")
+                totalCheckIns = result.getInt("total_daily_check_ins"),
+                lifetimeEarnedGold = result.getLong("lifetime_earned_gold")
             )
         }
     }
@@ -185,7 +193,8 @@ internal fun achievementProgress(connection: Connection, userId: UUID): Map<Stri
         "CHECKIN_STREAK_30" to stats.bestCheckInStreak,
         "CHECKINS_50" to stats.totalCheckIns,
         "CHECKINS_100" to stats.totalCheckIns,
-        "PLAYER_LEVEL_30" to PlayerProgression.levelForExperience(stats.experiencePoints)
+        "PLAYER_LEVEL_30" to PlayerProgression.levelForExperience(stats.experiencePoints),
+        GOLD_EARNED_ACHIEVEMENT to stats.lifetimeEarnedGold.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
     )
     return ACHIEVEMENT_DEFINITIONS.associate { definition ->
         definition.code to (rawProgress[definition.code] ?: 0).coerceIn(0, definition.target)
@@ -311,7 +320,8 @@ private data class AchievementStats(
     val bestWinStreak: Int = 0,
     val experiencePoints: Int = 0,
     val bestCheckInStreak: Int = 0,
-    val totalCheckIns: Int = 0
+    val totalCheckIns: Int = 0,
+    val lifetimeEarnedGold: Long = 0
 )
 
 private fun achievement(

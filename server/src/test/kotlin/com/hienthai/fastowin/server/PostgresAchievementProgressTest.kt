@@ -119,7 +119,8 @@ class PostgresAchievementProgressTest {
                         "CLAN_GOLD_10000" to 0,
                         "CLAN_GEMS_50" to 0,
                         "CLAN_QUESTS_10" to 0,
-                        "CLAN_LEVEL_10" to 0
+                        "CLAN_LEVEL_10" to 0,
+                        "GOLD_EARNED_100000" to 0
                     ),
                     progress
                 )
