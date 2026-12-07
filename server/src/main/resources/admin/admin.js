@@ -80,6 +80,7 @@ function icon(name) {
     gifts: 'M3 8h18v4H3ZM5 12v9h14v-9M12 8v13M12 8H7a3 3 0 1 1 3-3l2 3ZM12 8h5a3 3 0 1 0-3-3l-2 3Z',
     maintenance: 'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z M9 15l-4 4 M19 5l-1 1',
     missions: 'M4 3h16v18H4z M8 8l2 2 4-4 M8 15h8',
+    luckyWheel: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z M12 2v20 M2 12h20 M4.9 4.9l14.2 14.2 M19.1 4.9 4.9 19.1 M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z',
     cardEvents: 'M8 3h11a2 2 0 0 1 2 2v12 M4 7h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z M10.5 11.5l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3z',
     clanRace: 'M8 3h8v6a4 4 0 0 1-8 0z M8 5H4v3a4 4 0 0 0 4 4 M16 5h4v3a4 4 0 0 1-4 4 M12 13v5 M7 21h10 M9 18h6',
     events: 'M3 4h18v18H3z M16 2v4 M8 2v4 M3 10h18 M12 12.5l.8 1.6 1.8.3-1.3 1.3.3 1.8-1.6-.8-1.6.8.3-1.8-1.3-1.3 1.8-.3z',
@@ -362,6 +363,7 @@ function shell(title, section) {
   if (session.admin.role === 'OWNER') links.push(['giftCodes', 'Mã quà tặng', giftCodes]);
   if (session.admin.role !== 'SUPPORT') links.push(['events', 'Sự kiện thưởng', rewardEvents]);
   if (session.admin.role !== 'SUPPORT') links.push(['cardEvents', 'Sự kiện thẻ', cardEvents]);
+  if (session.admin.role !== 'SUPPORT') links.push(['luckyWheel', 'Vòng quay may mắn', luckyWheel]);
   if (session.admin.role !== 'SUPPORT') links.push(['missions', 'Nhiệm vụ', missions]);
   if (session.admin.role !== 'SUPPORT') links.push(['clanRace', 'Đua top bang', clanRace]);
   if (session.admin.role !== 'SUPPORT') links.push(['referrals', 'Mời bạn bè', referrals]);
@@ -491,6 +493,19 @@ async function cardEvents() {
       api: (path, request, payload, method) => api(path, request, payload, session?.csrfToken, method),
     });
   } catch (error) { if (task.current() && error.name !== 'AbortError') notices.fail(new Error('Không thể tải sự kiện thẻ. Vui lòng thử lại.')); }
+  finally { pending.delete(task.controller); }
+}
+async function luckyWheel() {
+  if (!session || session.admin.role === 'SUPPORT') return;
+  const { task, notices } = beginNavigation('Vòng quay may mắn', 'luckyWheel');
+  try {
+    const { openLuckyWheel } = await import('./admin-lucky-wheel.js');
+    if (!task.current()) return;
+    openLuckyWheel({ node, append, button, field, modal, feedback, shell, channel,
+      role: () => session?.admin.role,
+      api: (path, request, payload, method) => api(path, request, payload, session?.csrfToken, method),
+    });
+  } catch (error) { if (task.current() && error.name !== 'AbortError') notices.fail(new Error('Không thể tải vòng quay may mắn. Vui lòng thử lại.')); }
   finally { pending.delete(task.controller); }
 }
 async function missions() {
