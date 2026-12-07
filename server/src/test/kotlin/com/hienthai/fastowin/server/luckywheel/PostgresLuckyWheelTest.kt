@@ -15,6 +15,7 @@ import com.hienthai.fastowin.server.ads.AdMobRewardedAdVerifier
 import com.hienthai.fastowin.server.ads.AdMobService
 import com.hienthai.fastowin.server.ads.PostgresAdMobRepository
 import com.hienthai.fastowin.server.admin.AdminException
+import com.hienthai.fastowin.server.admin.JdbcAdminTransaction
 import com.hienthai.fastowin.server.configuredRewardedAdAvailability
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
@@ -89,6 +90,25 @@ class PostgresLuckyWheelTest {
 
     private fun count(source: DataSource, sql: String, player: String): Int = source.connection.use { c ->
         c.prepareStatement(sql).use { it.setObject(1, UUID.fromString(player)); it.executeQuery().use { r -> r.next(); r.getInt(1) } }
+    }
+
+    /** Prod 07/12: the publish audit wrote "lucky-wheel:1" into the UUID target column and every publish failed. */
+    @Test fun `publish audit row fits the audit table`() = database { source, _, _ ->
+        val repository = PostgresLuckyWheelRepository(source)
+        val entry = luckyWheelPublishAudit(null, 1, "test", null, "v=1", now)
+        try {
+            repository.transaction { c -> JdbcAdminTransaction(c).appendAudit(entry) }
+            val target = source.connection.use { c ->
+                c.prepareStatement("SELECT target_id FROM admin_audit WHERE id=?").use {
+                    it.setObject(1, UUID.fromString(entry.id)); it.executeQuery().use { r -> r.next(); r.getString(1) }
+                }
+            }
+            kotlin.test.assertEquals(UUID.nameUUIDFromBytes("lucky-wheel:1".toByteArray()).toString(), target)
+        } finally {
+            source.connection.use { c -> c.prepareStatement("DELETE FROM admin_audit WHERE id=?").use {
+                it.setObject(1, UUID.fromString(entry.id)); it.executeUpdate()
+            } }
+        }
     }
 
     @Test fun `wheel is hidden until a configuration is live`() = database { source, a, _ ->
