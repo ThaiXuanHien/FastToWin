@@ -46,6 +46,7 @@ import com.hienthai.fastowin.localization.LocalLocalization
 import com.hienthai.fastowin.localization.TextKey
 import com.hienthai.fastowin.localization.localized
 import com.hienthai.fastowin.localization.missionTitle
+import com.hienthai.fastowin.ui.components.MissionDescriptionLine
 import com.hienthai.fastowin.platform.epochMillis
 import com.hienthai.fastowin.protocol.MissionCadence
 import com.hienthai.fastowin.protocol.MissionClaimState
@@ -195,6 +196,7 @@ private fun A1MissionCard(mission: MissionInstanceView, pending: Boolean, hasErr
                 }
             }
         }
+        MissionDescriptionLine(mission)
         if (claimed) return@Column
         val progress = (mission.progress.toFloat() / mission.target.coerceAtLeast(1)).coerceIn(0f, 1f)
         if (claimable) {

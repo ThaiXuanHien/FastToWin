@@ -493,5 +493,9 @@ ClanRaceTitle, ClanRacePrizes, ClanRacePerMember, ClanRaceEligibility, ClanRaceW
     AchievementGoldEarned100000Title, AchievementGoldEarned100000Description,
     FrameGodOfWealthName, FrameGodOfWealthUnlockDescription, TitleGodOfWealthName, TitleGodOfWealthUnlockDescription,
     GodOfWealthUnlockedTitle, GodOfWealthUnlockedBody, GodOfWealthFrameChip, WearNowCaps,
-    GodOfWealthTitleChipLabel, GodOfWealthFrameNameChip
+    GodOfWealthTitleChipLabel, GodOfWealthFrameNameChip,
+    // #196 mission descriptions
+    MissionDescPLAY, MissionDescWIN, MissionDescCORRECT, MissionDescACCURACY, MissionDescPERFECT_WIN, MissionDescWIN_STREAK,
+    MissionDescCHECK_IN, MissionDescDONATE_GOLD, MissionDescDONATE_GEMS, MissionDescOnlyRanked, MissionDescOnlyCasual,
+    MissionDescClanShared, MissionDescClanStreak
 }
