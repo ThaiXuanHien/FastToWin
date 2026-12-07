@@ -145,14 +145,15 @@ fun A1MissionsContent(
                 )
             }
         }
-        // Chưa nhận thưởng lên trước, đang làm ở giữa, đã nhận xuống cuối (như thiết kế).
-        visible.sortedBy {
+        // "Xem 1 quảng cáo" ghim ở đầu danh sách (#194); còn lại: chưa nhận thưởng lên trước, đang làm ở giữa,
+        // đã nhận xuống cuối (như thiết kế).
+        visible.sortedWith(compareBy<MissionInstanceView>({ it.action != MissionAction.WATCH_AD }, {
             when (it.state) {
                 MissionClaimState.CLAIMABLE -> 0
                 MissionClaimState.IN_PROGRESS -> 1
                 MissionClaimState.CLAIMED -> 2
             }
-        }.forEach { mission ->
+        })).forEach { mission ->
             key(mission.instanceId) {
                 A1MissionCard(
                     mission = mission,
