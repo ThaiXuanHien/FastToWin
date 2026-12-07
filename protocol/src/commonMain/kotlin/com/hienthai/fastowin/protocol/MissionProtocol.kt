@@ -4,7 +4,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable enum class MissionScope { PERSONAL, CLAN }
 @Serializable enum class MissionCadence { DAILY, WEEKLY }
-@Serializable enum class MissionAction { PLAY, WIN, CORRECT, ACCURACY, PERFECT_WIN, WIN_STREAK, CHECK_IN, DONATE_GOLD, DONATE_GEMS }
+/** WATCH_AD (#194) is only sent to clients that list it in [MISSION_FEATURES_HEADER]; older apps cannot decode it. */
+@Serializable enum class MissionAction { PLAY, WIN, CORRECT, ACCURACY, PERFECT_WIN, WIN_STREAK, CHECK_IN, DONATE_GOLD, DONATE_GEMS, WATCH_AD }
 @Serializable enum class MissionCatalogState { DRAFT, PUBLISHED, ARCHIVED }
 @Serializable enum class MissionClaimState { IN_PROGRESS, CLAIMABLE, CLAIMED }
 @Serializable data class MissionReward(val xp: Int = 0, val gold: Int = 0, val gems: Int = 0, val contributionPoints: Int = 0)
@@ -14,7 +15,9 @@ import kotlinx.serialization.Serializable
     val matchType: MatchType? = null, val accuracyPercent: Int? = null,
     val startsOn: String? = null, val endsOn: String? = null, val streakThreshold: Int? = null,
     /** Optional admin override of the auto-generated player description (#196); blank means auto. */
-    val descriptionVi: String? = null, val descriptionEn: String? = null
+    val descriptionVi: String? = null, val descriptionEn: String? = null,
+    /** Always shown each period, outside the difficulty rotation (#194, personal missions only). */
+    val pinned: Boolean = false
 )
 @Serializable data class MissionDraftRequest(val draft: MissionConfig, val expectedVersion: Long = 0, val reason: String, val requestId: String)
 @Serializable data class MissionMutationRequest(val expectedVersion: Long, val reason: String, val requestId: String)
@@ -35,3 +38,6 @@ import kotlinx.serialization.Serializable
 
 /** Longest admin description override accepted by the server and admin form (#196). */
 const val MISSION_DESCRIPTION_MAX_LENGTH = 160
+
+/** Request header listing optional mission actions the client can decode, e.g. "WATCH_AD" (#194). */
+const val MISSION_FEATURES_HEADER = "X-FTW-Mission-Actions"

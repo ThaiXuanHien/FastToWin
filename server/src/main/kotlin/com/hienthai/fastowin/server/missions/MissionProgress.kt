@@ -15,7 +15,7 @@ data class MissionProgressEvent(
     val matchType:MatchType?=null, val played:Boolean=false, val won:Boolean=false,
     val correct:Int=0, val wrong:Int=0, val perfectWin:Boolean=false, val winStreak:Int=0,
     val checkIn:Boolean=false, val donatedGold:Int=0, val donatedGems:Int=0,
-    val intentionalLeave:Boolean=false
+    val intentionalLeave:Boolean=false, val adWatched:Boolean=false
 )
 internal fun MissionConfig.increment(event:MissionProgressEvent):Int {
     if(event.intentionalLeave || (matchType!=null && event.matchType!=matchType)) return 0
@@ -29,8 +29,12 @@ internal fun MissionConfig.increment(event:MissionProgressEvent):Int {
         MissionAction.CHECK_IN -> if(event.checkIn) 1 else 0
         MissionAction.DONATE_GOLD -> event.donatedGold
         MissionAction.DONATE_GEMS -> event.donatedGems
+        MissionAction.WATCH_AD -> if(event.adWatched) 1 else 0
     }
 }
+/** Pinned personal missions are always offered; the rest rotate by difficulty (#194). */
+internal fun planPersonal(period:MissionCadence,date:LocalDate,pool:List<MissionSelection>):List<MissionSelection> =
+    pool.filter { it.config.pinned }+selectMissions(period,date,pool.filterNot { it.config.pinned }) { it.config.difficulty }
 internal fun <T> selectMissions(period:MissionCadence,date:LocalDate,values:List<T>,difficulty:(T)->MissionDifficulty):List<T> {
     val seed=periodStart(period,date).toEpochDay()
     fun rotate(pool:List<T>,count:Int,offset:Long):List<T> {

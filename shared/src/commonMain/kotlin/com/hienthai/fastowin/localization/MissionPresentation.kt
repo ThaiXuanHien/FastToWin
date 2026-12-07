@@ -53,6 +53,7 @@ private fun missionDescriptionKey(action: MissionAction): TextKey = when (action
     MissionAction.CHECK_IN -> TextKey.MissionDescCHECK_IN
     MissionAction.DONATE_GOLD -> TextKey.MissionDescDONATE_GOLD
     MissionAction.DONATE_GEMS -> TextKey.MissionDescDONATE_GEMS
+    MissionAction.WATCH_AD -> TextKey.MissionDescWATCH_AD
 }
 
 fun LocalizationService.missionPeriod(mission: MissionInstanceView): String =

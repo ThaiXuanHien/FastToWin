@@ -130,3 +130,32 @@ fun missionsA1() = ProvideLocalization(AppLanguage.VIETNAMESE) {
         }
     }
 }
+
+/** #194: "Xem 1 quảng cáo" ghim đầu danh sách, nhãn "Mỗi ngày" + nút "Đi xem"; bản đã xem thì nhận thưởng. */
+@Composable
+private fun MissionsWatchAdFrame(watched: Boolean) = ProvideLocalization(AppLanguage.VIETNAMESE) {
+    FastToWinTheme {
+        A1SkyBackdrop(Modifier.fillMaxSize(), showHills = false) {
+            val ad = mission("ad", MissionAction.WATCH_AD, MissionDifficulty.EASY, 1, if (watched) 1 else 0, MissionReward(xp = 10, gold = 50, gems = 0),
+                if (watched) MissionClaimState.CLAIMABLE else MissionClaimState.IN_PROGRESS)
+            ProfileSectionScreen(
+                state = ArcadeScreenshotFixtures.homeState(), profile = ArcadeScreenshotFixtures.profile(), section = ProfileSection.MISSIONS,
+                isExternalProfile = false, canEdit = true, onBack = {}, onRefresh = {}, onOpenMatchDetail = {}, onCloseMatchDetail = {},
+                onEquipCosmetics = { _, _ -> }, onClaimMissionReward = {}, onSave = { _, _ -> }, onOpenNotifications = {},
+                missionState = MissionState(items = listOf(ad) + designMissions()),
+                onWatchAdMission = {},
+                nowEpochMillis = { missionsNow }
+            )
+        }
+    }
+}
+
+@PreviewTest
+@Preview(name = "small_360", widthDp = 360, heightDp = 780)
+@Composable
+fun missionsWatchAdA1() = MissionsWatchAdFrame(watched = false)
+
+@PreviewTest
+@Preview(name = "small_360", widthDp = 360, heightDp = 780)
+@Composable
+fun missionsWatchAdClaimableA1() = MissionsWatchAdFrame(watched = true)

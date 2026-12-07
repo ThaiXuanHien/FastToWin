@@ -78,7 +78,7 @@ class JdbcMissionStore(private val c:Connection) {
     internal fun plan(scope:MissionScope,period:MissionCadence,start:LocalDate):List<MissionSelection> {
         rows("SELECT selection FROM mission_periods WHERE scope=? AND cadence=? AND period_start=?",listOf(scope.name,period.name,Date.valueOf(start))) { Json.decodeFromString<List<MissionSelection>>(it.getString(1)) }.singleOrNull()?.let { return it }
         val pool=selections(scope,period,start)
-        val selected=if(scope==MissionScope.CLAN) pool else selectMissions(period,start,pool) { it.config.difficulty }
+        val selected=if(scope==MissionScope.CLAN) pool else planPersonal(period,start,pool)
         update("INSERT INTO mission_periods(scope,cadence,period_start,selection) VALUES (?,?,?,?)",scope.name,period.name,Date.valueOf(start),Json.encodeToString(selected))
         return selected
     }
@@ -109,9 +109,9 @@ class JdbcMissionStore(private val c:Connection) {
         val order=MissionCadence.entries.flatMap { cadence -> plan(scope,cadence,periodStart(cadence,date)) }.map { it.definitionId }
         return all.sortedWith(compareBy<MissionInstance> { it.selection.config.period.ordinal }.thenBy { order.indexOf(it.selection.definitionId).let { index -> if(index<0) Int.MAX_VALUE else index } }.thenBy { it.id })
     }
-    fun list(player:String,scope:MissionScope,now:Long):List<MissionInstanceView> {
+    fun list(player:String,scope:MissionScope,now:Long,adMissions:Boolean=false):List<MissionInstanceView> {
         val date=missionDate(now)
-        return ensure(player,scope,date).filter { it.legacySource=="CLAN_QUEST" || it.start==periodStart(it.selection.config.period,date) || (it.progress>=it.selection.config.target && !claimed(it.id,player)) }.map { view(it,player) }
+        return ensure(player,scope,date).filter { adMissions || it.selection.config.action!=MissionAction.WATCH_AD }.filter { it.legacySource=="CLAN_QUEST" || it.start==periodStart(it.selection.config.period,date) || (it.progress>=it.selection.config.target && !claimed(it.id,player)) }.map { view(it,player) }
     }
     private fun claimed(instance:String,player:String)=rows("SELECT 1 FROM mission_claims WHERE instance_id=? AND user_id=?",listOf(id(instance),id(player))) { true }.isNotEmpty()
     private fun view(instance:MissionInstance,player:String):MissionInstanceView {

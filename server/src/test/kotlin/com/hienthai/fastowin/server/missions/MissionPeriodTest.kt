@@ -24,3 +24,20 @@ class MissionPeriodTest {
         assertEquals(1,config.increment(MissionProgressEvent("large","player",0,played=true,correct=2_000_000_000,wrong=1)))
     }
 }
+
+class MissionPinnedPlanTest {
+    @Test fun `pinned personal missions are always planned ahead of the difficulty rotation`() {
+        fun selection(code:String,difficulty:MissionDifficulty,pinned:Boolean=false)=MissionSelection(code,1,
+            com.hienthai.fastowin.protocol.MissionConfig(code,com.hienthai.fastowin.protocol.MissionScope.PERSONAL,
+                if(pinned) com.hienthai.fastowin.protocol.MissionAction.WATCH_AD else com.hienthai.fastowin.protocol.MissionAction.PLAY,
+                com.hienthai.fastowin.protocol.MissionCadence.DAILY,difficulty,1,com.hienthai.fastowin.protocol.MissionReward(),pinned=pinned))
+        val pool=listOf(selection("AD",MissionDifficulty.EASY,true),selection("E1",MissionDifficulty.EASY),selection("E2",MissionDifficulty.EASY),
+            selection("N1",MissionDifficulty.NORMAL),selection("N2",MissionDifficulty.NORMAL),selection("H1",MissionDifficulty.HARD))
+        for(day in 0L..6L) {
+            val plan=planPersonal(com.hienthai.fastowin.protocol.MissionCadence.DAILY,java.time.LocalDate.of(2026,12,7).plusDays(day),pool)
+            assertEquals("AD",plan.first().config.code)
+            assertEquals(5,plan.size)
+            assertEquals(1,plan.count { it.config.code.startsWith("E") })
+        }
+    }
+}
