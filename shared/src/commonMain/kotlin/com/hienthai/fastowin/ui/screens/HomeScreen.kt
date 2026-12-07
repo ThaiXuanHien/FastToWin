@@ -66,6 +66,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
@@ -184,6 +186,7 @@ internal fun HomeDashboard(
 ) {
     val profile = state.profile
     val cardEvent = com.hienthai.fastowin.ui.components.LocalCardEvent.current
+    val luckyWheel = LocalLuckyWheel.current
     val cardEventView = cardEvent?.state?.visibleEvent
     // A check-in that also drops an event card shows the card flip (with these amounts) instead of the plain receipt.
     val checkInCardPending = cardEvent?.state?.let { it.awaitingCheckIn || it.checkInReveal } == true
@@ -293,6 +296,20 @@ internal fun HomeDashboard(
                     badgeCount = if (isGuest) 0 else unclaimedGiftCount,
                     modifier = Modifier.testTag("home_gift_mailbox")
                 )
+                luckyWheel?.takeIf { it.available }?.let { wheel ->
+                    val badge = localized(TextKey.LuckyWheelHomeBadge)
+                    HomeSideShortcut(
+                        label = localized(TextKey.LuckyWheelHomeShortcut),
+                        icon = null,
+                        tint = Color.Unspecified,
+                        onClick = wheel.onOpen,
+                        badgeText = if (wheel.hasWaitingSpin) "!" else null,
+                        badgeColor = Color(0xFFD0303A),
+                        badgeDescriptionText = if (wheel.hasWaitingSpin) badge else null,
+                        iconContent = { MiniWheelIcon(wheel.hasWaitingSpin) },
+                        modifier = Modifier.testTag("home_lucky_wheel")
+                    )
+                }
             }
             val rightShortcuts: @Composable () -> Unit = {
                 if (signedIn) {
@@ -489,7 +506,7 @@ private fun HomeMascot(message: String, mascotSize: androidx.compose.ui.unit.Dp)
 @Composable
 private fun HomeSideShortcut(
     label: String,
-    icon: ImageVector,
+    icon: ImageVector?,
     tint: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -497,9 +514,12 @@ private fun HomeSideShortcut(
     badgeText: String? = null,
     badgeTextKey: TextKey = TextKey.GiftUnclaimedCount,
     highlight: Boolean = false,
-    badgeColor: Color = Color(0xFFFF3B5C)
+    badgeColor: Color = Color(0xFFFF3B5C),
+    /** Drawn instead of [icon] (the lucky wheel's mini wheel). */
+    iconContent: (@Composable () -> Unit)? = null,
+    badgeDescriptionText: String? = null
 ) {
-    val badgeDescription = if (badgeCount > 0) localized(badgeTextKey, "count" to badgeCount) else null
+    val badgeDescription = if (badgeCount > 0) localized(badgeTextKey, "count" to badgeCount) else badgeDescriptionText
     Column(
         modifier = modifier
             .widthIn(min = 64.dp)
@@ -517,7 +537,7 @@ private fun HomeSideShortcut(
                     .a1Card(radius = 20.dp, depth = 4.dp, background = if (highlight) A1Palette.Highlight else Color.White),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(34.dp))
+                if (iconContent != null) iconContent() else if (icon != null) Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(34.dp))
             }
             val shown = when {
                 badgeCount > 0 -> if (badgeCount > 99) "99+" else badgeCount.toString()
@@ -1101,4 +1121,36 @@ private fun connectionKey(status: ConnectionStatus): TextKey = when (status) {
     ConnectionStatus.CONNECTED -> TextKey.ConnectionConnected
     ConnectionStatus.RECONNECTING -> TextKey.ConnectionReconnecting
     ConnectionStatus.TERMINAL -> TextKey.ConnectionDisconnected
+}
+
+/** Home entry of the lucky wheel (issue #189); null hides the shortcut (previews, before the first load). */
+data class LuckyWheelBinding(val available: Boolean, val hasWaitingSpin: Boolean, val onOpen: () -> Unit)
+
+val LocalLuckyWheel = androidx.compose.runtime.staticCompositionLocalOf<LuckyWheelBinding?> { null }
+
+/** The design's 8-colour mini wheel with its red pointer; it wiggles while a spin is waiting. */
+@Composable
+private fun MiniWheelIcon(wiggle: Boolean) {
+    val angle = if (wiggle) androidx.compose.animation.core.rememberInfiniteTransition(label = "wheel").animateFloat(
+        0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1600)), label = "w"
+    ).value.let { t -> when { t < 0.6f -> 0f; t < 0.7f -> -12f; t < 0.8f -> 10f; t < 0.9f -> -6f; else -> 0f } } else 0f
+    val colors = listOf(0xFFFFD84A, 0xFF8CCAFF, 0xFFFFFFFF, 0xFF9CF07A, 0xFFFFB3CF, 0xFFFFB057, 0xFF6FE3C8, 0xFF7A4DFF).map(::Color)
+    androidx.compose.foundation.Canvas(Modifier.size(38.dp, 41.dp).graphicsLayer { rotationZ = angle }) {
+        val u = size.width / 48f
+        val c = androidx.compose.ui.geometry.Offset(24f * u, 26f * u)
+        val r = 20f * u
+        drawCircle(Color(0xFFFF4F5A), r + 3f * u, c)
+        drawCircle(A1Palette.Line, r + 3f * u, c, style = androidx.compose.ui.graphics.drawscope.Stroke(2.6f * u))
+        colors.forEachIndexed { i, fill ->
+            val start = i * 45f - 22.5f - 90f
+            drawArc(fill, start, 45f, true, c - androidx.compose.ui.geometry.Offset(r, r), androidx.compose.ui.geometry.Size(2 * r, 2 * r))
+            drawArc(A1Palette.Line, start, 45f, true, c - androidx.compose.ui.geometry.Offset(r, r), androidx.compose.ui.geometry.Size(2 * r, 2 * r),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(1.6f * u))
+        }
+        drawCircle(Color(0xFFFFC928), 5.5f * u, c)
+        drawCircle(A1Palette.Line, 5.5f * u, c, style = androidx.compose.ui.graphics.drawscope.Stroke(2f * u))
+        val pointer = androidx.compose.ui.graphics.Path().apply { moveTo(c.x - 6f * u, 1f * u); lineTo(c.x + 6f * u, 1f * u); lineTo(c.x, 11f * u); close() }
+        drawPath(pointer, Color(0xFFFF4F5A))
+        drawPath(pointer, A1Palette.Line, style = androidx.compose.ui.graphics.drawscope.Stroke(2.2f * u))
+    }
 }

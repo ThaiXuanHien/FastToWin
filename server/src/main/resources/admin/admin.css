@@ -2530,6 +2530,30 @@ button.danger:disabled, button.secondary:disabled { color: var(--on-disabled); b
   .card-event-card figcaption { font-size: 0.8125rem; }
 }
 
+/* Lucky wheel (issue #189): reuses the card event sections, tables and row grid. */
+.lucky-wheel-body { gap: 20px; }
+.lucky-wheel-version { padding: 12px 16px; border-radius: var(--radius-sm); background: var(--surface); }
+.lucky-wheel-version h3 { margin: 0; }
+.lucky-wheel-table td.text, .lucky-wheel-table thead th.text { text-align: left; }
+.lucky-wheel-slot { grid-template-columns: 48px minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 0.8fr); }
+/* Cosmetic slot: type and rate on the first line, frame, title and duplicate Gems on the second. */
+.lucky-wheel-slot.cosmetic { grid-template-columns: 48px repeat(3, minmax(0, 1fr)); }
+.lucky-wheel-slot.cosmetic .lucky-wheel-slot-index { grid-row: span 2; }
+.lucky-wheel-slot-index { align-self: center; font-size: 0.9375rem; }
+.lucky-wheel-total { margin: 0; font-weight: 700; color: var(--success); }
+.lucky-wheel-total.bad { color: #b91c1c; }
+@media (max-width: 900px) {
+  .lucky-wheel-slot, .lucky-wheel-slot.cosmetic { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lucky-wheel-slot-index, .lucky-wheel-slot.cosmetic .lucky-wheel-slot-index { grid-column: 1 / -1; grid-row: auto; }
+}
+.lucky-wheel-table.wide { min-width: 680px; }
+.lucky-wheel-table.wide :is(th, td) { white-space: nowrap; }
+@media (max-width: 560px) {
+  .lucky-wheel-slot, .lucky-wheel-slot.cosmetic { grid-template-columns: minmax(0, 1fr); }
+  .lucky-wheel-body .card-event-metrics .metric { padding: 14px; }
+  .lucky-wheel-body .card-event-metrics dd { font-size: 1.25rem; overflow-wrap: normal; white-space: nowrap; }
+}
+
 /* Titles (issue #175): own layout, not the frame row grid (no image column). */
 .title-section { display: grid; gap: 12px; margin-top: 24px; }
 .title-section h2 { display: flex; align-items: center; gap: 8px; margin: 0; }

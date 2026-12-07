@@ -571,9 +571,12 @@ private fun GameContent(
         )
     }
 
+    // #189: a wheel ad was already paid as a spin credit by the server; the wheel only reloads.
+    val luckyWheelAdCredits = remember { kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
     LaunchedEffect(rewardedAdGateway) {
         rewardedAdGateway.receipts.collect { receipt ->
-            controller.claimRewardedAdBonus(receipt)
+            if (receipt.purpose == com.hienthai.fastowin.protocol.RewardedAdPurpose.LUCKY_WHEEL) luckyWheelAdCredits.tryEmit(Unit)
+            else controller.claimRewardedAdBonus(receipt)
         }
     }
 
@@ -670,6 +673,27 @@ private fun GameContent(
     }
     androidx.compose.runtime.SideEffect { cardEventController?.setContext(accountUserId) }
     DisposableEffect(cardEventController) { onDispose { cardEventController?.close() } }
+    // #189 lucky wheel: one controller per account; guests spin too (owner decision).
+    var showLuckyWheel by rememberSaveable(accountUserId) { mutableStateOf(false) }
+    val luckyWheelScope = rememberCoroutineScope()
+    val luckyWheelController = remember(serverUrl, accountUserId, authRequestConfigurator, controller) {
+        if (accountUserId == null || accessTokenProvider == null) null else
+            com.hienthai.fastowin.state.LuckyWheelController(
+                gateway = com.hienthai.fastowin.data.network.LuckyWheelApiClient(serverUrl,
+                    { force -> if (currentMissionOwner == accountUserId) currentRaceTokenProvider?.invoke(force) else null }, authRequestConfigurator),
+                onPaid = { if (currentMissionOwner == accountUserId) controller.refreshProfileAfterGiftClaim() },
+                nowMillis = ::epochMillis
+            )
+    }
+    val luckyWheelState by key(luckyWheelController) {
+        luckyWheelController?.state?.collectAsState() ?: remember { mutableStateOf(com.hienthai.fastowin.state.LuckyWheelUiState()) }
+    }
+    androidx.compose.runtime.SideEffect { luckyWheelController?.setContext(accountUserId) }
+    DisposableEffect(luckyWheelController) { onDispose { luckyWheelController?.close() } }
+    LaunchedEffect(luckyWheelController) {
+        luckyWheelAdCredits.collect { luckyWheelController?.onAdCredited() }
+    }
+    val wheelSounds = com.hienthai.fastowin.platform.rememberWheelSoundPlayer(appPreferences.soundEnabled)
     // #187 friend invites: the player's invite code, invitees and the new player's code field.
     val referralScope = rememberCoroutineScope()
     val currentReferralPreferences by rememberUpdatedState(appPreferences)
@@ -740,6 +764,7 @@ private fun GameContent(
     val referralCopiedNotice = localized(TextKey.ReferralCopiedNotice)
     val referralShareText = referralSummary?.let { localized(TextKey.ReferralShareText, "link" to it.link, "code" to it.code) }
     val cardEventOpen = showCardEvent && !state.isMatchStarted && !state.isGameOver && cardEventController != null
+    val luckyWheelOpen = showLuckyWheel && !state.isMatchStarted && !state.isGameOver && luckyWheelController != null
     // Drops come only from finished online casual/ranked matches that were not tournament or bot matches.
     val finishedCardMatchId = state.currentMatchId?.takeIf {
         state.isGameOver && !state.isBotMatch && state.currentTournamentMatchId == null && !state.didForfeitLastMatch &&
@@ -810,6 +835,7 @@ private fun GameContent(
         accountPage = null
         showClanRace = false
         showCardEvent = false
+        showLuckyWheel = false
         selectedAnnouncementId = null
         showAnnouncementUpdate = false
         showRewardEvents = false
@@ -1627,6 +1653,7 @@ private fun GameContent(
         }
         if (route != "/clan/race") showClanRace = false
         if (route != "/card-event") showCardEvent = false
+        if (route != "/lucky-wheel") showLuckyWheel = false
         if (route != "/events" && !route.startsWith("/events/")) {
             showRewardEvents = false
             selectedRewardEventId = null
@@ -1687,6 +1714,12 @@ private fun GameContent(
                 controller.backToModeSelection()
                 controller.openHome()
                 showCardEvent = true
+            }
+            route == "/lucky-wheel" -> {
+                closeLocalScreens()
+                controller.backToModeSelection()
+                controller.openHome()
+                showLuckyWheel = true
             }
             route == "/clan/race" -> {
                 closeLocalScreens()
@@ -1899,6 +1932,7 @@ private fun GameContent(
     val screenStateKey = when {
         raceOpen -> "clan_race"
         cardEventOpen -> "card_event"
+        luckyWheelOpen -> "lucky_wheel"
         selectedAnnouncementId != null && !state.isMatchStarted -> "announcement:$selectedAnnouncementId"
         showAnnouncementUpdate && !state.isMatchStarted -> "announcement_update"
         showRewardEvents && !state.isMatchStarted && !state.isGameOver -> "reward_events"
@@ -1933,6 +1967,7 @@ private fun GameContent(
     val appRoute = when {
         raceOpen -> "/clan/race"
         cardEventOpen -> "/card-event"
+        luckyWheelOpen -> "/lucky-wheel"
         selectedAnnouncementId != null && !state.isMatchStarted -> "/announcements/$selectedAnnouncementId"
         showAnnouncementUpdate && !state.isMatchStarted -> "/announcements/update"
         showRewardEvents && !state.isMatchStarted && !state.isGameOver -> selectedRewardEventId?.let { "/events/$it" } ?: "/events"
@@ -1971,6 +2006,17 @@ private fun GameContent(
     }
     // The home banner and the event screen read fresh progress; other screens keep the last copy.
     val cardEventRefreshView = appRoute == "/" || appRoute == "/card-event"
+    val luckyWheelBinding = luckyWheelController?.let {
+        com.hienthai.fastowin.ui.screens.LuckyWheelBinding(
+            available = luckyWheelState.available,
+            hasWaitingSpin = luckyWheelState.hasWaitingSpin,
+            onOpen = { navigateToAppRoute("/lucky-wheel") { closeLocalScreens(); controller.openHome(); showLuckyWheel = true } }
+        )
+    }
+    val luckyWheelRefreshView = appRoute == "/" || appRoute == "/lucky-wheel"
+    LaunchedEffect(luckyWheelController, luckyWheelRefreshView, missionSessionEpoch, state.connectionStatus) {
+        if (luckyWheelRefreshView) luckyWheelController?.refresh()
+    }
     LaunchedEffect(cardEventController, cardEventRefreshView, missionSessionEpoch, state.connectionStatus) {
         if (cardEventRefreshView) cardEventController?.refresh()
     }
@@ -2059,6 +2105,7 @@ private fun GameContent(
         ) {
             androidx.compose.runtime.CompositionLocalProvider(
                 com.hienthai.fastowin.ui.components.LocalCardEvent provides cardEventBinding,
+                com.hienthai.fastowin.ui.screens.LocalLuckyWheel provides luckyWheelBinding,
                 com.hienthai.fastowin.ui.screens.LocalReferralAccountDot provides referralDot
             ) {
             screenStateHolder.SaveableStateProvider(screenStateKey) {
@@ -2071,6 +2118,34 @@ private fun GameContent(
                     onRefresh = { rewardEventScope.launch { selectedRewardEventId?.let { rewardEventController.select(it) } ?: rewardEventController.refresh() } },
                     onSelect = { id -> navigateToAppRoute("/events/$id") { selectedRewardEventId = id } },
                     onMore = { rewardEventScope.launch { rewardEventController.loadMore() } }
+                )
+                luckyWheelOpen -> com.hienthai.fastowin.ui.screens.LuckyWheelScreen(
+                    state = luckyWheelState,
+                    ad = com.hienthai.fastowin.ui.screens.LuckyWheelAdUi(
+                        // Only a verified store ad can pay a wheel spin; simulated and web ads cannot.
+                        supported = rewardedAdState.isReady &&
+                            rewardedAdState.availability == com.hienthai.fastowin.protocol.RewardedAdAvailability.MOBILE_PRODUCTION,
+                        busy = rewardedAdState.isLoading || rewardedAdState.isPendingVerification,
+                        feedback = com.hienthai.fastowin.platform.rewardedAdFeedback(rewardedAdState).map { localized(it) }
+                    ),
+                    player = com.hienthai.fastowin.ui.screens.LuckyWheelPlayer(
+                        displayName = state.profile?.displayName ?: state.player.name,
+                        avatarId = state.profile?.avatarId ?: state.player.avatarId,
+                        avatarImageUrl = state.profile?.userId?.let { serverUrl.toAvatarImageUrl(it, state.avatarRevision) }.orEmpty()
+                    ),
+                    sounds = wheelSounds,
+                    onBack = { navigateBack { showLuckyWheel = false } },
+                    onRefresh = { luckyWheelScope.launch { luckyWheelController.refresh() } },
+                    onSpin = { luckyWheelScope.launch { luckyWheelController.spin() } },
+                    onWatchAd = {
+                        (state.profile?.userId ?: accountUserId)?.let {
+                            rewardedAdGateway.show(it, com.hienthai.fastowin.protocol.RewardedAdPurpose.LUCKY_WHEEL)
+                        }
+                    },
+                    onLanded = { luckyWheelController.onLanded() },
+                    onDismissResult = { luckyWheelController.dismissResult() },
+                    onEquipFrame = { frame -> controller.equipCosmetic(frame) },
+                    onDismissError = { luckyWheelController.clearError() }
                 )
                 cardEventOpen -> com.hienthai.fastowin.ui.screens.CardEventScreen(
                     state = cardEventState,

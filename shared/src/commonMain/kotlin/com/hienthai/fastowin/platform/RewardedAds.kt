@@ -5,6 +5,7 @@ import com.hienthai.fastowin.localization.LocalizedText
 import com.hienthai.fastowin.localization.TextKey
 import com.hienthai.fastowin.protocol.RewardedAdAvailability
 import com.hienthai.fastowin.protocol.RewardedAdProvider
+import com.hienthai.fastowin.protocol.RewardedAdPurpose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,7 +18,9 @@ data class RewardedAdReceipt(
     val requestId: String,
     val provider: RewardedAdProvider,
     val providerTransactionId: String,
-    val proof: String
+    val proof: String,
+    /** LUCKY_WHEEL receipts were already paid as a spin credit by the server; only refresh the wheel. */
+    val purpose: RewardedAdPurpose = RewardedAdPurpose.PLAY_QUOTA
 )
 
 data class RewardedAdGatewayState(
@@ -50,6 +53,8 @@ interface RewardedAdGateway {
 
     fun configure(availability: RewardedAdAvailability)
     fun show(userId: String)
+    /** Shows an ad that pays for [purpose] (issue #189). Gateways without verified ads only pay play quota. */
+    fun show(userId: String, purpose: RewardedAdPurpose) { if (purpose == RewardedAdPurpose.PLAY_QUOTA) show(userId) }
     fun cancel() = Unit
     fun close()
 }
@@ -95,6 +100,14 @@ internal class DefaultRewardedAdGateway(
                 )
             )
         }
+    }
+
+    override fun show(userId: String, purpose: RewardedAdPurpose) {
+        if (purpose == RewardedAdPurpose.PLAY_QUOTA) { show(userId); return }
+        // A simulated ad cannot be verified by the server, so it never pays a wheel spin.
+        if (closed) return
+        mutableState.value = mutableState.value.copy(isLoading = false,
+            error = LocalizedText(if (isWeb) TextKey.RewardedAdUseMobile else TextKey.RewardedAdUnavailable))
     }
 
     override fun show(userId: String) {

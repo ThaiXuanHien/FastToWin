@@ -2,6 +2,9 @@ package com.hienthai.fastowin.protocol
 
 import kotlinx.serialization.Serializable
 
+const val LUCKY_WHEEL_PATH = "/api/lucky-wheel"
+const val LUCKY_WHEEL_SPINS_PATH = "/api/lucky-wheel/spins"
+
 /** Weights are basis points: every published wheel adds up to exactly 10 000 (100%). */
 const val LUCKY_WHEEL_WEIGHT_TOTAL = 10_000
 const val LUCKY_WHEEL_SLOT_COUNT = 8
