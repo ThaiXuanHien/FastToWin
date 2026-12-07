@@ -486,6 +486,9 @@ ClanRaceTitle, ClanRacePrizes, ClanRacePerMember, ClanRaceEligibility, ClanRaceW
     ReferralProgressA11y, ReferralPlayNowCaps, ReferralRewardedTitle, ReferralRewardedSubtitle, ReferralClaimedTitle, ReferralClaimedBody,
     ReferralClaimedRewardTag, ReferralMatchesTag, ReferralLater, ReferralMenuClaimHint, ReferralMenuProgress, ReferralBadgeDescription,
     ReferralAmountGold, ReferralAmountGems, ReferralAmountBoth,
+    // Lucky wheel (issue #189)
+    LuckyWheelTitle, LuckyWheelHomeShortcut, LuckyWheelHomeBadge, LuckyWheelLoading, LuckyWheelErrorGeneric, LuckyWheelUnavailable, LuckyWheelA11y, LuckyWheelFreeLabel, LuckyWheelAdLabel, LuckyWheelSpinning, LuckyWheelSpinFree, LuckyWheelSpin, LuckyWheelAdCreditTag, LuckyWheelWatchAdSpin, LuckyWheelWatchAdExtra, LuckyWheelDoneToday, LuckyWheelWebAdNote, LuckyWheelNextFree, LuckyWheelOdds, LuckyWheelHistory, LuckyWheelSlotGold, LuckyWheelSlotGems, LuckyWheelSlotXp, LuckyWheelSlotPlays, LuckyWheelSlotFrameTitle, LuckyWheelSlotFrame, LuckyWheelSlotTitle, LuckyWheelOddsTitle, LuckyWheelOddsNote, LuckyWheelOwnedGems, LuckyWheelOddsFooter, LuckyWheelHistoryTitle, LuckyWheelHistoryNote, LuckyWheelHistoryEmpty, LuckyWheelHistoryEmptyHint, LuckyWheelConvertedFrom, LuckyWheelSourceFree, LuckyWheelSourceAd, LuckyWheelJackpotRibbon, LuckyWheelNewFrame, LuckyWheelOwnedBody, LuckyWheelErrorNoFree, LuckyWheelErrorNoAd, LuckyWheelAdGranted, LuckyWheelWalletSource,
+    LuckyWheelToday, LuckyWheelYesterday, LuckyWheelHistoryGold, LuckyWheelOwnedWhatBoth, LuckyWheelOwnedWhatFrame, LuckyWheelOwnedWhatTitle,
     // #193 Thần Tài
     AchievementGoldEarned100000Title, AchievementGoldEarned100000Description,
     FrameGodOfWealthName, FrameGodOfWealthUnlockDescription, TitleGodOfWealthName, TitleGodOfWealthUnlockDescription,
