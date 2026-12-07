@@ -131,8 +131,8 @@ class LuckyWheelAdminService(
         if (problems.isNotEmpty()) throw AdminException(400, "LUCKY_WHEEL_INVALID", problems.joinToString("\n"))
         val before = store.live(now)
         store.insertConfig(latest + 1, request.definition, maxOf(effectiveFrom, now), actor.email, reason, now)
-        JdbcAdminTransaction(c).appendAudit(AuditEntry(
-            UUID.randomUUID().toString(), actor.id, "LUCKY_WHEEL_PUBLISH", "lucky-wheel:${latest + 1}", null, reason,
+        JdbcAdminTransaction(c).appendAudit(luckyWheelPublishAudit(
+            actor.id, latest + 1, reason,
             before?.let { summary(it.version, it.definition) }, summary(latest + 1, request.definition) + ";from=${maxOf(effectiveFrom, now)}", now
         ))
         view(c, now)
@@ -171,3 +171,12 @@ class LuckyWheelAdminService(
 
     private fun unavailable(): Nothing = throw AdminException(503, "STORAGE_UNAVAILABLE", legacyFallback("Kho dữ liệu vòng quay chưa sẵn sàng."))
 }
+
+/**
+ * Audit row for a published wheel version. `admin_audit_log.target_id` is a UUID column, so the target is a
+ * name-based UUID of "lucky-wheel:<version>" (same approach as the clan race), not the plain string.
+ */
+internal fun luckyWheelPublishAudit(actorId: String?, version: Int, reason: String, before: String?, after: String, now: Long) = AuditEntry(
+    UUID.randomUUID().toString(), actorId, "LUCKY_WHEEL_PUBLISH",
+    UUID.nameUUIDFromBytes("lucky-wheel:$version".toByteArray()).toString(), null, reason, before, after, now
+)
