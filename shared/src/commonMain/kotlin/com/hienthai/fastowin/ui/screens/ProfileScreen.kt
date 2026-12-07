@@ -1069,11 +1069,16 @@ fun ProfileSectionScreen(
     onDismissMissionReward: () -> Unit = {},
     /** "Đi xem" của nhiệm vụ xem quảng cáo (#194); null khi nền tảng không có quảng cáo. */
     onWatchAdMission: (() -> Unit)? = null,
+    onClaimNewbieMission: (String) -> Unit = {},
+    onNewbieMissionAction: ((String) -> Unit)? = null,
     checkInMonth: String? = null,
     /** Đồng hồ cho ô "Làm mới" của màn Nhiệm vụ (ảnh chụp test truyền giá trị cố định). */
-    nowEpochMillis: (() -> Long)? = null
+    nowEpochMillis: (() -> Long)? = null,
+    /** Tab mở sẵn của màn Nhiệm vụ: 0 ngày, 1 tuần, 2 Tân thủ (ảnh chụp test). */
+    missionsInitialTab: Int = 0
 ) {
     SystemBackHandler(onBack = onBack)
+    var missionsTab by rememberSaveable { mutableStateOf(missionsInitialTab) }
     val isLoading = when {
         section == ProfileSection.WALLET -> state.isWalletHistoryLoading
         isExternalProfile -> state.isFriendProfileLoading
@@ -1113,7 +1118,8 @@ fun ProfileSectionScreen(
             showBalances = !a1Section && section != ProfileSection.DAILY_CHECK_IN && section != ProfileSection.MISSIONS,
             showNotifications = !a1Section,
             actions = {
-                if (section == ProfileSection.MISSIONS) MissionsRefreshPill(nowEpochMillis)
+                // Tab Tân thủ không làm mới theo ngày nên không có ô "Làm mới".
+                if (section == ProfileSection.MISSIONS && !(missionsTab == 2 && missionState.newbie.known().isNotEmpty())) MissionsRefreshPill(nowEpochMillis)
                 if (!a1Section) {
                     HeaderRefreshAction(
                         isRefreshing = isLoading && state.equippingCosmeticId == null,
@@ -1160,7 +1166,11 @@ fun ProfileSectionScreen(
                             onRefresh = onRefreshMissions,
                             onClaim = onClaimMissionInstance,
                             onDismissReward = onDismissMissionReward,
-                            onWatchAd = onWatchAdMission
+                            onWatchAd = onWatchAdMission,
+                            onClaimNewbie = onClaimNewbieMission,
+                            selectedTab = missionsTab,
+                            onSelectTab = { missionsTab = it },
+                            onNewbieAction = onNewbieMissionAction
                         )
                         ProfileSection.COLLECTION -> A1CollectionContent(
                             state = state,

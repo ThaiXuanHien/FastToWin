@@ -83,7 +83,11 @@ fun A1MissionsContent(
     onRefresh: () -> Unit,
     onClaim: (String) -> Unit,
     onDismissReward: () -> Unit = {},
-    onWatchAd: (() -> Unit)? = null
+    onWatchAd: (() -> Unit)? = null,
+    onClaimNewbie: (String) -> Unit = {},
+    onNewbieAction: ((String) -> Unit)? = null,
+    selectedTab: Int? = null,
+    onSelectTab: (Int) -> Unit = {}
 ) {
     var dismissedRewardId by remember { mutableStateOf<String?>(null) }
     state.lastClaimedReward?.takeIf { it.instanceId != dismissedRewardId }?.let { receipt ->
@@ -95,8 +99,13 @@ fun A1MissionsContent(
             }
         )
     }
-    var cadenceIndex by rememberSaveable { mutableStateOf(0) }
-    val cadence = if (cadenceIndex == 0) MissionCadence.DAILY else MissionCadence.WEEKLY
+    var localTab by rememberSaveable { mutableStateOf(0) }
+    val cadenceIndex = selectedTab ?: localTab
+    val newbie = state.newbie.known()
+    // Tab Tân thủ chỉ hiện khi server có danh sách (server cũ / lỗi tải thì giữ 2 tab như trước).
+    val tabCount = if (newbie.isEmpty()) 2 else 3
+    val selected = cadenceIndex.coerceAtMost(tabCount - 1)
+    val cadence = if (selected == 0) MissionCadence.DAILY else MissionCadence.WEEKLY
     fun counts(c: MissionCadence): Pair<Int, Int> {
         val items = state.items.filter { it.period == c }
         return items.count { it.state != MissionClaimState.IN_PROGRESS } to items.size
@@ -105,15 +114,25 @@ fun A1MissionsContent(
     val (weeklyDone, weeklyTotal) = counts(MissionCadence.WEEKLY)
     Column(Modifier.fillMaxWidth().testTag("server_missions"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ArcadeSegmentedControl(
-            labels = listOf(
+            labels = if (tabCount == 2) listOf(
                 localized(TextKey.MissionsTabDaily, "done" to dailyDone, "total" to dailyTotal),
                 localized(TextKey.MissionsTabWeekly, "done" to weeklyDone, "total" to weeklyTotal)
+            ) else listOf(
+                localized(TextKey.MissionsTabDailyShort, "done" to dailyDone, "total" to dailyTotal),
+                localized(TextKey.MissionsTabWeeklyShort, "done" to weeklyDone, "total" to weeklyTotal),
+                if (newbie.all { it.state == MissionClaimState.CLAIMED }) localized(TextKey.MissionsTabNewbieDone)
+                else localized(TextKey.MissionsTabNewbie, "done" to newbie.count { it.state != MissionClaimState.IN_PROGRESS }, "total" to newbie.size)
             ),
-            selectedIndex = cadenceIndex,
-            onSelected = { cadenceIndex = it },
+            selectedIndex = selected,
+            onSelected = { localTab = it; onSelectTab(it) },
             modifier = Modifier.fillMaxWidth().testTag("missions_cadence"),
-            itemTestTag = { if (it == 0) "missions_tab_daily" else "missions_tab_weekly" }
+            widthByLabelLength = tabCount == 3,
+            itemTestTag = { when (it) { 0 -> "missions_tab_daily"; 1 -> "missions_tab_weekly"; else -> "missions_tab_newbie" } }
         )
+        if (selected == 2) {
+            A1NewbieMissions(newbie, state.pendingIds, state.itemErrors, onClaimNewbie, onNewbieAction)
+            return@Column
+        }
         if (state.isLoading && state.items.isEmpty()) {
             Text(
                 localized(TextKey.Loading),

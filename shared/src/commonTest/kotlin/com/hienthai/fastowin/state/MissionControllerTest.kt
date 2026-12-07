@@ -13,6 +13,13 @@ class MissionControllerTest {
         val claims = mutableListOf<Pair<String, CompletableDeferred<MissionClaimResponse>>>()
         override suspend fun list(scope: MissionScope): MissionListResponse = CompletableDeferred<MissionListResponse>().also { loads += it }.await()
         override suspend fun claim(instanceId: String, requestId: String): MissionClaimResponse = CompletableDeferred<MissionClaimResponse>().also { claims += requestId to it }.await()
+        var newbie: () -> NewbieMissionListResponse = { NewbieMissionListResponse(emptyList(), 1) }
+        val newbieClaims = mutableListOf<String>()
+        override suspend fun newbie(): NewbieMissionListResponse = newbie.invoke()
+        override suspend fun claimNewbie(code: String, requestId: String): NewbieMissionClaimResponse {
+            newbieClaims += requestId
+            return NewbieMissionClaimResponse(code, MissionClaimState.CLAIMED, MissionReward(gold = 100, xp = 20))
+        }
     }
     private fun row(id: String, state: MissionClaimState = MissionClaimState.CLAIMABLE) = MissionInstanceView(id, "ADMIN_CODE", MissionScope.PERSONAL, MissionAction.PLAY, MissionCadence.DAILY, MissionDifficulty.NORMAL, "2026-10-24", "2026-10-25", 7, 7, 7, MissionReward(gold=50), state, "MissionActionPLAY", mapOf("target" to "7"))
     private fun response(vararg rows: MissionInstanceView) = MissionListResponse(rows.toList(), 1)
@@ -143,5 +150,40 @@ class MissionControllerTest {
         api.claims[0].second.complete(MissionClaimResponse("A",MissionClaimState.CLAIMED,MissionReward())); claim.join()
         controller.claim("A"); assertEquals(1,api.claims.size)
         controller.close(); assertTrue(controller.state.value.items.isEmpty())
+    }
+
+    @Test fun `starter missions load with personal missions and claim once`() = runTest {
+        val api = Gateway(); var wallets = 0; val controller = MissionController(api, { wallets++ })
+        api.newbie = { NewbieMissionListResponse(listOf(
+            NewbieMissionView(NewbieMissionCodes.AVATAR, MissionReward(gold = 100, xp = 20), MissionClaimState.CLAIMABLE, 1, 1),
+            NewbieMissionView(NewbieMissionCodes.WHEEL_50, MissionReward(gold = 300), MissionClaimState.IN_PROGRESS, 12, 50)), 1) }
+        controller.setContext("player", MissionScope.PERSONAL)
+        val load = launch { controller.refresh() }; runCurrent()
+        api.loads.single().complete(response(row("daily")))
+        load.join()
+        assertEquals(2, controller.state.value.claimableCount, "starter claims count toward the badge")
+        controller.claimNewbie(NewbieMissionCodes.WHEEL_50)
+        assertTrue(api.newbieClaims.isEmpty(), "an unfinished starter mission cannot be claimed")
+        controller.claimNewbie(NewbieMissionCodes.AVATAR)
+        controller.claimNewbie(NewbieMissionCodes.AVATAR)
+        assertEquals(1, api.newbieClaims.size)
+        assertEquals(MissionClaimState.CLAIMED, controller.state.value.newbie.first().state)
+        assertEquals("newbie:NEWBIE_AVATAR", controller.state.value.lastClaimedReward?.instanceId)
+        assertEquals(1, wallets)
+        // A refresh that still says claimable (cached server) keeps the local claim; an old server only hides the tab.
+        api.newbie = { throw MissionApiException("NOT_FOUND") }
+        val again = launch { controller.refresh() }; runCurrent()
+        api.loads[1].complete(response(row("daily"))); again.join()
+        assertEquals(MissionClaimState.CLAIMED, controller.state.value.newbie.first().state)
+        assertNull(controller.state.value.loadError)
+    }
+
+    @Test fun `clan missions never load starter missions`() = runTest {
+        val api = Gateway(); var calls = 0; val controller = MissionController(api, {})
+        api.newbie = { calls++; NewbieMissionListResponse(emptyList(), 1) }
+        controller.setContext("player", MissionScope.CLAN, "clan")
+        val load = launch { controller.refresh() }; runCurrent()
+        api.loads.single().complete(response()); load.join()
+        assertEquals(0, calls)
     }
 }

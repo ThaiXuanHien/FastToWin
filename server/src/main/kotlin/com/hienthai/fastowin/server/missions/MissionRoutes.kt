@@ -22,6 +22,8 @@ fun Route.missionRoutes(service:MissionService,auth:AuthenticationService,adminE
     route("/api/missions") {
         get { call.respondMission { call.respond(service.personal(call.player(auth),call.supportsAdMissions())) } }
         get("/personal") { call.respondMission { call.respond(service.personal(call.player(auth),call.supportsAdMissions())) } }
+        get("/newbie") { call.respondMission { call.respond(service.newbie(call.player(auth))) } }
+        post("/newbie/{code}/claim") { call.respondMission { call.respond(service.claimNewbie(call.player(auth),call.parameters["code"]?:invalid(),call.body())) } }
         get("/clan") { call.respondMission { call.respond(service.clan(call.player(auth))) } }
         post("/{id}/claim") { call.respondMission { call.respond(service.claim(call.player(auth),call.id(),call.body())) } }
     }
@@ -31,6 +33,8 @@ fun Route.missionRoutes(service:MissionService,auth:AuthenticationService,adminE
             val state=call.request.queryParameters["state"]?.let { raw -> MissionCatalogState.entries.firstOrNull { it.name==raw }?:invalid() }
             call.respond(service.list(call.context(),call.page(),call.request.queryParameters["query"].orEmpty(),scope,state))
         } }
+        get("/newbie") { call.respondMission { call.respond(service.newbieRewards(call.context())) } }
+        put("/newbie/{code}") { call.respondMission { call.respond(service.updateNewbieReward(call.context(),call.parameters["code"]?:invalid(),call.body())) } }
         post { call.respondMission { call.respond(service.create(call.context(),call.body())) } }
         get("/{id}") { call.respondMission { call.respond(service.detail(call.context(),call.id())) } }
         put("/{id}/draft") { call.respondMission { call.respond(service.update(call.context(),call.id(),call.body())) } }

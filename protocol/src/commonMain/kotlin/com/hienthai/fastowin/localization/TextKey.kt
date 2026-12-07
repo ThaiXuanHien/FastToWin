@@ -499,5 +499,6 @@ ClanRaceTitle, ClanRacePrizes, ClanRacePerMember, ClanRaceEligibility, ClanRaceW
     MissionDescCHECK_IN, MissionDescDONATE_GOLD, MissionDescDONATE_GEMS, MissionDescOnlyRanked, MissionDescOnlyCasual,
     MissionDescClanShared, MissionDescClanStreak,
     // #194 watch-ad mission
-    MissionActionWATCH_AD, MissionDescWATCH_AD, MissionWatchAdGo, MissionWatchAdChooseTitle, MissionWatchAdForPlays, MissionWatchAdUnavailable, MissionDailyPinnedTag
+    MissionActionWATCH_AD, MissionDescWATCH_AD, MissionWatchAdGo, MissionWatchAdChooseTitle, MissionWatchAdForPlays, MissionWatchAdUnavailable, MissionDailyPinnedTag,
+    MissionsTabNewbie, MissionsTabNewbieDone, MissionsTabDailyShort, MissionsTabWeeklyShort, NewbieHeaderTitle, NewbieHeaderBody, NewbieClaim, NewbieGoChange, NewbieGoInvite, NewbieGoOpen, NewbieGoSpin, NewbieGoPlay, NewbieGoTopUp, NewbieTitleAVATAR, NewbieTitleFRIEND, NewbieTitleINVITE, NewbieTitleCHALLENGE, NewbieTitleRANKED, NewbieTitleCLAN, NewbieTitleWHEEL, NewbieTitleWHEEL_50, NewbieTitleDONATE, NewbieTitlePURCHASE, NewbieDescAVATAR, NewbieDescFRIEND, NewbieDescINVITE, NewbieDescCHALLENGE, NewbieDescRANKED, NewbieDescCLAN, NewbieDescWHEEL, NewbieDescWHEEL_50, NewbieDescDONATE, NewbieDescPURCHASE
 }

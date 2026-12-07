@@ -13,6 +13,9 @@ import kotlinx.coroutines.CancellationException
 interface MissionGateway {
     suspend fun list(scope: MissionScope): MissionListResponse
     suspend fun claim(instanceId: String, requestId: String): MissionClaimResponse
+    /** One-time "Tân thủ" missions (#195); an older server answers 404 and the tab stays hidden. */
+    suspend fun newbie(): NewbieMissionListResponse = NewbieMissionListResponse(emptyList(), 0)
+    suspend fun claimNewbie(code: String, requestId: String): NewbieMissionClaimResponse = throw MissionApiException("NOT_FOUND")
     fun close() = Unit
 }
 class MissionApiException(val code: String, override val message: String = "") : Exception(message)
@@ -36,6 +39,12 @@ class MissionApiClient(
         contentType(ContentType.Application.Json)
         setBody(MissionClaimRequest(requestId))
     }
+    override suspend fun newbie(): NewbieMissionListResponse = send("/newbie", HttpMethod.Get)
+    override suspend fun claimNewbie(code: String, requestId: String): NewbieMissionClaimResponse =
+        send("/newbie/${code.encodeURLPathPart()}/claim", HttpMethod.Post) {
+            contentType(ContentType.Application.Json)
+            setBody(MissionClaimRequest(requestId))
+        }
     override fun close() = client.close()
     private suspend fun request(path: String, method: HttpMethod, force: Boolean, configure: HttpRequestBuilder.() -> Unit) = client.request(baseUrl + path) {
             this.method = method
