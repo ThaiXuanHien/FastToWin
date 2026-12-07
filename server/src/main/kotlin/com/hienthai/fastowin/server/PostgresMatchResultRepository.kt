@@ -418,7 +418,7 @@ class PostgresMatchResultRepository(
                 userId = playerId,
                 candidates = completedAchievementCodes(
                     achievementProgress(connection, playerId),
-                    setOf("PLAYER_LEVEL_30")
+                    PROGRESSION_ACHIEVEMENT_CODES
                 ),
                 occurredAt = occurredAt,
                 matchId = matchId
