@@ -33,7 +33,7 @@ fun MissionDescriptionLine(mission: MissionInstanceView, modifier: Modifier = Mo
         Icon(Icons.Rounded.Info, contentDescription = null, tint = Color(0xFF6A8BB5), modifier = Modifier.padding(top = 2.dp).size(16.dp))
         Text(
             LocalLocalization.current.missionDescription(mission),
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 19.sp),
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 19.sp, letterSpacing = 0.sp),  // design: 500 13px/1.45, không giãn chữ
             fontWeight = FontWeight.Medium,
             color = A1Palette.Muted
         )
