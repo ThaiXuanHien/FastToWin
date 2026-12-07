@@ -56,4 +56,19 @@ class RewardedAdsTest {
         assertEquals(null, devRewardedAdReceipt("user-1", "", "request-1"))
         assertEquals(null, devRewardedAdReceipt("user-1", "transaction-1", ""))
     }
+
+    /** #194: a build without an ad SDK (AdMob DISABLED) never offers the "Xem 1 quảng cáo" mission. */
+    @Test
+    fun `watch ad mission needs a gateway that can show real ads`() {
+        val noSdk = DefaultRewardedAdGateway(isWeb = false)
+        noSdk.configure(RewardedAdAvailability.MOBILE_PRODUCTION)
+        kotlin.test.assertFalse(noSdk.supportsWatchAdMission())
+        val realAds = object : RewardedAdGateway by DefaultRewardedAdGateway(isWeb = false) {
+            override val offersRealAds = true
+        }
+        realAds.configure(RewardedAdAvailability.UNAVAILABLE)
+        kotlin.test.assertFalse(realAds.supportsWatchAdMission())
+        realAds.configure(RewardedAdAvailability.MOBILE_PRODUCTION)
+        assertEquals(rewardedAdsSupportedOnPlatform(), realAds.supportsWatchAdMission())
+    }
 }

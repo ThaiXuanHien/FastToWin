@@ -25,9 +25,8 @@ class MissionApiClient(
     private val accessTokenProvider: suspend (forceRefresh: Boolean) -> String?,
     private val requestConfigurator: AuthRequestConfigurator = NoOpAuthRequestConfigurator,
     client: HttpClient? = null,
-    /** Optional mission actions this client can show; WATCH_AD only where rewarded ads exist (#194). */
-    private val missionFeatures: List<MissionAction> =
-        if (com.hienthai.fastowin.platform.rewardedAdsSupportedOnPlatform()) listOf(MissionAction.WATCH_AD) else emptyList()
+    /** Optional mission actions this client can show right now; WATCH_AD only where a real rewarded ad can play (#194). */
+    private val missionFeatures: () -> List<MissionAction> = { emptyList() }
 ) : MissionGateway {
     private val baseUrl = "${serverUrl.toHttpBaseUrl()}/api/missions"
     private val client = client ?: HttpClient {
@@ -52,7 +51,7 @@ class MissionApiClient(
             val token = accessTokenProvider(force) ?: throw MissionApiException("UNAUTHORIZED")
             headers.append(HttpHeaders.Authorization, "Bearer $token")
             headers.append(HttpHeaders.CacheControl, "no-store")
-            if (missionFeatures.isNotEmpty()) headers.append(MISSION_FEATURES_HEADER, missionFeatures.joinToString(",") { it.name })
+            missionFeatures().takeIf { it.isNotEmpty() }?.let { features -> headers.append(MISSION_FEATURES_HEADER, features.joinToString(",") { it.name }) }
             configure()
         }
     private suspend inline fun <reified T> send(path: String, method: HttpMethod, noinline configure: HttpRequestBuilder.() -> Unit = {}): T {

@@ -83,6 +83,7 @@ import com.hienthai.fastowin.data.network.GiftApiClient
 import com.hienthai.fastowin.data.preferences.AppPreferences
 import com.hienthai.fastowin.data.preferences.AppPreferencesStore
 import com.hienthai.fastowin.platform.GameFeedbackEffect
+import com.hienthai.fastowin.platform.supportsWatchAdMission
 import com.hienthai.fastowin.platform.AppNavigationBridge
 import com.hienthai.fastowin.platform.NoOpAppNavigationBridge
 import com.hienthai.fastowin.platform.AppUpdateBridge
@@ -597,14 +598,22 @@ private fun GameContent(
         }
     }
     val missionScope = rememberCoroutineScope()
+    // #194: WATCH_AD only when this build can really play a rewarded ad (not in AdMob DISABLED builds).
+    val watchAdMissionFeatures: () -> List<com.hienthai.fastowin.protocol.MissionAction> = remember(rewardedAdGateway) {
+        { if (rewardedAdGateway.supportsWatchAdMission()) listOf(com.hienthai.fastowin.protocol.MissionAction.WATCH_AD) else emptyList() }
+    }
     val currentMissionOwner by rememberUpdatedState(accountUserId)
     val missionSessionEpoch = authState.session?.accessToken
     val personalMissions = remember(serverUrl, accountUserId, isGuest, authRequestConfigurator, controller) {
         if (isGuest || accountUserId == null || accessTokenProvider == null) null else
             com.hienthai.fastowin.state.MissionController(
-                com.hienthai.fastowin.data.network.MissionApiClient(serverUrl, accessTokenProvider, authRequestConfigurator),
+                com.hienthai.fastowin.data.network.MissionApiClient(serverUrl, accessTokenProvider, authRequestConfigurator, missionFeatures = watchAdMissionFeatures),
                 { if (currentMissionOwner == accountUserId) controller.refreshProfileAfterGiftClaim() }
             )
+    }
+    // #194: quảng cáo vừa sẵn sàng (server bật) thì tải lại để nhiệm vụ "Xem 1 quảng cáo" hiện ra.
+    LaunchedEffect(personalMissions, rewardedAdState.availability) {
+        if (rewardedAdGateway.supportsWatchAdMission()) personalMissions?.refresh()
     }
     // #194: sau khi xem quảng cáo, server cộng nhiệm vụ khi nhận SSV; tải lại danh sách để thẻ cập nhật.
     LaunchedEffect(rewardedAdGateway, personalMissions) {
@@ -617,7 +626,7 @@ private fun GameContent(
     val clanMissions = remember(serverUrl, accountUserId, isGuest, authRequestConfigurator, controller) {
         if (isGuest || accountUserId == null || accessTokenProvider == null) null else
             com.hienthai.fastowin.state.MissionController(
-                com.hienthai.fastowin.data.network.MissionApiClient(serverUrl, accessTokenProvider, authRequestConfigurator),
+                com.hienthai.fastowin.data.network.MissionApiClient(serverUrl, accessTokenProvider, authRequestConfigurator, missionFeatures = watchAdMissionFeatures),
                 { if (currentMissionOwner == accountUserId) controller.refreshProfileAfterGiftClaim() }
             )
     }
@@ -2375,7 +2384,7 @@ private fun GameContent(
                             onRefreshMissions = { missionScope.launch { personalMissions?.refresh() } },
                             onClaimMissionInstance = { id -> missionScope.launch { personalMissions?.claim(id) } },
                             onDismissMissionReward = { personalMissions?.clearLastClaimedReward() },
-                            onWatchAdMission = if (com.hienthai.fastowin.platform.rewardedAdsSupportedOnPlatform()) {
+                            onWatchAdMission = if (rewardedAdGateway.supportsWatchAdMission()) {
                                 { (state.profile?.userId ?: accountUserId)?.let(rewardedAdGateway::show) }
                             } else null,
                             onClaimNewbieMission = { code -> missionScope.launch { personalMissions?.claimNewbie(code) } },
