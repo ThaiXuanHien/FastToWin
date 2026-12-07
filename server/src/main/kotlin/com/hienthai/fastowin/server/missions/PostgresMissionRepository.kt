@@ -187,7 +187,7 @@ class JdbcMissionStore(private val c:Connection) {
         if(config.scope==MissionScope.PERSONAL) update("UPDATE user_missions SET claimed_at=CURRENT_TIMESTAMP WHERE user_id=? AND mission_code=? AND period_start=?",id(player),config.code,Date.valueOf(instance.start))
         if(instance.legacySource=="CLAN_QUEST") update("UPDATE clan_members SET quest_reward_claimed=TRUE WHERE clan_id=? AND user_id=?",id(instance.owner),id(player))
         if(config.scope==MissionScope.CLAN && reward.contributionPoints>0 && grant) update("INSERT INTO mission_contribution_events(source_id,user_id,clan_id,points,source_type) VALUES (?,?,?,?,'MISSION') ON CONFLICT DO NOTHING",instanceId,id(player),id(instance.owner),reward.contributionPoints)
-        if(grant) grantNewAchievements(c,id(player),completedAchievementCodes(achievementProgress(c,id(player)),setOf("PLAYER_LEVEL_30")),java.time.Instant.now(),null)
+        if(grant) grantNewAchievements(c,id(player),completedAchievementCodes(achievementProgress(c,id(player)),PROGRESSION_ACHIEVEMENT_CODES),java.time.Instant.now(),null)
         return MissionClaimResponse(instanceId,MissionClaimState.CLAIMED,reward)
     }
     fun claimLegacyPersonal(player:String,code:String,date:LocalDate):MissionRewardClaimResult {
