@@ -66,3 +66,17 @@ const val NEWBIE_WHEEL_SPIN_TARGET = 50
 @Serializable data class NewbieMissionClaimResponse(val code: String, val state: MissionClaimState, val reward: MissionReward)
 @Serializable data class NewbieRewardAdminView(val code: String, val reward: MissionReward, val version: Long, val claimedCount: Long)
 @Serializable data class NewbieRewardUpdateRequest(val reward: MissionReward, val expectedVersion: Long, val reason: String, val requestId: String)
+
+/** Admin "Đang hiển thị trên app" / "Kỳ tới sẽ hiện" panels (#198). */
+@Serializable data class MissionScheduleItem(
+    val definitionId: String, val code: String, val action: MissionAction, val difficulty: MissionDifficulty,
+    val pinned: Boolean, val completed: Long = 0, val claimed: Long = 0
+)
+/** [frozen] is true once the server has fixed this period's list; otherwise it is the forecast from the current catalog. */
+@Serializable data class MissionSchedulePeriod(val start: String, val endExclusive: String, val frozen: Boolean, val items: List<MissionScheduleItem>)
+@Serializable data class MissionScheduleCadence(
+    val period: MissionCadence, val current: MissionSchedulePeriod, val next: MissionSchedulePeriod,
+    /** Published rotating missions (pinned excluded) by difficulty for the next period. */
+    val pool: Map<MissionDifficulty, Int>, val catalogCount: Int
+)
+@Serializable data class MissionScheduleResponse(val scope: MissionScope, val cadences: List<MissionScheduleCadence>, val newbieCount: Int)

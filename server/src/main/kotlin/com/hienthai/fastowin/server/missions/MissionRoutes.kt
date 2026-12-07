@@ -31,7 +31,12 @@ fun Route.missionRoutes(service:MissionService,auth:AuthenticationService,adminE
         get { call.respondMission {
             val scope=call.request.queryParameters["scope"]?.let { raw -> MissionScope.entries.firstOrNull { it.name==raw }?:invalid() }
             val state=call.request.queryParameters["state"]?.let { raw -> MissionCatalogState.entries.firstOrNull { it.name==raw }?:invalid() }
-            call.respond(service.list(call.context(),call.page(),call.request.queryParameters["query"].orEmpty(),scope,state))
+            val period=call.request.queryParameters["period"]?.let { raw -> MissionCadence.entries.firstOrNull { it.name==raw }?:invalid() }
+            call.respond(service.list(call.context(),call.page(),call.request.queryParameters["query"].orEmpty(),scope,state,period))
+        } }
+        get("/schedule") { call.respondMission {
+            val scope=call.request.queryParameters["scope"]?.let { raw -> MissionScope.entries.firstOrNull { it.name==raw } }?:invalid()
+            call.respond(service.schedule(call.context(),scope))
         } }
         get("/newbie") { call.respondMission { call.respond(service.newbieRewards(call.context())) } }
         put("/newbie/{code}") { call.respondMission { call.respond(service.updateNewbieReward(call.context(),call.parameters["code"]?:invalid(),call.body())) } }
