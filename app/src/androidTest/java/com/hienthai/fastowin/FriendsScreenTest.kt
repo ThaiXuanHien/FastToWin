@@ -2,6 +2,7 @@ package com.hienthai.fastowin
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -55,7 +56,7 @@ class FriendsScreenTest {
     }
 
     @Test
-    fun recentPlayersAreNotShownInFriendsScreen() {
+    fun recentOpponentsShowInTheirOwnSectionWithFriendState() {
         val sharedUserId = "player-1"
         val state = GameState(
             social = FriendsSnapshot(
@@ -102,7 +103,11 @@ class FriendsScreenTest {
         composeRule.onNodeWithText("Bạn bè Hiếu").assertIsDisplayed()
         composeRule.onNodeWithTag("avatar_frame:frame_gold").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithText("Vừa thi đấu cùng").fetchSemanticsNodes().size)
-        assertEquals(0, composeRule.onAllNodesWithText("Đối thủ gần đây Hiếu").fetchSemanticsNodes().size)
+        // #197: đối thủ gần đây có mục riêng; người đã là bạn hiện nút "Bạn bè" thay vì "Kết bạn".
+        composeRule.onNodeWithText("Đối thủ gần đây").assertIsDisplayed()
+        composeRule.onNodeWithTag("recent_opponent:$sharedUserId").assertIsDisplayed()
+        composeRule.onNodeWithTag("friend_pill:FRIEND", useUnmergedTree = true).assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("friend_pill:ADD", useUnmergedTree = true).fetchSemanticsNodes().size)
     }
 
     @Test

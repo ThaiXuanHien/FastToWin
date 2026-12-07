@@ -87,6 +87,8 @@ fun protocolTextKeyForCode(code: String): TextKey? = when (code) {
     "FRIEND_REQUEST_ACCEPTED" -> TextKey.FriendRequestAcceptedNotice
     "ALREADY_FRIENDS" -> TextKey.AlreadyFriendsNotice
     "FRIEND_REQUEST_ALREADY_SENT" -> TextKey.FriendRequestAlreadySentNotice
+    "FRIEND_REQUEST_DAILY_LIMIT" -> TextKey.FriendRequestDailyLimitNotice
+    "FRIEND_MUTUAL" -> TextKey.FriendMutualAcceptedNotice
     "FRIEND_REQUEST_DECLINED" -> TextKey.FriendRequestDeclinedNotice
     "FRIEND_REMOVED" -> TextKey.FriendRemovedNotice
     "PLAYER_BLOCKED" -> TextKey.PlayerBlockedNotice
