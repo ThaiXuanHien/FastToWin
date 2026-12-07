@@ -23,11 +23,29 @@ class MissionService(
         if(mutation) service.requireOrigin(context.origin) else context.origin?.let(service::requireOrigin)
         return service.authorize(admin,context.token,context.csrfToken,mutation,owner).also { if(it.role==AdminRole.SUPPORT) forbidden() }
     }
-    suspend fun list(context:MissionAdminContext,page:PageRequest=PageRequest(),query:String="",scope:MissionScope?=null,state:MissionCatalogState?=null):AdminPage<MissionAdminView> = storage(true) {
+    suspend fun list(context:MissionAdminContext,page:PageRequest=PageRequest(),query:String="",scope:MissionScope?=null,state:MissionCatalogState?=null,period:MissionCadence?=null):AdminPage<MissionAdminView> = storage(true) {
         authorize(context)
         if(query.length>128 || query.any(Char::isISOControl)) invalid()
-        val all=catalog().filter { (scope==null || it.draft.scope==scope) && (state==null || it.state==state) && it.draft.code.contains(query,true) }
+        val all=catalog().filter { (scope==null || it.draft.scope==scope) && (state==null || it.state==state) && (period==null || it.draft.period==period) && it.draft.code.contains(query,true) }
         page.result(all.drop(page.offset).take(page.pageSize),all.size.toLong())
+    }
+    /** What players see now and what the next period will show, per cadence (#198). */
+    suspend fun schedule(context:MissionAdminContext,scope:MissionScope):MissionScheduleResponse=storage(true) {
+        authorize(context)
+        val today=missionDate(nowMillis());val catalog=catalog()
+        fun period(cadence:MissionCadence,start:LocalDate,withStats:Boolean):MissionSchedulePeriod {
+            val (frozen,selected)=forecast(scope,cadence,start)
+            val stats=if(withStats) periodStats(start,selected.map { it.definitionId }) else emptyMap()
+            return MissionSchedulePeriod(start.toString(),nextPeriod(cadence,start).toString(),frozen,selected.map {
+                val (completed,claimed)=stats[it.definitionId]?:(0L to 0L)
+                MissionScheduleItem(it.definitionId,it.config.code,it.config.action,it.config.difficulty,it.config.pinned,completed,claimed)
+            })
+        }
+        MissionScheduleResponse(scope,MissionCadence.entries.map { cadence ->
+            val current=periodStart(cadence,today);val next=nextPeriod(cadence,today)
+            val pool=selections(scope,cadence,next).filterNot { it.config.pinned }.groupingBy { it.config.difficulty }.eachCount()
+            MissionScheduleCadence(cadence,period(cadence,current,true),period(cadence,next,false),pool,catalog.count { it.draft.scope==scope && it.draft.period==cadence })
+        },if(scope==MissionScope.PERSONAL) newbieRewards().size else 0)
     }
     suspend fun detail(context:MissionAdminContext,id:String):MissionAdminView=storage(true) { authorize(context);validId(id);find(id) }
     suspend fun create(context:MissionAdminContext,request:MissionDraftRequest):MissionAdminView=mutate(context,"CREATE",null,request.expectedVersion,request.reason,request.requestId,Json.encodeToString(request)) { _,actor ->
@@ -48,8 +66,8 @@ class MissionService(
         val value=find(id);validate(value.draft)
         val from=effective(value.draft)
         val pool=selections(value.draft.scope,value.draft.period,from).filter { it.definitionId!=id }+MissionSelection(id,value.version,value.draft)
-        val selected=if(value.draft.scope==MissionScope.CLAN) pool else selectMissions(value.draft.period,from,pool) { it.config.difficulty }
-        val warnings=if(value.draft.scope==MissionScope.PERSONAL && selected.size<4) listOf("MISSION_POOL_SHORTAGE") else emptyList()
+        val selected=if(value.draft.scope==MissionScope.CLAN) pool else planPersonal(value.draft.period,from,pool)
+        val warnings=if(value.draft.scope==MissionScope.PERSONAL && selected.count { !it.config.pinned }<4) listOf("MISSION_POOL_SHORTAGE") else emptyList()
         audit(authorize(context).id,"PREVIEW",null,value,null,null)
         MissionPreview(value,from.toString(),value.draft.reward,selected.map { it.config.code },warnings,nowMillis())
     }
@@ -80,11 +98,32 @@ class MissionService(
     private fun JdbcMissionStore.audit(actor:String,action:String,before:MissionAdminView?,after:MissionAdminView?,request:String?,reason:String?) {
         admin.appendAudit(AuditEntry(UUID.randomUUID().toString(),actor,"MISSION_$action",after?.id?:before?.id,request,reason,before?.let { Json.encodeToString(it) },after?.let { Json.encodeToString(it) },nowMillis()))
     }
-    suspend fun personal(player:String):MissionListResponse=storage { MissionListResponse(list(player,MissionScope.PERSONAL,nowMillis()),nowMillis()) }
+    suspend fun personal(player:String,adMissions:Boolean=false):MissionListResponse=storage { MissionListResponse(list(player,MissionScope.PERSONAL,nowMillis(),adMissions),nowMillis()) }
     suspend fun clan(player:String):MissionListResponse=storage { MissionListResponse(list(player,MissionScope.CLAN,nowMillis()),nowMillis()) }
     suspend fun claim(player:String,id:String,request:MissionClaimRequest):MissionClaimResponse {
         validId(id);validRequest(request.requestId)
         return storage { claim(player,id,request.requestId,nowMillis()) }
+    }
+    suspend fun newbie(player:String):NewbieMissionListResponse=storage { NewbieMissionListResponse(newbieMissions(player,nowMillis()),nowMillis()) }
+    suspend fun claimNewbie(player:String,code:String,request:MissionClaimRequest):NewbieMissionClaimResponse {
+        validRequest(request.requestId)
+        return storage { claimNewbie(player,code,nowMillis()) }
+    }
+    suspend fun newbieRewards(context:MissionAdminContext):List<NewbieRewardAdminView> = storage(true) { authorize(context);newbieRewards() }
+    /** Owner-only: the new reward applies to later claims; audited with the reason. */
+    suspend fun updateNewbieReward(context:MissionAdminContext,code:String,request:NewbieRewardUpdateRequest):NewbieRewardAdminView=storage(true) {
+        val actor=authorize(context,true,true)
+        if(code !in NewbieMissionCodes.all) missing()
+        if(request.expectedVersion<1 || request.reason.isBlank() || request.reason.length>500 || request.reason.any(Char::isISOControl)) invalid()
+        validRequest(request.requestId)
+        val reward=request.reward
+        if(reward.contributionPoints!=0 || listOf(reward.gold,reward.gems,reward.xp).any { it !in 0..1_000_000 }) invalid()
+        val before=newbieRewards().firstOrNull { it.code==code }?:missing()
+        // A retried request finds its own change already applied.
+        if(before.version==request.expectedVersion+1 && before.reward==reward) return@storage before
+        val after=updateNewbieReward(code,reward,request.expectedVersion)
+        admin.appendAudit(AuditEntry(UUID.randomUUID().toString(),actor.id,"NEWBIE_REWARD_UPDATE",null,request.requestId,request.reason,Json.encodeToString(before),Json.encodeToString(after),nowMillis()))
+        after
     }
     private fun effective(config:MissionConfig):LocalDate {
         val next=nextPeriod(config.period,missionDate(nowMillis()))
@@ -106,9 +145,15 @@ class MissionService(
             if(value.streakThreshold==null || value.streakThreshold !in 1..1_000_000_000) invalid()
         } else if(value.streakThreshold!=null) invalid()
         // Settlement records one global streak across eligible match types.
-        if(value.matchType!=null && value.action in setOf(MissionAction.WIN_STREAK,MissionAction.CHECK_IN,MissionAction.DONATE_GOLD,MissionAction.DONATE_GEMS)) invalid()
+        if(value.matchType!=null && value.action in setOf(MissionAction.WIN_STREAK,MissionAction.CHECK_IN,MissionAction.DONATE_GOLD,MissionAction.DONATE_GEMS,MissionAction.WATCH_AD)) invalid()
+        // #194: ad missions and pinning exist only for personal missions (clans already show every mission).
+        if(value.scope==MissionScope.CLAN && (value.action==MissionAction.WATCH_AD || value.pinned)) invalid()
         val start=value.startsOn?.let { date(it) };val end=value.endsOn?.let { date(it) }
         if(start!=null && end!=null && start>=end) invalid()
+        // #196: optional player-facing description override; the admin sends null for "auto".
+        listOfNotNull(value.descriptionVi,value.descriptionEn).forEach { text ->
+            if(text!=text.trim() || text.isEmpty() || text.length>MISSION_DESCRIPTION_MAX_LENGTH || text.any { it.isISOControl() }) invalid()
+        }
     }
     private fun date(value:String):LocalDate=try { LocalDate.parse(value).also { if(it.toString()!=value || it.year !in 1970..9999) invalid() } } catch(_:java.time.DateTimeException) { invalid() }
     private fun validId(value:String) { if(runCatching { UUID.fromString(value).toString()==value.lowercase() }.getOrDefault(false).not()) invalid() }

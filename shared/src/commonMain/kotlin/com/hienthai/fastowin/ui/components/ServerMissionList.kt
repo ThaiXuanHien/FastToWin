@@ -98,6 +98,7 @@ fun ServerMissionCard(mission: MissionInstanceView, pending: Boolean, hasError: 
             fontWeight = FontWeight.SemiBold,
             color = A1Palette.Ink
         )
+        MissionDescriptionLine(mission)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.weight(1f)) {
                 com.hienthai.fastowin.ui.screens.A1ProgressBar(

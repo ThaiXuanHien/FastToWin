@@ -16,10 +16,14 @@ import java.nio.charset.CodingErrorAction
 import java.sql.SQLException
 
 private val missionJson=Json { ignoreUnknownKeys=false }
+/** Only clients that can decode WATCH_AD receive ad missions; the web build never sends it (#194). */
+private fun ApplicationCall.supportsAdMissions():Boolean=request.headers[MISSION_FEATURES_HEADER].orEmpty().split(',').any { it.trim()==MissionAction.WATCH_AD.name }
 fun Route.missionRoutes(service:MissionService,auth:AuthenticationService,adminEnabled:Boolean) {
     route("/api/missions") {
-        get { call.respondMission { call.respond(service.personal(call.player(auth))) } }
-        get("/personal") { call.respondMission { call.respond(service.personal(call.player(auth))) } }
+        get { call.respondMission { call.respond(service.personal(call.player(auth),call.supportsAdMissions())) } }
+        get("/personal") { call.respondMission { call.respond(service.personal(call.player(auth),call.supportsAdMissions())) } }
+        get("/newbie") { call.respondMission { call.respond(service.newbie(call.player(auth))) } }
+        post("/newbie/{code}/claim") { call.respondMission { call.respond(service.claimNewbie(call.player(auth),call.parameters["code"]?:invalid(),call.body())) } }
         get("/clan") { call.respondMission { call.respond(service.clan(call.player(auth))) } }
         post("/{id}/claim") { call.respondMission { call.respond(service.claim(call.player(auth),call.id(),call.body())) } }
     }
@@ -27,8 +31,15 @@ fun Route.missionRoutes(service:MissionService,auth:AuthenticationService,adminE
         get { call.respondMission {
             val scope=call.request.queryParameters["scope"]?.let { raw -> MissionScope.entries.firstOrNull { it.name==raw }?:invalid() }
             val state=call.request.queryParameters["state"]?.let { raw -> MissionCatalogState.entries.firstOrNull { it.name==raw }?:invalid() }
-            call.respond(service.list(call.context(),call.page(),call.request.queryParameters["query"].orEmpty(),scope,state))
+            val period=call.request.queryParameters["period"]?.let { raw -> MissionCadence.entries.firstOrNull { it.name==raw }?:invalid() }
+            call.respond(service.list(call.context(),call.page(),call.request.queryParameters["query"].orEmpty(),scope,state,period))
         } }
+        get("/schedule") { call.respondMission {
+            val scope=call.request.queryParameters["scope"]?.let { raw -> MissionScope.entries.firstOrNull { it.name==raw } }?:invalid()
+            call.respond(service.schedule(call.context(),scope))
+        } }
+        get("/newbie") { call.respondMission { call.respond(service.newbieRewards(call.context())) } }
+        put("/newbie/{code}") { call.respondMission { call.respond(service.updateNewbieReward(call.context(),call.parameters["code"]?:invalid(),call.body())) } }
         post { call.respondMission { call.respond(service.create(call.context(),call.body())) } }
         get("/{id}") { call.respondMission { call.respond(service.detail(call.context(),call.id())) } }
         put("/{id}/draft") { call.respondMission { call.respond(service.update(call.context(),call.id(),call.body())) } }

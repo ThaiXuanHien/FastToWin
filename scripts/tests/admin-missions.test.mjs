@@ -39,3 +39,28 @@ test('mode-qualified streaks are rejected but supported mode-qualified actions r
     for(const action of ['PLAY','WIN','CORRECT','ACCURACY','PERFECT_WIN'])assert.deepEqual(validateMission({...draft,scope,action,matchType,...(action==='ACCURACY'?{accuracyPercent:90}:{})}),{});
   }
 });
+
+test('player description is generated from action, match type and clan rules unless overridden (#196)', async () => {
+  const { autoDescription, playerDescription, validateMission } = await import('../../server/src/main/resources/admin/admin-missions.js');
+  assert.equal(autoDescription({ scope: 'PERSONAL', action: 'PERFECT_WIN', target: 1 }), 'Thắng trận online mà không chọn sai số nào.');
+  assert.equal(autoDescription({ scope: 'PERSONAL', action: 'WIN', target: 3, matchType: 'RANKED' }), 'Thắng trận online. Không tính trận với máy. Chỉ tính trận Đấu hạng.');
+  assert.equal(autoDescription({ scope: 'PERSONAL', action: 'ACCURACY', target: 1, accuracyPercent: 80 }), 'Một trận được tính khi tỉ lệ chọn đúng của bạn từ 80% trở lên.');
+  assert.match(autoDescription({ scope: 'CLAN', action: 'WIN', target: 50 }), /mỗi thành viên tự nhận thưởng 1 lần/);
+  assert.equal(autoDescription({ scope: 'CLAN', action: 'WIN_STREAK', target: 5, streakThreshold: 3 }), 'Mỗi người tự thắng liên tiếp 3 trận (Đấu thường + Đấu hạng). Không cộng chuỗi của nhiều người.');
+  assert.equal(playerDescription({ scope: 'PERSONAL', action: 'WIN', target: 1, descriptionVi: 'Câu riêng' }), 'Câu riêng');
+  const base = { code: 'DESC', scope: 'PERSONAL', action: 'PLAY', period: 'DAILY', difficulty: 'EASY', target: 1, reward: {} };
+  assert.deepEqual(validateMission({ ...base, descriptionVi: 'Hợp lệ' }), {});
+  assert.ok(validateMission({ ...base, descriptionEn: 'x'.repeat(161) }).descriptionEn);
+});
+
+test('starter rewards are bounded integers with a reason, and every server code has a label (#195 #198)', async () => {
+  const { validateNewbieReward, newbieTexts } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+  assert.deepEqual(validateNewbieReward({ gold: 100, gems: 0, xp: 20 }, 'Tăng thưởng'), {});
+  const errors = validateNewbieReward({ gold: -1, gems: 1.5, xp: 1_000_001 }, ' ');
+  assert.deepEqual(Object.keys(errors).sort(), ['gems', 'gold', 'reason', 'xp']);
+  assert.ok(validateNewbieReward({ gold: 1, gems: 0, xp: 0 }, 'a\u0001b').reason);
+  const protocol = await readFile(new URL('../../protocol/src/commonMain/kotlin/com/hienthai/fastowin/protocol/MissionProtocol.kt', import.meta.url), 'utf8');
+  const codes = [...protocol.matchAll(/const val \w+ = "(NEWBIE_\w+)"/g)].map(match => match[1]);
+  assert.equal(codes.length, 10);
+  assert.deepEqual(Object.keys(newbieTexts).sort(), codes.sort());
+});

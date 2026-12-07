@@ -1,5 +1,8 @@
 package com.hienthai.fastowin.server.ads
 
+import com.hienthai.fastowin.server.missions.JdbcMissionStore
+import com.hienthai.fastowin.server.missions.MissionProgressEvent
+
 import com.hienthai.fastowin.protocol.*
 import com.hienthai.fastowin.server.PostgresPlayQuotaRepository
 import com.hienthai.fastowin.server.luckywheel.grantLuckyWheelAdCredit
@@ -69,6 +72,14 @@ class PostgresAdMobRepository(private val dataSource: DataSource) : AdMobReposit
         c.prepareStatement("UPDATE admob_rewarded_sessions SET provider_transaction_id=?,provider_event_at_millis=? WHERE id=?").use {
             it.setString(1, event.transactionId); it.setLong(2, event.timestampMillis); it.setString(3, session.id)
             check(it.executeUpdate() == 1)
+        }
+        // #194: every verified rewarded ad (any purpose) counts once toward "watch an ad" missions.
+        // A mission problem must never block the ad reward itself, so it runs behind a savepoint.
+        val beforeMission = c.setSavepoint()
+        try {
+            JdbcMissionStore(c).record(MissionProgressEvent("ad:${event.transactionId}", session.userId, now, adWatched = true))
+        } catch (failure: Exception) {
+            c.rollback(beforeMission)
         }
         session.copy(transactionId = event.transactionId, eventAt = event.timestampMillis)
     }

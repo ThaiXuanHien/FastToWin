@@ -676,9 +676,10 @@ private fun ProfileIdentityPanel(
     val equippedFrame = progression.cosmetics.firstOrNull {
         it.type == CosmeticType.FRAME && it.equipped
     }?.id ?: "frame_default"
-    val equippedTitle = progression.cosmetics.firstOrNull {
+    val equippedTitleCosmetic = progression.cosmetics.firstOrNull {
         it.type == CosmeticType.TITLE && it.equipped
-    }?.localizedName() ?: localized(TextKey.Rookie)
+    }
+    val equippedTitle = equippedTitleCosmetic?.localizedName() ?: localized(TextKey.Rookie)
     val isMaxLevel = progression.level >= 100
     // Thẻ hồ sơ A1: avatar có khung, tên, danh hiệu tím, mã; cấp + XP; ô hạng vàng.
     Column(
@@ -712,7 +713,15 @@ private fun ProfileIdentityPanel(
                         overflow = TextOverflow.Ellipsis
                     )
                     val titleDescription = localized(TextKey.TitleValue, "title" to equippedTitle)
-                    A1Tag(
+                    // Danh hiệu Thần Tài (#193) dùng chip vàng-đỏ riêng cho nổi bật.
+                    if (equippedTitleCosmetic?.id == com.hienthai.fastowin.ui.components.GOD_OF_WEALTH_TITLE) {
+                        com.hienthai.fastowin.ui.components.GodOfWealthTitleChip(
+                            equippedTitle,
+                            modifier = Modifier.clearAndSetSemantics { contentDescription = titleDescription },
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    } else A1Tag(
                         equippedTitle,
                         A1TagTone.PURPLE,
                         icon = Icons.Rounded.WorkspacePremium,
@@ -1064,11 +1073,18 @@ fun ProfileSectionScreen(
     onRefreshMissions: () -> Unit = {},
     onClaimMissionInstance: (String) -> Unit = {},
     onDismissMissionReward: () -> Unit = {},
+    /** "Đi xem" của nhiệm vụ xem quảng cáo (#194); null khi nền tảng không có quảng cáo. */
+    onWatchAdMission: (() -> Unit)? = null,
+    onClaimNewbieMission: (String) -> Unit = {},
+    onNewbieMissionAction: ((String) -> Unit)? = null,
     checkInMonth: String? = null,
     /** Đồng hồ cho ô "Làm mới" của màn Nhiệm vụ (ảnh chụp test truyền giá trị cố định). */
-    nowEpochMillis: (() -> Long)? = null
+    nowEpochMillis: (() -> Long)? = null,
+    /** Tab mở sẵn của màn Nhiệm vụ: 0 ngày, 1 tuần, 2 Tân thủ (ảnh chụp test). */
+    missionsInitialTab: Int = 0
 ) {
     SystemBackHandler(onBack = onBack)
+    var missionsTab by rememberSaveable { mutableStateOf(missionsInitialTab) }
     val isLoading = when {
         section == ProfileSection.WALLET -> state.isWalletHistoryLoading
         isExternalProfile -> state.isFriendProfileLoading
@@ -1110,7 +1126,8 @@ fun ProfileSectionScreen(
             showBalances = !a1Section && section != ProfileSection.DAILY_CHECK_IN && section != ProfileSection.MISSIONS,
             showNotifications = !a1Section,
             actions = {
-                if (section == ProfileSection.MISSIONS) MissionsRefreshPill(nowEpochMillis)
+                // Tab Tân thủ không làm mới theo ngày nên không có ô "Làm mới".
+                if (section == ProfileSection.MISSIONS && !(missionsTab == 2 && missionState.newbie.known().isNotEmpty())) MissionsRefreshPill(nowEpochMillis)
                 if (!a1Section) {
                     HeaderRefreshAction(
                         isRefreshing = isLoading && state.equippingCosmeticId == null,
@@ -1156,7 +1173,12 @@ fun ProfileSectionScreen(
                             state = missionState,
                             onRefresh = onRefreshMissions,
                             onClaim = onClaimMissionInstance,
-                            onDismissReward = onDismissMissionReward
+                            onDismissReward = onDismissMissionReward,
+                            onWatchAd = onWatchAdMission,
+                            onClaimNewbie = onClaimNewbieMission,
+                            selectedTab = missionsTab,
+                            onSelectTab = { missionsTab = it },
+                            onNewbieAction = onNewbieMissionAction
                         )
                         ProfileSection.COLLECTION -> A1CollectionContent(
                             state = state,

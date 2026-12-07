@@ -489,6 +489,18 @@ ClanRaceTitle, ClanRacePrizes, ClanRacePerMember, ClanRaceEligibility, ClanRaceW
     // Lucky wheel (issue #189)
     LuckyWheelTitle, LuckyWheelHomeShortcut, LuckyWheelHomeBadge, LuckyWheelLoading, LuckyWheelErrorGeneric, LuckyWheelUnavailable, LuckyWheelA11y, LuckyWheelFreeLabel, LuckyWheelAdLabel, LuckyWheelSpinning, LuckyWheelSpinFree, LuckyWheelSpin, LuckyWheelAdCreditTag, LuckyWheelWatchAdSpin, LuckyWheelWatchAdExtra, LuckyWheelDoneToday, LuckyWheelWebAdNote, LuckyWheelNextFree, LuckyWheelOdds, LuckyWheelHistory, LuckyWheelSlotGold, LuckyWheelSlotGems, LuckyWheelSlotXp, LuckyWheelSlotPlays, LuckyWheelSlotFrameTitle, LuckyWheelSlotFrame, LuckyWheelSlotTitle, LuckyWheelOddsTitle, LuckyWheelOddsNote, LuckyWheelOwnedGems, LuckyWheelOddsFooter, LuckyWheelHistoryTitle, LuckyWheelHistoryNote, LuckyWheelHistoryEmpty, LuckyWheelHistoryEmptyHint, LuckyWheelConvertedFrom, LuckyWheelSourceFree, LuckyWheelSourceAd, LuckyWheelJackpotRibbon, LuckyWheelNewFrame, LuckyWheelOwnedBody, LuckyWheelErrorNoFree, LuckyWheelErrorNoAd, LuckyWheelAdGranted, LuckyWheelWalletSource,
     LuckyWheelToday, LuckyWheelYesterday, LuckyWheelHistoryGold, LuckyWheelOwnedWhatBoth, LuckyWheelOwnedWhatFrame, LuckyWheelOwnedWhatTitle,
+    // #193 Thần Tài
+    AchievementGoldEarned100000Title, AchievementGoldEarned100000Description,
+    FrameGodOfWealthName, FrameGodOfWealthUnlockDescription, TitleGodOfWealthName, TitleGodOfWealthUnlockDescription,
+    GodOfWealthUnlockedTitle, GodOfWealthUnlockedBody, GodOfWealthFrameChip, WearNowCaps,
+    GodOfWealthTitleChipLabel, GodOfWealthFrameNameChip,
+    // #196 mission descriptions
+    MissionDescPLAY, MissionDescWIN, MissionDescCORRECT, MissionDescACCURACY, MissionDescPERFECT_WIN, MissionDescWIN_STREAK,
+    MissionDescCHECK_IN, MissionDescDONATE_GOLD, MissionDescDONATE_GEMS, MissionDescOnlyRanked, MissionDescOnlyCasual,
+    MissionDescClanShared, MissionDescClanStreak,
+    // #194 watch-ad mission
+    MissionActionWATCH_AD, MissionDescWATCH_AD, MissionWatchAdGo, MissionWatchAdChooseTitle, MissionWatchAdForPlays, MissionWatchAdUnavailable, MissionDailyPinnedTag,
+    MissionsTabNewbie, MissionsTabNewbieDone, MissionsTabDailyShort, MissionsTabWeeklyShort, NewbieHeaderTitle, NewbieHeaderBody, NewbieClaim, NewbieGoChange, NewbieGoInvite, NewbieGoOpen, NewbieGoSpin, NewbieGoPlay, NewbieGoTopUp, NewbieTitleAVATAR, NewbieTitleFRIEND, NewbieTitleINVITE, NewbieTitleCHALLENGE, NewbieTitleRANKED, NewbieTitleCLAN, NewbieTitleWHEEL, NewbieTitleWHEEL_50, NewbieTitleDONATE, NewbieTitlePURCHASE, NewbieDescAVATAR, NewbieDescFRIEND, NewbieDescINVITE, NewbieDescCHALLENGE, NewbieDescRANKED, NewbieDescCLAN, NewbieDescWHEEL, NewbieDescWHEEL_50, NewbieDescDONATE, NewbieDescPURCHASE,
     // #197 Friends after match
     FriendMutualAcceptedNotice, FriendRequestDailyLimitNotice, FriendBadgeAdd, FriendBadgeSent, FriendBadgeAccept, FriendBadgeFriends, FriendStateAdd, FriendStateSent, FriendStateAccept, FriendStateFriends, RecentOpponentsTitle, RecentOpponentsMeta, RecentOpponentsMore
 }

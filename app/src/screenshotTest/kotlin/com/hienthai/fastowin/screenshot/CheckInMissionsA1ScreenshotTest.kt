@@ -97,7 +97,7 @@ private fun mission(
     reward, state, "MissionAction${action.name}", args, MatchType.RANKED, accuracy
 )
 
-private fun designMissions() = listOf(
+internal fun designMissions() = listOf(
     mission("win3", MissionAction.WIN, MissionDifficulty.NORMAL, 3, 3, MissionReward(xp = 40, gold = 300, gems = 0), MissionClaimState.CLAIMABLE),
     mission("perfect", MissionAction.PERFECT_WIN, MissionDifficulty.NORMAL, 1, 0, MissionReward(xp = 30, gold = 200, gems = 0), MissionClaimState.IN_PROGRESS),
     mission("play5", MissionAction.PLAY, MissionDifficulty.EASY, 5, 3, MissionReward(xp = 0, gold = 150, gems = 0), MissionClaimState.IN_PROGRESS),
@@ -108,7 +108,7 @@ private fun designMissions() = listOf(
 )
 
 /** 16:18 giờ Việt Nam của một ngày cố định → ô "Làm mới 07:42". */
-private val missionsNow: Long = run {
+internal val missionsNow: Long = run {
     val dayStartVn = 1_795_000_000_000L - (1_795_000_000_000L + 7 * 3_600_000L) % 86_400_000L
     dayStartVn + (16 * 60 + 18) * 60_000L
 }
@@ -130,3 +130,32 @@ fun missionsA1() = ProvideLocalization(AppLanguage.VIETNAMESE) {
         }
     }
 }
+
+/** #194: "Xem 1 quảng cáo" ghim đầu danh sách, nhãn "Mỗi ngày" + nút "Đi xem"; bản đã xem thì nhận thưởng. */
+@Composable
+private fun MissionsWatchAdFrame(watched: Boolean) = ProvideLocalization(AppLanguage.VIETNAMESE) {
+    FastToWinTheme {
+        A1SkyBackdrop(Modifier.fillMaxSize(), showHills = false) {
+            val ad = mission("ad", MissionAction.WATCH_AD, MissionDifficulty.EASY, 1, if (watched) 1 else 0, MissionReward(xp = 10, gold = 50, gems = 0),
+                if (watched) MissionClaimState.CLAIMABLE else MissionClaimState.IN_PROGRESS)
+            ProfileSectionScreen(
+                state = ArcadeScreenshotFixtures.homeState(), profile = ArcadeScreenshotFixtures.profile(), section = ProfileSection.MISSIONS,
+                isExternalProfile = false, canEdit = true, onBack = {}, onRefresh = {}, onOpenMatchDetail = {}, onCloseMatchDetail = {},
+                onEquipCosmetics = { _, _ -> }, onClaimMissionReward = {}, onSave = { _, _ -> }, onOpenNotifications = {},
+                missionState = MissionState(items = listOf(ad) + designMissions()),
+                onWatchAdMission = {},
+                nowEpochMillis = { missionsNow }
+            )
+        }
+    }
+}
+
+@PreviewTest
+@Preview(name = "small_360", widthDp = 360, heightDp = 780)
+@Composable
+fun missionsWatchAdA1() = MissionsWatchAdFrame(watched = false)
+
+@PreviewTest
+@Preview(name = "small_360", widthDp = 360, heightDp = 780)
+@Composable
+fun missionsWatchAdClaimableA1() = MissionsWatchAdFrame(watched = true)

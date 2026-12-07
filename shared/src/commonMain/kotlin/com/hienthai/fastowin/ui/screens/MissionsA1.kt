@@ -18,6 +18,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.WatchLater
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.SmartDisplay
+import com.hienthai.fastowin.protocol.MissionAction
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +49,7 @@ import com.hienthai.fastowin.localization.LocalLocalization
 import com.hienthai.fastowin.localization.TextKey
 import com.hienthai.fastowin.localization.localized
 import com.hienthai.fastowin.localization.missionTitle
+import com.hienthai.fastowin.ui.components.MissionDescriptionLine
 import com.hienthai.fastowin.platform.epochMillis
 import com.hienthai.fastowin.protocol.MissionCadence
 import com.hienthai.fastowin.protocol.MissionClaimState
@@ -78,7 +82,12 @@ fun A1MissionsContent(
     state: MissionState,
     onRefresh: () -> Unit,
     onClaim: (String) -> Unit,
-    onDismissReward: () -> Unit = {}
+    onDismissReward: () -> Unit = {},
+    onWatchAd: (() -> Unit)? = null,
+    onClaimNewbie: (String) -> Unit = {},
+    onNewbieAction: ((String) -> Unit)? = null,
+    selectedTab: Int? = null,
+    onSelectTab: (Int) -> Unit = {}
 ) {
     var dismissedRewardId by remember { mutableStateOf<String?>(null) }
     state.lastClaimedReward?.takeIf { it.instanceId != dismissedRewardId }?.let { receipt ->
@@ -90,8 +99,13 @@ fun A1MissionsContent(
             }
         )
     }
-    var cadenceIndex by rememberSaveable { mutableStateOf(0) }
-    val cadence = if (cadenceIndex == 0) MissionCadence.DAILY else MissionCadence.WEEKLY
+    var localTab by rememberSaveable { mutableStateOf(0) }
+    val cadenceIndex = selectedTab ?: localTab
+    val newbie = state.newbie.known()
+    // Tab Tân thủ chỉ hiện khi server có danh sách (server cũ / lỗi tải thì giữ 2 tab như trước).
+    val tabCount = if (newbie.isEmpty()) 2 else 3
+    val selected = cadenceIndex.coerceAtMost(tabCount - 1)
+    val cadence = if (selected == 0) MissionCadence.DAILY else MissionCadence.WEEKLY
     fun counts(c: MissionCadence): Pair<Int, Int> {
         val items = state.items.filter { it.period == c }
         return items.count { it.state != MissionClaimState.IN_PROGRESS } to items.size
@@ -100,15 +114,25 @@ fun A1MissionsContent(
     val (weeklyDone, weeklyTotal) = counts(MissionCadence.WEEKLY)
     Column(Modifier.fillMaxWidth().testTag("server_missions"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ArcadeSegmentedControl(
-            labels = listOf(
+            labels = if (tabCount == 2) listOf(
                 localized(TextKey.MissionsTabDaily, "done" to dailyDone, "total" to dailyTotal),
                 localized(TextKey.MissionsTabWeekly, "done" to weeklyDone, "total" to weeklyTotal)
+            ) else listOf(
+                localized(TextKey.MissionsTabDailyShort, "done" to dailyDone, "total" to dailyTotal),
+                localized(TextKey.MissionsTabWeeklyShort, "done" to weeklyDone, "total" to weeklyTotal),
+                if (newbie.all { it.state == MissionClaimState.CLAIMED }) localized(TextKey.MissionsTabNewbieDone)
+                else localized(TextKey.MissionsTabNewbie, "done" to newbie.count { it.state != MissionClaimState.IN_PROGRESS }, "total" to newbie.size)
             ),
-            selectedIndex = cadenceIndex,
-            onSelected = { cadenceIndex = it },
+            selectedIndex = selected,
+            onSelected = { localTab = it; onSelectTab(it) },
             modifier = Modifier.fillMaxWidth().testTag("missions_cadence"),
-            itemTestTag = { if (it == 0) "missions_tab_daily" else "missions_tab_weekly" }
+            widthByLabelLength = tabCount == 3,
+            itemTestTag = { when (it) { 0 -> "missions_tab_daily"; 1 -> "missions_tab_weekly"; else -> "missions_tab_newbie" } }
         )
+        if (selected == 2) {
+            A1NewbieMissions(newbie, state.pendingIds, state.itemErrors, onClaimNewbie, onNewbieAction)
+            return@Column
+        }
         if (state.isLoading && state.items.isEmpty()) {
             Text(
                 localized(TextKey.Loading),
@@ -140,20 +164,22 @@ fun A1MissionsContent(
                 )
             }
         }
-        // Chưa nhận thưởng lên trước, đang làm ở giữa, đã nhận xuống cuối (như thiết kế).
-        visible.sortedBy {
+        // "Xem 1 quảng cáo" ghim ở đầu danh sách (#194); còn lại: chưa nhận thưởng lên trước, đang làm ở giữa,
+        // đã nhận xuống cuối (như thiết kế).
+        visible.sortedWith(compareBy<MissionInstanceView>({ it.action != MissionAction.WATCH_AD }, {
             when (it.state) {
                 MissionClaimState.CLAIMABLE -> 0
                 MissionClaimState.IN_PROGRESS -> 1
                 MissionClaimState.CLAIMED -> 2
             }
-        }.forEach { mission ->
+        })).forEach { mission ->
             key(mission.instanceId) {
                 A1MissionCard(
                     mission = mission,
                     pending = mission.instanceId in state.pendingIds,
                     hasError = state.itemErrors[mission.instanceId] != null,
-                    onClaim = { onClaim(mission.instanceId) }
+                    onClaim = { onClaim(mission.instanceId) },
+                    onWatchAd = onWatchAd
                 )
             }
         }
@@ -162,7 +188,8 @@ fun A1MissionsContent(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun A1MissionCard(mission: MissionInstanceView, pending: Boolean, hasError: Boolean, onClaim: () -> Unit) {
+private fun A1MissionCard(mission: MissionInstanceView, pending: Boolean, hasError: Boolean, onClaim: () -> Unit, onWatchAd: (() -> Unit)? = null) {
+    val watchAd = mission.action == MissionAction.WATCH_AD
     val claimable = mission.state == MissionClaimState.CLAIMABLE
     val claimed = mission.state == MissionClaimState.CLAIMED
     Column(
@@ -184,6 +211,8 @@ private fun A1MissionCard(mission: MissionInstanceView, pending: Boolean, hasErr
             when {
                 claimed -> A1Tag(localized(TextKey.Claimed), A1TagTone.INK, icon = Icons.Rounded.Check)
                 claimable -> A1Tag(localized(TextKey.MissionDoneTag), A1TagTone.GREEN)
+                // Nhiệm vụ xem quảng cáo luôn có mỗi ngày (ghim, không xoay vòng) nên thay nhãn độ khó.
+                watchAd -> A1Tag(localized(TextKey.MissionDailyPinnedTag), A1TagTone.PURPLE, icon = Icons.Rounded.PushPin)
                 else -> {
                     val (label, tone) = when (mission.difficulty) {
                         MissionDifficulty.EASY -> TextKey.DifficultyEasy to A1TagTone.BLUE
@@ -195,6 +224,7 @@ private fun A1MissionCard(mission: MissionInstanceView, pending: Boolean, hasErr
                 }
             }
         }
+        MissionDescriptionLine(mission)
         if (claimed) return@Column
         val progress = (mission.progress.toFloat() / mission.target.coerceAtLeast(1)).coerceIn(0f, 1f)
         if (claimable) {
@@ -222,6 +252,16 @@ private fun A1MissionCard(mission: MissionInstanceView, pending: Boolean, hasErr
                 if (mission.reward.xp > 0) RewardAmountChip({
                     Icon(Icons.Rounded.Star, contentDescription = null, tint = A1Palette.Blue2, modifier = Modifier.size(20.dp))
                 }, "+${mission.reward.xp} XP")
+            }
+            if (watchAd && !claimable && onWatchAd != null) {
+                ArcadeActionButton(
+                    label = localized(TextKey.MissionWatchAdGo),
+                    onClick = onWatchAd,
+                    icon = Icons.Rounded.SmartDisplay,
+                    style = ArcadeActionStyle.PRIMARY,
+                    compact = true,
+                    modifier = Modifier.width(IntrinsicSize.Max).testTag("watch_ad_mission:${mission.instanceId}")
+                )
             }
             if (claimable) {
                 ArcadeActionButton(

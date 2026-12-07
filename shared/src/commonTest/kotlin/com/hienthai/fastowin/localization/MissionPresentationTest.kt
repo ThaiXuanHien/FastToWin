@@ -34,4 +34,20 @@ class MissionPresentationTest {
         assertEquals(MatchType.RANKED,legacy.displayMatchType)
         assertNull(legacy.copy(code="CUSTOM").displayMatchType)
     }
+    @Test fun `description is generated from action, match type and clan rules unless the admin overrides it`() {
+        val win=MissionInstanceView("id","WIN3",MissionScope.PERSONAL,MissionAction.WIN,MissionCadence.DAILY,MissionDifficulty.NORMAL,"2026-12-05","2026-12-06",3,0,0,MissionReward(),MissionClaimState.IN_PROGRESS,"MissionActionWIN",mapOf("target" to "3"),MatchType.RANKED)
+        val vi=LocalizationService(AppLanguage.VIETNAMESE); val en=LocalizationService(AppLanguage.ENGLISH)
+        assertEquals("Thắng trận online. Không tính trận với máy. Chỉ tính trận Đấu hạng.",vi.missionDescription(win))
+        assertEquals("Win online matches. Matches against bots do not count. Only ranked matches count.",en.missionDescription(win))
+        assertEquals("Thắng trận online mà không chọn sai số nào.",vi.missionDescription(win.copy(action=MissionAction.PERFECT_WIN,matchType=null)))
+        assertEquals("Một trận được tính khi tỉ lệ chọn đúng của bạn từ 80% trở lên.",vi.missionDescription(win.copy(action=MissionAction.ACCURACY,matchType=null,accuracyPercent=80)))
+        assertTrue(vi.missionDescription(win.copy(scope=MissionScope.CLAN,matchType=null)).endsWith("mỗi thành viên tự nhận thưởng 1 lần."))
+        assertEquals("Mỗi người tự thắng liên tiếp 4 trận (Đấu thường + Đấu hạng). Không cộng chuỗi của nhiều người.",
+            vi.missionDescription(win.copy(scope=MissionScope.CLAN,action=MissionAction.WIN_STREAK,matchType=null,streakThreshold=4)))
+        val custom=win.copy(descriptionVi="Câu riêng",descriptionEn=null)
+        assertEquals("Câu riêng",vi.missionDescription(custom))
+        assertEquals("Câu riêng",en.missionDescription(custom))
+        assertEquals("Own line",en.missionDescription(custom.copy(descriptionEn="Own line")))
+        for(language in AppLanguage.entries) for(action in MissionAction.entries) assertFalse(LocalizationService(language).missionDescription(win.copy(action=action)).contains("{"))
+    }
 }

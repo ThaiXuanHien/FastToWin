@@ -20,7 +20,8 @@ class PostgresAvatarFrameOwnershipTest {
     fun `backfill migration skips exactly the built-in frames`() {
         val excluded = Regex("NOT IN \\(([^)]*)\\)").find(backfillSql())!!.groupValues[1]
             .let { Regex("'(frame_[a-z0-9_]+)'").findAll(it).map { match -> match.groupValues[1] }.toSet() }
-        assertEquals(builtInAvatarFrames.keys, excluded)
+        // Built-in frames added after V94 had no wearers yet, so V94 never needed to skip them.
+        assertEquals(builtInAvatarFrames.keys - setOf("frame_god_of_wealth"), excluded)
     }
 
     @Test

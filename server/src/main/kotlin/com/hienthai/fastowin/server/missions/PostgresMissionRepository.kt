@@ -30,6 +30,7 @@ class PostgresMissionRepository(private val source:DataSource) {
 internal data class MissionInstance(val id:String,val owner:String,val start:LocalDate,val selection:MissionSelection,val progress:Int,val legacySource:String?)
 
 class JdbcMissionStore(private val c:Connection) {
+    internal val connection:Connection get()=c
     internal val admin:AdminTransaction=JdbcAdminTransaction(c)
     fun lock() { c.createStatement().use { it.execute("SELECT pg_advisory_xact_lock(7421092187355)") } }
     internal fun <T> rows(sql:String,values:List<Any?> = emptyList(),read:(ResultSet)->T):List<T> = c.prepareStatement(sql).use { s ->
@@ -75,10 +76,25 @@ class JdbcMissionStore(private val c:Connection) {
         MissionSelection(it.getString("definition_id"),it.getLong("revision"),Json.decodeFromString(it.getString("config")))
     }.filter { it.config.scope==scope && it.config.period==period && it.config.code!="LEGACY_CLAN_QUEST" &&
         (it.config.startsOn==null || LocalDate.parse(it.config.startsOn)<=start) && (it.config.endsOn==null || start<LocalDate.parse(it.config.endsOn)) }
+    /** Read-only plan for admin views: the frozen list when one exists, else today's forecast (never freezes it). */
+    internal fun forecast(scope:MissionScope,period:MissionCadence,start:LocalDate):Pair<Boolean,List<MissionSelection>> {
+        rows("SELECT selection FROM mission_periods WHERE scope=? AND cadence=? AND period_start=?",listOf(scope.name,period.name,Date.valueOf(start))) { Json.decodeFromString<List<MissionSelection>>(it.getString(1)) }.singleOrNull()?.let { return true to it }
+        val pool=selections(scope,period,start)
+        return false to if(scope==MissionScope.CLAN) pool else planPersonal(period,start,pool)
+    }
+    /** Owners (players or clans) that finished / claimed each definition in one period. */
+    internal fun periodStats(start:LocalDate,definitions:List<String>):Map<String,Pair<Long,Long>> {
+        if(definitions.isEmpty()) return emptyMap()
+        val ids=definitions.map(::id)
+        val holders=ids.joinToString(",") { "?" }
+        val completed=rows("SELECT definition_id,count(*) FROM mission_instances WHERE period_start=? AND definition_id IN ($holders) AND progress>=(config::json->>'target')::int GROUP BY definition_id",listOf(Date.valueOf(start))+ids) { it.getString(1) to it.getLong(2) }.toMap()
+        val claimed=rows("SELECT i.definition_id,count(*) FROM mission_claims c JOIN mission_instances i ON i.id=c.instance_id WHERE i.period_start=? AND i.definition_id IN ($holders) GROUP BY i.definition_id",listOf(Date.valueOf(start))+ids) { it.getString(1) to it.getLong(2) }.toMap()
+        return definitions.associateWith { (completed[it]?:0L) to (claimed[it]?:0L) }
+    }
     internal fun plan(scope:MissionScope,period:MissionCadence,start:LocalDate):List<MissionSelection> {
         rows("SELECT selection FROM mission_periods WHERE scope=? AND cadence=? AND period_start=?",listOf(scope.name,period.name,Date.valueOf(start))) { Json.decodeFromString<List<MissionSelection>>(it.getString(1)) }.singleOrNull()?.let { return it }
         val pool=selections(scope,period,start)
-        val selected=if(scope==MissionScope.CLAN) pool else selectMissions(period,start,pool) { it.config.difficulty }
+        val selected=if(scope==MissionScope.CLAN) pool else planPersonal(period,start,pool)
         update("INSERT INTO mission_periods(scope,cadence,period_start,selection) VALUES (?,?,?,?)",scope.name,period.name,Date.valueOf(start),Json.encodeToString(selected))
         return selected
     }
@@ -92,7 +108,7 @@ class JdbcMissionStore(private val c:Connection) {
     private fun instances(owner:String)=rows("SELECT * FROM mission_instances WHERE owner_id=? ORDER BY period_start,id",listOf(id(owner)),::instanceRow)
     private fun member(player:String,clan:String):Boolean=rows("SELECT 1 FROM clan_members WHERE clan_id=? AND user_id=? FOR SHARE",listOf(id(clan),id(player))) { true }.isNotEmpty()
     internal fun currentClan(player:String):String?=rows("SELECT clan_id FROM clan_members WHERE user_id=? FOR SHARE",listOf(id(player))) { it.getString(1) }.singleOrNull()
-    private fun activePlayer(player:String) { if(rows("SELECT id FROM users WHERE id=? AND status <> 'DELETED' FOR KEY SHARE",listOf(id(player))) { true }.isEmpty()) missing() }
+    internal fun activePlayer(player:String) { if(rows("SELECT id FROM users WHERE id=? AND status <> 'DELETED' FOR KEY SHARE",listOf(id(player))) { true }.isEmpty()) missing() }
     internal fun ensure(player:String,scope:MissionScope,date:LocalDate):List<MissionInstance> {
         activePlayer(player)
         val owner=if(scope==MissionScope.PERSONAL) player else currentClan(player)?:return emptyList()
@@ -109,16 +125,16 @@ class JdbcMissionStore(private val c:Connection) {
         val order=MissionCadence.entries.flatMap { cadence -> plan(scope,cadence,periodStart(cadence,date)) }.map { it.definitionId }
         return all.sortedWith(compareBy<MissionInstance> { it.selection.config.period.ordinal }.thenBy { order.indexOf(it.selection.definitionId).let { index -> if(index<0) Int.MAX_VALUE else index } }.thenBy { it.id })
     }
-    fun list(player:String,scope:MissionScope,now:Long):List<MissionInstanceView> {
+    fun list(player:String,scope:MissionScope,now:Long,adMissions:Boolean=false):List<MissionInstanceView> {
         val date=missionDate(now)
-        return ensure(player,scope,date).filter { it.legacySource=="CLAN_QUEST" || it.start==periodStart(it.selection.config.period,date) || (it.progress>=it.selection.config.target && !claimed(it.id,player)) }.map { view(it,player) }
+        return ensure(player,scope,date).filter { adMissions || it.selection.config.action!=MissionAction.WATCH_AD }.filter { it.legacySource=="CLAN_QUEST" || it.start==periodStart(it.selection.config.period,date) || (it.progress>=it.selection.config.target && !claimed(it.id,player)) }.map { view(it,player) }
     }
     private fun claimed(instance:String,player:String)=rows("SELECT 1 FROM mission_claims WHERE instance_id=? AND user_id=?",listOf(id(instance),id(player))) { true }.isNotEmpty()
     private fun view(instance:MissionInstance,player:String):MissionInstanceView {
         val config=instance.selection.config
         val contribution=rows("SELECT coalesce(sum(amount),0) FROM mission_progress_events WHERE instance_id=? AND user_id=?",listOf(id(instance.id),id(player))) { it.getLong(1).coerceAtMost(Int.MAX_VALUE.toLong()).toInt() }.single()
         val state=if(claimed(instance.id,player)) MissionClaimState.CLAIMED else if(instance.progress>=config.target) MissionClaimState.CLAIMABLE else MissionClaimState.IN_PROGRESS
-        return MissionInstanceView(instance.id,config.code,config.scope,config.action,config.period,config.difficulty,instance.start.toString(),nextPeriod(config.period,instance.start).toString(),config.target,instance.progress,contribution,config.reward,state,if(config.scope==MissionScope.CLAN && config.action==MissionAction.WIN_STREAK) "MissionClanStreak" else "MissionAction${config.action.name}",mapOf("target" to config.target.toString(),"accuracy" to (config.accuracyPercent?:90).toString(),"streak" to (config.streakThreshold?:config.target).toString()),config.matchType,config.accuracyPercent,config.streakThreshold)
+        return MissionInstanceView(instance.id,config.code,config.scope,config.action,config.period,config.difficulty,instance.start.toString(),nextPeriod(config.period,instance.start).toString(),config.target,instance.progress,contribution,config.reward,state,if(config.scope==MissionScope.CLAN && config.action==MissionAction.WIN_STREAK) "MissionClanStreak" else "MissionAction${config.action.name}",mapOf("target" to config.target.toString(),"accuracy" to (config.accuracyPercent?:90).toString(),"streak" to (config.streakThreshold?:config.target).toString()),config.matchType,config.accuracyPercent,config.streakThreshold,config.descriptionVi,config.descriptionEn)
     }
     fun record(event:MissionProgressEvent) {
         require(event.sourceId.isNotBlank() && event.sourceId.length<=150 && listOf(event.correct,event.wrong,event.winStreak,event.donatedGold,event.donatedGems).all { it>=0 })
@@ -186,7 +202,7 @@ class JdbcMissionStore(private val c:Connection) {
         if(config.scope==MissionScope.PERSONAL) update("UPDATE user_missions SET claimed_at=CURRENT_TIMESTAMP WHERE user_id=? AND mission_code=? AND period_start=?",id(player),config.code,Date.valueOf(instance.start))
         if(instance.legacySource=="CLAN_QUEST") update("UPDATE clan_members SET quest_reward_claimed=TRUE WHERE clan_id=? AND user_id=?",id(instance.owner),id(player))
         if(config.scope==MissionScope.CLAN && reward.contributionPoints>0 && grant) update("INSERT INTO mission_contribution_events(source_id,user_id,clan_id,points,source_type) VALUES (?,?,?,?,'MISSION') ON CONFLICT DO NOTHING",instanceId,id(player),id(instance.owner),reward.contributionPoints)
-        if(grant) grantNewAchievements(c,id(player),completedAchievementCodes(achievementProgress(c,id(player)),setOf("PLAYER_LEVEL_30")),java.time.Instant.now(),null)
+        if(grant) grantNewAchievements(c,id(player),completedAchievementCodes(achievementProgress(c,id(player)),PROGRESSION_ACHIEVEMENT_CODES),java.time.Instant.now(),null)
         return MissionClaimResponse(instanceId,MissionClaimState.CLAIMED,reward)
     }
     fun claimLegacyPersonal(player:String,code:String,date:LocalDate):MissionRewardClaimResult {
