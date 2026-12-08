@@ -98,7 +98,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.hienthai.fastowin.localization.TextKey
 import com.hienthai.fastowin.localization.localized
 import com.hienthai.fastowin.platform.WheelSound
@@ -928,7 +927,7 @@ private fun ResultDialog(
         )
         return
     }
-    Dialog(onDismissRequest = onDismiss, properties = arcadeDialogProperties()) {
+    com.hienthai.fastowin.ui.components.StartupAwareDialog(onDismissRequest = onDismiss, properties = arcadeDialogProperties()) {
         LuckyWheelJackpotContent(grant, player, onEquipFrame, onDismiss)
     }
 }

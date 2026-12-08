@@ -1231,7 +1231,7 @@ fun TournamentChampionScreen(
     prize: Long,
     onClaim: () -> Unit
 ) {
-    androidx.compose.ui.window.Dialog(onDismissRequest = onClaim, properties = com.hienthai.fastowin.ui.components.arcadeDialogProperties()) {
+    com.hienthai.fastowin.ui.components.StartupAwareDialog(onDismissRequest = onClaim, properties = com.hienthai.fastowin.ui.components.arcadeDialogProperties()) {
         Box(Modifier.fillMaxSize().testTag("tournament_champion_screen")) {
             ResultBackdrop(outcome = ResultOutcome.WIN, animate = true)
             Column(

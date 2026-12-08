@@ -43,7 +43,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.hienthai.fastowin.ui.theme.A1Palette
 
 /** Biến thể màu của nhãn A1 (".tag.y/.b/.g/.r/.k/.p" trong thiết kế). */
@@ -157,7 +156,7 @@ fun A1BottomSheet(
     footer: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Dialog(onDismissRequest = onDismissRequest, properties = arcadeDialogProperties()) {
+    StartupAwareDialog(onDismissRequest = onDismissRequest, properties = arcadeDialogProperties()) {
         NativeDialogInputScope {
  androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().dismissKeyboardOnTapOutside()) {
             val density = androidx.compose.ui.platform.LocalDensity.current

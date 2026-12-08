@@ -64,6 +64,8 @@ const val A1_TOAST_DURATION_MILLIS = 2_500L
  */
 @Composable
 fun A1ToastHost(message: String?, onShown: (String) -> Unit, isError: Boolean = false) {
+    // Toast là cửa sổ riêng: chờ splash mở app tắt rồi mới hiện (và mới bắt đầu đếm giờ).
+    if (LocalStartupSplashVisible.current) return
     var current by remember { mutableStateOf<String?>(null) }
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(message) {
