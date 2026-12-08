@@ -466,6 +466,7 @@ class GameEngineTest {
         engine.connectAccount(AuthenticatedAccount(hostId, "Host"))
         engine.connectAccount(AuthenticatedAccount(guestId, "Guest"))
         repeat(PlayQuotaRules.CASUAL_REWARDED_MATCHES) { quota.recordCasualRewards(setOf(hostId.toString()), System.currentTimeMillis()) }
+        repeat(PlayQuotaRules.CASUAL_REWARDED_MATCHES - 1) { quota.recordCasualRewards(setOf(guestId.toString()), System.currentTimeMillis()) }
         val room = engine.handle(hostId.toString(), ClientMessage.CreateRoom("Capped", "", ProtocolGameMode.ORDER))
             .map(Delivery::message).filterIsInstance<ServerMessage.RoomCreated>().single().game
         startRoom(engine, hostId.toString(), guestId.toString(), room.roomId, "")
@@ -486,10 +487,13 @@ class GameEngineTest {
         assertTrue(host.dailyCapReached)
         assertEquals(0, host.totalGold)
         assertEquals(0, host.totalXp)
+        assertFalse(host.lastDailyReward)
         assertFalse(guest.dailyCapReached)
+        // The guest's 20th rewarded casual match: paid normally, flagged as the day's last.
+        assertTrue(guest.lastDailyReward)
         assertTrue(guest.totalGold > 0)
         assertTrue(saved.single().players.single { it.playerId == hostId.toString() }.rewardCapped)
-        assertEquals(mapOf(guestId.toString() to 1), quota.casualRewardedToday(setOf(guestId.toString()), System.currentTimeMillis()))
+        assertEquals(mapOf(guestId.toString() to PlayQuotaRules.CASUAL_REWARDED_MATCHES), quota.casualRewardedToday(setOf(guestId.toString()), System.currentTimeMillis()))
         assertTrue(quota.attemptedMatchIds.isEmpty())
     }
 

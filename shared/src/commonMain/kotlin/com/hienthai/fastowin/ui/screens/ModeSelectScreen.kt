@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -99,7 +100,7 @@ fun ModeSelectContent(
     /** Tab Luyện tập: dòng "Có mã thử thách?" mở ô nhập mã. */
     onEnterChallengeCode: (() -> Unit)? = null
 ) {
-    var kind by rememberSaveable { mutableStateOf(PlayKind.RANKED) }
+    var kind by rememberSaveable { mutableStateOf(requestedKind ?: PlayKind.RANKED) }
     LaunchedEffect(requestToken) { requestedKind?.let { kind = it } }
     var selected by rememberSaveable { mutableStateOf(GameMode.ORDER) }
     val onlineAllowed = LocalNewOnlineIntentAllowed.current
@@ -191,7 +192,11 @@ fun ModeSelectContent(
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 40.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            if (kind != PlayKind.PRACTICE) PlayCostBar(quota)
+            when (kind) {
+                PlayKind.RANKED -> PlayCostBar(quota)
+                PlayKind.CASUAL -> CasualCostBar(quota)
+                PlayKind.PRACTICE -> Unit
+            }
             ArcadeActionButton(
                 label = if (kind == PlayKind.PRACTICE) localized(TextKey.ModePracticeButton)
                 else localized(TextKey.PlayNow),
@@ -201,7 +206,7 @@ fun ModeSelectContent(
                 onClick = {
                     when {
                         kind == PlayKind.PRACTICE -> onPractice(chosen)
-                        quota?.remainingMatches == 0 -> onQuotaExhausted()
+                        kind == PlayKind.RANKED && quota?.remainingMatches == 0 -> onQuotaExhausted()
                         else -> onPlay(chosen, if (kind == PlayKind.RANKED) MatchType.RANKED else MatchType.CASUAL)
                     }
                 },
@@ -337,6 +342,42 @@ private fun PlayCostBar(quota: PlayQuotaSnapshot?) {
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
                 color = A1Palette.Muted
+            )
+        }
+    }
+}
+
+/** Đấu thường không tốn lượt: "Miễn phí" và số trận còn thưởng hôm nay (cùng khung với PlayCostBar). */
+@Composable
+private fun CasualCostBar(quota: PlayQuotaSnapshot?) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color.White.copy(alpha = 0.9f), RoundedCornerShape(20.dp))
+            .border(3.dp, A1Palette.Line, RoundedCornerShape(20.dp))
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .testTag("mode_select_cost"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(Icons.Rounded.AllInclusive, contentDescription = null, tint = Color(0xFF1F5A10), modifier = Modifier.size(24.dp))
+        Text(
+            localized(TextKey.QsCasualFree),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = A1Palette.Ink,
+            modifier = Modifier.weight(1f)
+        )
+        if (quota != null && quota.casualRewardLimit > 0) {
+            Text(
+                if (quota.casualRewardsLeft > 0)
+                    localized(TextKey.QsCasualRewardsLeft, "left" to quota.casualRewardsLeft, "total" to quota.casualRewardLimit)
+                else localized(TextKey.QsCasualRewardsUsed),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = A1Palette.Muted,
+                textAlign = androidx.compose.ui.text.style.TextAlign.End
             )
         }
     }

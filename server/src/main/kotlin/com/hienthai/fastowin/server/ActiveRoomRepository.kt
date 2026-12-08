@@ -67,7 +67,9 @@ data class StoredActiveRoom(
     val intentionalLeavePlayerIds: Set<String> = emptySet(),
     val clanLevels: Map<String, Int> = emptyMap(),
     /** Casual-match players past today's rewarded casual matches, frozen at start: they earn no Gold/XP. */
-    val rewardCappedPlayerIds: Set<String> = emptySet()
+    val rewardCappedPlayerIds: Set<String> = emptySet(),
+    /** Casual-match players on their last rewarded casual match of the day (frozen at start); display only. */
+    val lastRewardPlayerIds: Set<String> = emptySet()
 )
 
 interface ActiveRoomRepository {

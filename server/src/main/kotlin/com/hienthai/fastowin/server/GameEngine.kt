@@ -586,9 +586,10 @@ class GameEngine(
                     // Later roster/level changes and retries use the durable candidate unchanged.
                     val clanLevels = start.playerIds.associateWith { clanRepository.getClanByUserId(it)?.level ?: 0 }
                     // Casual matches pay Gold/XP only for the first CASUAL_REWARDED_MATCHES of the day (decided at start).
-                    val rewardCapped = if (start.chargesQuota) emptySet() else playQuotaRepository
+                    val casualRewarded = if (start.chargesQuota) emptyMap() else playQuotaRepository
                         .casualRewardedToday(start.playerIds, nowMillis())
-                        .filterValues { it >= PlayQuotaRules.CASUAL_REWARDED_MATCHES }.keys
+                    val rewardCapped = casualRewarded.filterValues { it >= PlayQuotaRules.CASUAL_REWARDED_MATCHES }.keys
+                    val lastReward = casualRewarded.filterValues { it == PlayQuotaRules.CASUAL_REWARDED_MATCHES - 1 }.keys
                     var candidate: StoredActiveRoom? = null
                     repeat(20) {
                         if (candidate == null) {
@@ -606,6 +607,7 @@ class GameEngine(
                                     detached.startMatch(actualStart, timeAttackMillis, catalog.snapshot(actualStart, room.matchType))
                                     detached.clanLevels = clanLevels
                                     detached.rewardCappedPlayerIds = rewardCapped
+                                    detached.lastRewardPlayerIds = lastReward
                                     detached.toStoredRoom()
                                 } finally { mutex.unlock() }
                             }
@@ -4442,6 +4444,7 @@ class GameEngine(
             eventRewards = eventRewards,
             clanLevels = clanLevels,
             rewardCappedPlayerIds = rewardCappedPlayerIds,
+            lastRewardPlayerIds = lastRewardPlayerIds,
             pendingCompletedMatch = pendingCompletedMatches[matchId],
             readyPlayerIds = readyPlayerIds.toSet(),
             rematchRequestedPlayerIds = rematchRequestedPlayerIds.toSet(),
@@ -4477,6 +4480,7 @@ class GameEngine(
         eventRewards = eventRewards,
         clanLevels = clanLevels,
         rewardCappedPlayerIds = rewardCappedPlayerIds,
+        lastRewardPlayerIds = lastRewardPlayerIds,
         intentionalLeavePlayerIds = intentionalLeavePlayerIds.toMutableSet(),
         guestId = guest?.playerId,
         extraGuestIds = guests.map { it.playerId }.toMutableSet(),
@@ -4598,7 +4602,7 @@ class GameEngine(
                     else -> MatchOutcome.LOSS
                 }
                 RewardEconomy.matchRewardBreakdown(matchType, outcome, id in intentionalLeavePlayerIds, eventRewards, clanLevels[id] ?: 0,
-                    capped = id in rewardCappedPlayerIds)
+                    capped = id in rewardCappedPlayerIds, lastDailyReward = id in lastRewardPlayerIds)
             } else emptyMap(),
             phase = phase,
             players = playerIds().mapNotNull { id ->
@@ -4921,6 +4925,7 @@ class GameEngine(
         var eventRewards: MatchRewardEventSnapshot = MatchRewardEventSnapshot(),
         var clanLevels: Map<String, Int> = emptyMap(),
         var rewardCappedPlayerIds: Set<String> = emptySet(),
+        var lastRewardPlayerIds: Set<String> = emptySet(),
         val readyPlayerIds: MutableSet<String> = mutableSetOf(),
         val rematchRequestedPlayerIds: MutableSet<String> = mutableSetOf(),
         var rematchExpiresAtEpochMillis: Long? = null,

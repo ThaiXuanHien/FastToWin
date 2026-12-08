@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -379,6 +380,9 @@ fun ResultScreen(
                     CasualRewardCapNotice(state.playQuota?.casualRewardLimit?.takeIf { it > 0 } ?: 20)
                 }
                 ResultRewardRow(state = state, outcome = outcome)
+                if (!state.isBotMatch && state.profile != null && state.rewardBreakdowns[state.player.id]?.lastDailyReward == true) {
+                    LastRewardedMatchNote()
+                }
                 ResultCardEventRow(state.currentMatchId)
                 ResultActions(
                     state = state,
@@ -1294,6 +1298,21 @@ fun TournamentChampionScreen(
                 }
             }
         }
+    }
+}
+
+/** Design ô 4 note: the day's 20th casual match was still paid; a small line under the reward tiles says it was the last. */
+@Composable
+private fun LastRewardedMatchNote() {
+    Row(
+        Modifier.fillMaxWidth().testTag("result_last_rewarded"),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Rounded.Redeem, contentDescription = null, tint = Color(0xFF7A4D00), modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(localized(TextKey.QsLastRewardedToday), style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+            fontWeight = FontWeight.Bold, color = Color(0xFF7A4D00), textAlign = TextAlign.Center)
     }
 }
 

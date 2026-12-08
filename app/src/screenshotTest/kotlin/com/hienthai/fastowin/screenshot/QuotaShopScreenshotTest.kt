@@ -1,10 +1,12 @@
 package com.hienthai.fastowin.screenshot
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import com.android.tools.screenshot.PreviewTest
 import com.hienthai.fastowin.data.preferences.AppPreferences
 import com.hienthai.fastowin.localization.AppLanguage
@@ -115,6 +117,25 @@ fun qsCasualCappedResult() = ArcadeScreenshotFrame {
 }
 
 @PreviewTest
+@Preview(name = "qs_last_rewarded_result_360", widthDp = 360, heightDp = 900)
+@Composable
+fun qsLastRewardedResult() = ArcadeScreenshotFrame {
+    val win = ArcadeScreenshotFixtures.rankedWinState()
+    ResultScreen(
+        state = win.copy(
+            matchType = MatchType.CASUAL,
+            lastMatchEloChange = null,
+            rewardBreakdowns = mapOf(win.player.id!! to MatchRewardBreakdown(baseGold = 30, totalGold = 30, baseXp = 20, totalXp = 20,
+                lastDailyReward = true)),
+            playQuota = qsQuota(casual = 20)
+        ),
+        onRestart = {}, onBack = {}, onRematch = {}, onCancelRematch = {}, onDeclineRematch = {},
+        onConnectOpponent = {}, onBlockOpponent = {},
+        preferences = AppPreferences(soundEnabled = false, vibrationEnabled = false)
+    )
+}
+
+@PreviewTest
 @Preview(name = "qs_shop_plays_360", widthDp = 360, heightDp = 844)
 @Composable
 fun qsShopPlays() = QsFrame {
@@ -166,3 +187,21 @@ fun qsWheelBuy() = QsFrame { QsWheelScreen(qsWheel(free = 0, adLeft = 0, bought 
 @Preview(name = "qs_wheel_buy_dialog_360", widthDp = 360, heightDp = 844)
 @Composable
 fun qsWheelBuyDialog() = QsFrame { QsWheelScreen(qsWheel(free = 0, adLeft = 0, bought = 0), buying = 1) }
+
+@PreviewTest
+@Preview(name = "qs_mode_select_casual_360", widthDp = 360, heightDp = 800)
+@Composable
+fun qsModeSelectCasual() = ArcadeScreenshotFrame {
+    com.hienthai.fastowin.ui.components.ArcadeBackdrop(androidx.compose.ui.Modifier.fillMaxSize()) {
+        com.hienthai.fastowin.ui.screens.ModeSelectContent(
+            playerLevel = 8,
+            quota = qsQuota(casual = 7),
+            onPlay = { _, _ -> },
+            onPractice = {},
+            onQuotaExhausted = {},
+            modifier = androidx.compose.ui.Modifier.padding(horizontal = 16.dp),
+            requestedKind = com.hienthai.fastowin.ui.screens.PlayKind.CASUAL,
+            requestToken = 1
+        )
+    }
+}
