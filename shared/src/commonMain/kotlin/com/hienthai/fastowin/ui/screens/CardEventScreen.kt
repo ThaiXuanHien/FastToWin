@@ -101,7 +101,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.hienthai.fastowin.localization.LocalLocalization
 import com.hienthai.fastowin.localization.TextKey
 import com.hienthai.fastowin.localization.localized
@@ -859,7 +858,7 @@ fun CardMilestoneDialog(
     onDismiss: () -> Unit,
     animate: Boolean = true
 ) {
-    Dialog(onDismissRequest = onDismiss, properties = arcadeDialogProperties()) {
+    com.hienthai.fastowin.ui.components.StartupAwareDialog(onDismissRequest = onDismiss, properties = arcadeDialogProperties()) {
         CardMilestoneDialogContent(milestone, theme, isFullSet, displayName, avatarId, avatarImageUrl, onEquipFrame, onDismiss, animate)
     }
 }

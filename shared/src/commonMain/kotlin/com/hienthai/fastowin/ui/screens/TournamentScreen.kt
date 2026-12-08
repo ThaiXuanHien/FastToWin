@@ -803,7 +803,7 @@ private fun CreateTournamentPage(
     error: String?,
     onClose: () -> Unit
 ) {
-    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = arcadeDialogProperties()) {
+    com.hienthai.fastowin.ui.components.StartupAwareDialog(onDismissRequest = onClose, properties = arcadeDialogProperties()) {
         A1SkyBackdrop(Modifier.fillMaxSize(), showHills = false) {
             NativeDialogInputScope {
  androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().dismissKeyboardOnTapOutside()) {

@@ -60,7 +60,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.ui.window.Dialog
 import com.hienthai.fastowin.resources.Res
 import com.hienthai.fastowin.resources.fast_to_win_logo_banner
 import com.hienthai.fastowin.localization.TextKey
@@ -341,7 +340,7 @@ fun ArcadeDialog(
 ) {
     val centered = heroIcon != null || heroContent != null
     val overlap = if (heroContent != null) heroOverlap else 44.dp
-    Dialog(
+    StartupAwareDialog(
         onDismissRequest = onDismissRequest,
         properties = arcadeDialogProperties()
     ) {
