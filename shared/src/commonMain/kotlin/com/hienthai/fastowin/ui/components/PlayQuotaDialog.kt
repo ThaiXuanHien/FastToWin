@@ -91,6 +91,16 @@ fun PlayQuotaExhaustedDialog(
                         icon = androidx.compose.material.icons.Icons.Rounded.SmartDisplay,
                         modifier = Modifier.fillMaxWidth().testTag("watch_rewarded_ad")
                     )
+                } else {
+                    // Không có quảng cáo (vd. Android đang tắt quảng cáo): nói rõ lý do thay vì ẩn nút không lời giải thích.
+                    Text(
+                        text = rewardedAdState.error?.let { localized(it) } ?: localized(TextKey.RewardedAdUnavailable),
+                        modifier = Modifier.fillMaxWidth().testTag("rewarded_ad_unavailable"),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = A1Palette.Muted,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
                 }
                 onBuyPlays?.let { buy ->
                     val offer = com.hienthai.fastowin.protocol.PLAY_CREDIT_OFFERS.first()
