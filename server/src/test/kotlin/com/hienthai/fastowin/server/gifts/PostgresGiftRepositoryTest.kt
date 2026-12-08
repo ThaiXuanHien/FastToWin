@@ -132,11 +132,6 @@ class PostgresGiftRepositoryTest {
         assertEquals(gemsBefore - 20, repository.transaction { balance(winner).gems })
         assertEquals(bankBefore + 5, quota.getSnapshot(winner, now).bankedMatches)
         assertEquals(PlayQuotaRules.BASE_MATCHES, quota.getSnapshot(winner, now).dailyMatchesRemaining)
-        // Current packs: 2 Gems per play.
-        val gemsBeforeNewPack = repository.transaction { balance(winner).gems }
-        gifts.exchangePlays(winner, PlayCreditExchangeRequest("plays_5_g10", UUID.randomUUID().toString()))
-        assertEquals(gemsBeforeNewPack - 10, repository.transaction { balance(winner).gems })
-        assertEquals(bankBefore + 10, quota.getSnapshot(winner, now).bankedMatches)
     } }
     @Test fun `credit exchanges reject changed replay and roll back on ledger failure`() = runTest { database {
         balance()
@@ -150,6 +145,11 @@ class PostgresGiftRepositoryTest {
         error(503) { gifts.exchangePlays(player, request.copy(requestId = UUID.randomUUID().toString())) }
         assertEquals(80, balance().gems)
         assertEquals(5L, PostgresPlayQuotaRepository(source).getSnapshot(player, now).bankedMatches)
+        // Current packs: 2 Gems per play.
+        sql("ALTER TABLE wallet_transactions DROP CONSTRAINT reject_plays")
+        gifts.exchangePlays(player, PlayCreditExchangeRequest("plays_5_g10", UUID.randomUUID().toString()))
+        assertEquals(70, balance().gems)
+        assertEquals(10L, PostgresPlayQuotaRepository(source).getSnapshot(player, now).bankedMatches)
     } }
     @Test fun `gift code reads and mutations require current owner access and protected mutation context`() = runTest { database {
         val input = GiftCodePublishRequest("PRIVATECODE", GiftCodeReward(plays = 2), now + 1000, null, "Fixture", "publish-code-auth")
@@ -185,7 +185,7 @@ class PostgresGiftRepositoryTest {
         val quota = PostgresPlayQuotaRepository(source)
         balance()
         sql("UPDATE player_stats SET play_credits=2 WHERE user_id='$player'")
-        repeat(10) { quota.consumeMatch(setOf(player), UUID.randomUUID().toString(), now) }
+        repeat(PlayQuotaRules.BASE_MATCHES) { quota.consumeMatch(setOf(player), UUID.randomUUID().toString(), now) }
         val match = UUID.randomUUID().toString()
         suspend fun whileWalletOwnsUser(operation: suspend () -> Unit) = withContext(Dispatchers.Default) {
             withTimeout(10_000) {

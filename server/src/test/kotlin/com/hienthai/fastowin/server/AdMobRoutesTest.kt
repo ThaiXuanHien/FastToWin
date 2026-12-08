@@ -56,7 +56,7 @@ class AdMobRoutesTest {
         assertEquals(HttpStatusCode.OK, granted.status)
         assertEquals("no-store", granted.headers[HttpHeaders.CacheControl])
         val grantedQuota = assertNotNull(ProtocolJson.decodeFromString<RewardedAdSessionView>(granted.bodyAsText()).quota)
-        assertEquals(12, grantedQuota.remainingMatches)
+        assertEquals(22, grantedQuota.remainingMatches)
         assertEquals(RewardedAdAvailability.DEV_SIMULATED, grantedQuota.rewardedAdAvailability)
         val hidden = client.get("/api/rewarded-ads/sessions/${session.sessionId}") { bearerAuth(other.accessToken) }
         assertEquals(HttpStatusCode.NotFound, hidden.status)
@@ -97,10 +97,10 @@ class AdMobRoutesTest {
         assertEquals(existing, service.prepare("owner", "request"))
         assertFailsWith<AdMobUnavailable> { service.prepare("owner", "new") }
         service.callback(f.signed(existing.customData))
-        assertEquals(12, service.status("owner", existing.sessionId)?.quota?.remainingMatches)
+        assertEquals(22, service.status("owner", existing.sessionId)?.quota?.remainingMatches)
         val cancelled = AdMobService(AdMobConfiguration(f.unit), f.repository, f.quota,
             AdMobSsvVerifier(AdMobPublicKeys { throw CancellationException("cancel") }), { f.now }, rewardedAdAvailability = f.availability)
         assertFailsWith<CancellationException> { cancelled.callback(f.signed(existing.customData)) }
-        assertEquals(12, f.quota.getSnapshot("owner", f.now).remainingMatches)
+        assertEquals(22, f.quota.getSnapshot("owner", f.now).remainingMatches)
     }
 }

@@ -39,14 +39,14 @@ class AdMobServiceTest {
         val session = f.service.prepare("owner", "dev-session")
         f.service.callback(f.signed(session.customData))
         val granted = assertNotNull(f.service.status("owner", session.sessionId))
-        assertEquals(12, granted.quota?.remainingMatches)
+        assertEquals(22, granted.quota?.remainingMatches)
         assertEquals(RewardedAdAvailability.DEV_SIMULATED, granted.quota?.rewardedAdAvailability)
     }
     @Test fun `signed console probes with unknown nonce acknowledge canned policy without credit`() = runTest {
         val f = AdMobFixture()
         f.service.callback(f.signed("console-probe", unit = "0", reward = "10", item = "coins", timestamp = 1))
         f.service.callback(f.signed(null, unit = "0", reward = "10", item = "coins", timestamp = 1))
-        assertEquals(10, f.quota.getSnapshot("owner", f.now).remainingMatches)
+        assertEquals(20, f.quota.getSnapshot("owner", f.now).remainingMatches)
         val session = f.service.prepare("owner", "known")
         assertFailsWith<AdMobInvalidRequest> { f.service.callback(f.signed(session.customData, unit = "0", reward = "10", item = "coins", timestamp = 1)) }
         assertEquals(RewardedAdSessionStatus.PENDING, f.service.status("owner", session.sessionId)?.status)
@@ -65,7 +65,7 @@ class AdMobServiceTest {
         val session = f.service.prepare("owner", "request-1")
         assertEquals(session, f.service.prepare("owner", "request-1"))
         assertNull(f.service.status("other", session.sessionId))
-        assertEquals(10, f.quota.getSnapshot("owner", f.now).remainingMatches)
+        assertEquals(20, f.quota.getSnapshot("owner", f.now).remainingMatches)
         assertNull(AdMobRewardedAdVerifier(f.repository).verify("owner", RewardedAdProvider.ADMOB_ANDROID, "abcdef1234", session.sessionId))
         val query = f.signed(session.customData)
         coroutineScope { List(12) { async(Dispatchers.Default) { f.service.callback(query) } }.awaitAll() }
@@ -73,7 +73,7 @@ class AdMobServiceTest {
         val granted = assertNotNull(f.service.status("owner", session.sessionId))
         assertEquals(RewardedAdSessionStatus.GRANTED, granted.status)
         assertEquals("abcdef1234", granted.providerTransactionId)
-        assertEquals(12, granted.quota?.remainingMatches)
+        assertEquals(22, granted.quota?.remainingMatches)
         val receiptVerifier = AdMobRewardedAdVerifier(f.repository)
         assertNull(receiptVerifier.verify("other", RewardedAdProvider.ADMOB_ANDROID, "abcdef1234", session.sessionId))
         assertNull(receiptVerifier.verify("owner", RewardedAdProvider.ADMOB_ANDROID, "wrong", session.sessionId))
@@ -81,7 +81,7 @@ class AdMobServiceTest {
         assertEquals(RewardedAdBonusStatus.ALREADY_GRANTED, f.quota.grantRewardedAd("owner", RewardedAdProvider.ADMOB_ANDROID, "abcdef1234", f.now).status)
         f.now += 86_400_000
         f.service.callback(query)
-        assertEquals(10, f.service.status("owner", session.sessionId)?.quota?.remainingMatches)
+        assertEquals(20, f.service.status("owner", session.sessionId)?.quota?.remainingMatches)
     }
     @Test fun `signature reward unit time and malformed query never grant`() = runTest {
         val f = AdMobFixture(); val session = f.service.prepare("owner", "request")
@@ -105,7 +105,7 @@ class AdMobServiceTest {
         val cancelled = f.service.prepare("owner", "cancelled")
         f.now += 1_800_001
         assertEquals(RewardedAdSessionStatus.EXPIRED, f.service.status("owner", cancelled.sessionId)?.status)
-        assertEquals(10, f.quota.getSnapshot("owner", f.now).remainingMatches)
+        assertEquals(20, f.quota.getSnapshot("owner", f.now).remainingMatches)
         f.now += 300_000
         assertFailsWith<AdMobInvalidRequest> { f.service.callback(f.signed(cancelled.customData)) }
     }
@@ -114,7 +114,7 @@ class AdMobServiceTest {
         f.now += 7_200_000
         assertEquals(RewardedAdSessionStatus.EXPIRED, f.service.status("owner", session.sessionId)?.status)
         f.service.callback(f.signed(session.customData, timestamp = event))
-        assertEquals(12, f.service.status("owner", session.sessionId)?.quota?.remainingMatches)
+        assertEquals(22, f.service.status("owner", session.sessionId)?.quota?.remainingMatches)
     }
     @Test fun `session input and outstanding count are bounded and disabled fails closed`() = runTest {
         val f = AdMobFixture()
