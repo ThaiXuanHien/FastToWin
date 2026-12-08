@@ -215,7 +215,7 @@ class RewardEventGameEngineTest {
         val real = InMemoryPlayQuotaRepository(); var exhaust = true; var now = 100L
         val quota = object : PlayQuotaRepository by real {
             override suspend fun prepareMatch(userIds: Set<String>, matchId: String, nowMillis: Long): PlayQuotaConsumption {
-                if (exhaust) repeat(10) { real.consumeMatch(setOf(userIds.first()), "other-$it", nowMillis) }
+                if (exhaust) repeat(PlayQuotaRules.BASE_MATCHES) { real.consumeMatch(setOf(userIds.first()), "other-$it", nowMillis) }
                 return real.prepareMatch(userIds, matchId, nowMillis)
             }
         }
@@ -383,7 +383,7 @@ class RewardEventGameEngineTest {
     @Test fun `restart during active event match retains frozen rewards with unavailable source`() = runTest {
         val stored = InMemoryActiveRoomRepository(); val quota = InMemoryPlayQuotaRepository()
         val original = GameEngine(activeRoomRepository = stored, playQuotaRepository = quota, eventRewardSource = MutableSource(), nowMillis = { 100 })
-        val (host, guest, room) = waiting(original)
+        val (host, guest, room) = waiting(original, MatchType.RANKED)
         original.handle(host, ClientMessage.SetReady(room, true)); original.handle(guest, ClientMessage.SetReady(room, true))
         original.handle(host, ClientMessage.SelectNumber(room, 1, "before-restart"))
         val source = MutableSource().apply { fail = true }; val results = mutableListOf<CompletedMatch>()
@@ -395,7 +395,7 @@ class RewardEventGameEngineTest {
         assertEquals(2, results.single().eventRewards.goldMultiplier); assertEquals(0, source.calls)
         assertEquals(1, quota.getSnapshot(host, 100).matchesConsumed)
     }
-    @Test fun `durable retry reuses the tenth quota receipt and negative readiness cannot activate it`() = runTest {
+    @Test fun `durable retry reuses the last quota receipt and negative readiness cannot activate it`() = runTest {
         val quota = InMemoryPlayQuotaRepository(); val stored = InMemoryActiveRoomRepository(); var fail = true
         val repo = object : ActiveRoomRepository by stored {
             override suspend fun save(room: StoredActiveRoom) {
@@ -404,14 +404,14 @@ class RewardEventGameEngineTest {
             }
         }
         val engine = GameEngine(playQuotaRepository = quota, activeRoomRepository = repo, eventRewardSource = MutableSource(), nowMillis = { 100 })
-        val (host, guest, room) = waiting(engine)
-        repeat(9) { quota.consumeMatch(setOf(host, guest), "previous-$it", 100) }
+        val (host, guest, room) = waiting(engine, MatchType.RANKED)
+        repeat(PlayQuotaRules.BASE_MATCHES - 1) { quota.consumeMatch(setOf(host, guest), "previous-$it", 100) }
         engine.handle(host, ClientMessage.SetReady(room, true)); engine.handle(guest, ClientMessage.SetReady(room, true))
-        assertEquals(10, quota.getSnapshot(host, 100).matchesConsumed)
+        assertEquals(PlayQuotaRules.BASE_MATCHES, quota.getSnapshot(host, 100).matchesConsumed)
         fail = false
         assertTrue(engine.handle(guest, ClientMessage.SetReady(room, false)).none { it.message is ServerMessage.GameStarted })
         assertEquals(2, engine.handle(guest, ClientMessage.SetReady(room, true)).started().eventRewards?.goldMultiplier)
-        assertEquals(10, quota.getSnapshot(host, 100).matchesConsumed)
+        assertEquals(PlayQuotaRules.BASE_MATCHES, quota.getSnapshot(host, 100).matchesConsumed)
     }
 
     @Test fun `quota failure after committing reservation refunds both players and retry starts normally`() = runTest {
@@ -425,7 +425,7 @@ class RewardEventGameEngineTest {
         }
         val source = MutableSource()
         val engine = GameEngine(playQuotaRepository = quota, nowMillis = { 100 }, eventRewardSource = source)
-        val (host, guest, room) = waiting(engine)
+        val (host, guest, room) = waiting(engine, MatchType.RANKED)
         engine.handle(host, ClientMessage.SetReady(room, true)); engine.handle(guest, ClientMessage.SetReady(room, true))
         assertEquals(0, real.getSnapshot(host, 100).matchesConsumed); assertEquals(0, real.getSnapshot(guest, 100).matchesConsumed)
         assertEquals(0, source.calls)
@@ -481,7 +481,7 @@ class RewardEventGameEngineTest {
             }
         }
         val engine = GameEngine(playQuotaRepository = quota, nowMillis = { 100 }, eventRewardSource = MutableSource())
-        val (host, guest, room) = waiting(engine)
+        val (host, guest, room) = waiting(engine, MatchType.RANKED)
         engine.handle(host, ClientMessage.SetReady(room, true))
         val start = async { engine.handle(guest, ClientMessage.SetReady(room, true)) }
         entered.await(); engine.markDisconnected(host); release.complete(Unit)
@@ -691,10 +691,10 @@ class RewardEventGameEngineTest {
         assertNotEquals(RoomPhase.PLAYING, connected.currentGame?.phase, "Undurable start leaked from memory")
     }
 
-    private suspend fun waiting(engine: GameEngine): Triple<String, String, String> {
+    private suspend fun waiting(engine: GameEngine, matchType: MatchType = MatchType.CASUAL): Triple<String, String, String> {
         val host = engine.connectAccount(AuthenticatedAccount(UUID.randomUUID(), "host")).playerId
         val guest = engine.connectAccount(AuthenticatedAccount(UUID.randomUUID(), "guest")).playerId
-        val room = engine.handle(host, ClientMessage.CreateRoom("events", "", ProtocolGameMode.ORDER))
+        val room = engine.handle(host, ClientMessage.CreateRoom("events", "", ProtocolGameMode.ORDER, matchType = matchType))
             .map { it.message }.filterIsInstance<ServerMessage.RoomCreated>().single().game.roomId
         engine.handle(guest, ClientMessage.JoinRoom(room, ""))
         return Triple(host, guest, room)

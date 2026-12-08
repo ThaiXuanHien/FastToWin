@@ -29,14 +29,14 @@ class PostgresPlayQuotaRepositoryTest {
                     statement.executeUpdate()
                 }
             }
-            repeat(10) { repository.consumeMatch(setOf(player), UUID.randomUUID().toString(), NOW) }
+            repeat(20) { repository.consumeMatch(setOf(player), UUID.randomUUID().toString(), NOW) }
             assertEquals(2L, repository.getSnapshot(player, NOW).bankedMatches)
             val match = UUID.randomUUID().toString()
             val prepared = repository.prepareMatch(setOf(player), match, NOW)
             assertEquals(1L, prepared.quotas.getValue(player).bankedMatches)
             repository.releaseMatch(setOf(player), match, emptySet())
             assertEquals(2L, repository.getSnapshot(player, NEXT_DAY).bankedMatches)
-            assertEquals(12, repository.getSnapshot(player, NEXT_DAY).remainingMatches)
+            assertEquals(22, repository.getSnapshot(player, NEXT_DAY).remainingMatches)
         }
     }
 
@@ -49,15 +49,15 @@ class PostgresPlayQuotaRepositoryTest {
 
             val firstConsumption = repository.consumeMatch(players, matchId, NOW)
             assertEquals(PlayQuotaConsumptionStatus.CONSUMED, firstConsumption.status)
-            assertEquals(9, firstConsumption.quotas.getValue(firstPlayerId).remainingMatches)
-            assertEquals(9, firstConsumption.quotas.getValue(secondPlayerId).remainingMatches)
+            assertEquals(19, firstConsumption.quotas.getValue(firstPlayerId).remainingMatches)
+            assertEquals(19, firstConsumption.quotas.getValue(secondPlayerId).remainingMatches)
 
             val duplicateConsumption = repository.consumeMatch(players, matchId, NOW)
             assertEquals(PlayQuotaConsumptionStatus.ALREADY_CONSUMED, duplicateConsumption.status)
-            assertEquals(9, duplicateConsumption.quotas.getValue(firstPlayerId).remainingMatches)
-            assertEquals(9, duplicateConsumption.quotas.getValue(secondPlayerId).remainingMatches)
+            assertEquals(19, duplicateConsumption.quotas.getValue(firstPlayerId).remainingMatches)
+            assertEquals(19, duplicateConsumption.quotas.getValue(secondPlayerId).remainingMatches)
 
-            repeat(9) {
+            repeat(19) {
                 assertEquals(
                     PlayQuotaConsumptionStatus.CONSUMED,
                     repository.consumeMatch(
@@ -72,7 +72,7 @@ class PostgresPlayQuotaRepositoryTest {
             assertEquals(PlayQuotaConsumptionStatus.EXHAUSTED, blocked.status)
             assertEquals(setOf(firstPlayerId), blocked.exhaustedUserIds)
             assertEquals(0, blocked.quotas.getValue(firstPlayerId).remainingMatches)
-            assertEquals(9, blocked.quotas.getValue(secondPlayerId).remainingMatches)
+            assertEquals(19, blocked.quotas.getValue(secondPlayerId).remainingMatches)
             assertFalse(repository.canPlay(players, NOW).allowed)
         }
     }
@@ -90,7 +90,7 @@ class PostgresPlayQuotaRepositoryTest {
                 NOW
             )
             assertEquals(RewardedAdBonusStatus.GRANTED, granted.status)
-            assertEquals(12, granted.quota.remainingMatches)
+            assertEquals(22, granted.quota.remainingMatches)
             assertEquals(2, granted.quota.bonusMatchesGranted)
 
             val duplicate = repository.grantRewardedAd(
@@ -100,12 +100,12 @@ class PostgresPlayQuotaRepositoryTest {
                 NOW
             )
             assertEquals(RewardedAdBonusStatus.ALREADY_GRANTED, duplicate.status)
-            assertEquals(12, duplicate.quota.remainingMatches)
+            assertEquals(22, duplicate.quota.remainingMatches)
             assertEquals(2, duplicate.quota.bonusMatchesGranted)
 
             val nextDay = repository.getSnapshot(firstPlayerId, NEXT_DAY)
             assertEquals(LocalDate.of(2030, 3, 19).toString(), nextDay.quotaDate)
-            assertEquals(10, nextDay.remainingMatches)
+            assertEquals(20, nextDay.remainingMatches)
             assertEquals(0, nextDay.bonusMatchesGranted)
             assertTrue(repository.canPlay(setOf(firstPlayerId), NEXT_DAY).allowed)
         }

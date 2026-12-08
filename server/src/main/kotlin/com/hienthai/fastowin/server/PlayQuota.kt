@@ -10,8 +10,11 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 object PlayQuotaRules {
-    const val BASE_MATCHES = 10
+    /** Daily ranked matches. Casual matches (matchmaking, rooms, invitations, tournaments) spend no quota. */
+    const val BASE_MATCHES = 20
     const val REWARDED_AD_MATCHES = 2
+    /** Casual matches per Vietnam day that pay Gold/XP; later casual matches still count for missions. */
+    const val CASUAL_REWARDED_MATCHES = 20
 
     private val quotaZone = ZoneId.of("Asia/Bangkok")
 
@@ -79,6 +82,12 @@ interface PlayQuotaRepository {
         providerTransactionId: String,
         nowMillis: Long
     ): PlayQuotaGrant
+
+    /** Casual matches that already paid Gold/XP to each player on the Vietnam day of [nowMillis]. */
+    suspend fun casualRewardedToday(userIds: Set<String>, nowMillis: Long): Map<String, Int>
+
+    /** Stores without a durable count (in-memory) learn of a paid casual match here; Postgres counts wallet rows. */
+    suspend fun recordCasualRewards(userIds: Set<String>, nowMillis: Long) {}
 }
 
 class InMemoryPlayQuotaRepository : PlayQuotaRepository {
@@ -87,6 +96,17 @@ class InMemoryPlayQuotaRepository : PlayQuotaRepository {
     private val consumedMatches = mutableMapOf<MatchConsumptionKey, LocalDate>()
     private val reservations = mutableMapOf<String, Set<String>>()
     private val rewardedAdTransactions = mutableSetOf<RewardedAdTransactionKey>()
+    private val casualRewards = mutableMapOf<DailyQuotaKey, Int>()
+
+    override suspend fun casualRewardedToday(userIds: Set<String>, nowMillis: Long): Map<String, Int> = mutex.withLock {
+        val date = PlayQuotaRules.quotaDate(nowMillis)
+        userIds.associateWith { casualRewards[DailyQuotaKey(it, date)] ?: 0 }
+    }
+
+    override suspend fun recordCasualRewards(userIds: Set<String>, nowMillis: Long) = mutex.withLock {
+        val date = PlayQuotaRules.quotaDate(nowMillis)
+        userIds.forEach { casualRewards.merge(DailyQuotaKey(it, date), 1, Int::plus) }
+    }
 
     override suspend fun getSnapshot(userId: String, nowMillis: Long): PlayQuotaSnapshot = mutex.withLock {
         snapshot(userId, nowMillis)
@@ -210,7 +230,9 @@ class InMemoryPlayQuotaRepository : PlayQuotaRepository {
                 matchesConsumed = quota.matchesConsumed,
                 bonusMatchesGranted = quota.bonusMatchesGranted
             ),
-            nextResetAtEpochMillis = PlayQuotaRules.nextResetAtEpochMillis(nowMillis)
+            nextResetAtEpochMillis = PlayQuotaRules.nextResetAtEpochMillis(nowMillis),
+            casualRewardedMatches = casualRewards[DailyQuotaKey(userId, quotaDate)] ?: 0,
+            casualRewardLimit = PlayQuotaRules.CASUAL_REWARDED_MATCHES
         )
     }
 

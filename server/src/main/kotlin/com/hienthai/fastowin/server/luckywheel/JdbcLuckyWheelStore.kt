@@ -2,6 +2,8 @@ package com.hienthai.fastowin.server.luckywheel
 
 import com.hienthai.fastowin.protocol.LUCKY_WHEEL_FREE_SPINS_PER_DAY
 import com.hienthai.fastowin.protocol.LUCKY_WHEEL_SLOT_COUNT
+import com.hienthai.fastowin.protocol.LUCKY_WHEEL_SPIN_PACKS
+import com.hienthai.fastowin.protocol.LUCKY_WHEEL_SPIN_PRICE_GEMS
 import com.hienthai.fastowin.protocol.LuckyWheelConfigView
 import com.hienthai.fastowin.protocol.LuckyWheelDayStats
 import com.hienthai.fastowin.protocol.LuckyWheelDefinition
@@ -86,15 +88,59 @@ internal class JdbcLuckyWheelStore(private val c: Connection) {
                 "SELECT id,source,slot_index,config_version,reward,created_at FROM lucky_wheel_spins WHERE user_id=? ORDER BY created_at DESC, id LIMIT ?",
                 user, RECENT_SPINS
             ) { it.spin() },
-            serverNowEpochMillis = now
+            serverNowEpochMillis = now,
+            boughtSpins = boughtSpins(user),
+            spinPriceGems = LUCKY_WHEEL_SPIN_PRICE_GEMS
         )
+    }
+
+    private fun boughtSpins(user: UUID, lock: Boolean = false): Int = rows(
+        "SELECT bought_spins FROM lucky_wheel_spin_balances WHERE user_id=?" + if (lock) " FOR UPDATE" else "", user
+    ) { it.getInt(1) }.singleOrNull() ?: 0
+
+    /**
+     * Buys [spins] wheel spins for Gems. A repeated [requestId] returns the Gem balance without buying again;
+     * the same id with another pack is a conflict. Returns the Gem balance after the purchase.
+     */
+    fun purchase(playerId: String, requestId: String, spins: Int, now: Long): Int {
+        if (spins !in LUCKY_WHEEL_SPIN_PACKS) throw AdminException(400, "INVALID_REQUEST", "Unknown spin pack.")
+        val user = UUID.fromString(playerId)
+        rows("SELECT pg_advisory_xact_lock(hashtext(?))", "lucky-wheel:$playerId") { }
+        live(now)?.takeIf { it.definition.enabled }
+            ?: throw AdminException(409, "LUCKY_WHEEL_UNAVAILABLE", "The lucky wheel is not available.")
+        val price = spins * LUCKY_WHEEL_SPIN_PRICE_GEMS
+        update("INSERT INTO player_stats(user_id,updated_at) VALUES (?,CURRENT_TIMESTAMP) ON CONFLICT(user_id) DO NOTHING", user)
+        val gems = rows("SELECT gems FROM player_stats WHERE user_id=? FOR UPDATE", user) { it.getInt(1) }.single()
+        val previous = rows(
+            "SELECT gems_delta FROM wallet_transactions WHERE user_id=? AND source_type='LUCKY_WHEEL_PURCHASE' AND source_id=?",
+            user, requestId
+        ) { it.getInt(1) }.singleOrNull()
+        if (previous != null) {
+            if (previous != -price) throw AdminException(409, "CONFLICT", "Request id was used for another purchase.")
+            return gems
+        }
+        if (gems < price) throw AdminException(409, "INSUFFICIENT_GEMS", "Insufficient gems")
+        update("UPDATE player_stats SET gems=gems-?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?", price, user)
+        update(
+            """INSERT INTO lucky_wheel_spin_balances(user_id,bought_spins,updated_at) VALUES (?,?,?)
+               ON CONFLICT(user_id) DO UPDATE SET bought_spins=lucky_wheel_spin_balances.bought_spins+EXCLUDED.bought_spins,
+               updated_at=EXCLUDED.updated_at""",
+            user, spins, Timestamp(now)
+        )
+        update(
+            """INSERT INTO wallet_transactions(id,user_id,source_type,source_id,gold_delta,gems_delta,xp_delta,play_credit_delta,created_at)
+               VALUES (?,?,'LUCKY_WHEEL_PURCHASE',?,0,?,0,0,?)""",
+            UUID.randomUUID(), user, requestId, -price, Timestamp(now)
+        )
+        return gems - price
     }
 
     /**
      * Spends one free spin or one ad credit of today and pays the drawn slot, all in this transaction.
      * A repeated [requestId] returns the first spin without paying again.
      */
-    fun spin(playerId: String, requestId: String, source: LuckyWheelSpinSource, now: Long, random: Random? = null): LuckyWheelSpinView {
+    fun spin(playerId: String, requestId: String, source: LuckyWheelSpinSource, now: Long, random: Random? = null,
+        purchased: Boolean = false): LuckyWheelSpinView {
         val user = UUID.fromString(playerId)
         // Serialise this player's spins and ad credits before reading counts.
         rows("SELECT pg_advisory_xact_lock(hashtext(?))", "lucky-wheel:$playerId") { }
@@ -102,14 +148,18 @@ internal class JdbcLuckyWheelStore(private val c: Connection) {
             "SELECT id,source,slot_index,config_version,reward,created_at FROM lucky_wheel_spins WHERE user_id=? AND request_id=?",
             user, requestId
         ) { it.spin() }.singleOrNull()?.let { previous ->
-            if (previous.source != source) throw AdminException(409, "CONFLICT", "Request id was used for another spin.")
+            if (previous.purchased != purchased || (!purchased && previous.source != source))
+                throw AdminException(409, "CONFLICT", "Request id was used for another spin.")
             return previous
         }
         val config = live(now)?.takeIf { it.definition.enabled }
             ?: throw AdminException(409, "LUCKY_WHEEL_UNAVAILABLE", "The lucky wheel is not available.")
         check(config.definition.slots.size == LUCKY_WHEEL_SLOT_COUNT) { "Live wheel has ${config.definition.slots.size} slots." }
         val day = luckyWheelDay(now)
-        val credit = when (source) {
+        val credit = if (purchased) {
+            if (boughtSpins(user, lock = true) <= 0) throw AdminException(409, "LUCKY_WHEEL_NO_BOUGHT_SPIN", "No bought spin is left.")
+            null
+        } else when (source) {
             LuckyWheelSpinSource.FREE -> {
                 val used = rows("SELECT count(*) FROM lucky_wheel_spins WHERE user_id=? AND spin_day=? AND source='FREE'", user, Date.valueOf(day)) { it.getInt(1) }.single()
                 if (used >= LUCKY_WHEEL_FREE_SPINS_PER_DAY) throw AdminException(409, "LUCKY_WHEEL_NO_FREE_SPIN", "Today's free spin is used.")
@@ -127,10 +177,14 @@ internal class JdbcLuckyWheelStore(private val c: Connection) {
         update(
             """INSERT INTO lucky_wheel_spins(id,user_id,request_id,spin_day,source,config_version,slot_index,reward,created_at)
                VALUES (?,?,?,?,?,?,?,CAST(? AS jsonb),?)""",
-            spinId, user, requestId, Date.valueOf(day), source.name, config.version, index, ProtocolJson.encodeToString(grant), Timestamp(now)
+            spinId, user, requestId, Date.valueOf(day), if (purchased) "BOUGHT" else source.name, config.version, index,
+            ProtocolJson.encodeToString(grant), Timestamp(now)
         )
         credit?.let { check(update("UPDATE lucky_wheel_ad_credits SET spin_id=? WHERE session_id=? AND spin_id IS NULL", spinId, it) == 1) }
-        return LuckyWheelSpinView(spinId.toString(), source, index, config.version, grant, now)
+        if (purchased) check(update(
+            "UPDATE lucky_wheel_spin_balances SET bought_spins=bought_spins-1,updated_at=? WHERE user_id=? AND bought_spins>0", Timestamp(now), user
+        ) == 1)
+        return LuckyWheelSpinView(spinId.toString(), if (purchased) LuckyWheelSpinSource.AD else source, index, config.version, grant, now, purchased)
     }
 
     /** Pays [slot]; a cosmetic the player already owns (or that no longer exists) becomes its duplicate Gems. */
@@ -207,9 +261,11 @@ internal class JdbcLuckyWheelStore(private val c: Connection) {
 
     // ---------- helpers ----------
 
+    // Bought spins go on the wire as AD + purchased, so apps that only know FREE/AD still read the history.
     private fun ResultSet.spin() = LuckyWheelSpinView(
         id = getObject(1, UUID::class.java).toString(),
-        source = LuckyWheelSpinSource.valueOf(getString(2)),
+        source = getString(2).let { if (it == "BOUGHT") LuckyWheelSpinSource.AD else LuckyWheelSpinSource.valueOf(it) },
+        purchased = getString(2) == "BOUGHT",
         slotIndex = getInt(3),
         configVersion = getInt(4),
         grant = ProtocolJson.decodeFromString(getString(5)),

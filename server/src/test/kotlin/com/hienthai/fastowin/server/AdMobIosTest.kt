@@ -18,7 +18,7 @@ class AdMobIosTest {
         service.callback(f.signed(session.customData, unit = "2222222222"))
         val granted = assertNotNull(service.status("owner", session.sessionId))
         assertEquals(RewardedAdSessionStatus.GRANTED, granted.status)
-        assertEquals(12, granted.quota?.remainingMatches)
+        assertEquals(22, granted.quota?.remainingMatches)
         val verifier = AdMobRewardedAdVerifier(f.repository)
         assertNotNull(verifier.verify("owner", RewardedAdProvider.ADMOB_IOS, "abcdef1234", session.sessionId))
         // The receipt cannot be replayed under the other store provider.

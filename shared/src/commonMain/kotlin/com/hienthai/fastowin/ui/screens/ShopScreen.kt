@@ -1,5 +1,7 @@
 ﻿package com.hienthai.fastowin.ui.screens
 
+import kotlinx.coroutines.launch
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -54,7 +56,7 @@ import com.hienthai.fastowin.ui.components.a1Card
 import com.hienthai.fastowin.ui.layout.ResponsiveScreen
 import com.hienthai.fastowin.ui.theme.A1Palette
 
-enum class ShopTab { GEMS, GOLD, PLAYS }
+enum class ShopTab { GEMS, GOLD, PLAYS, WHEEL }
 
 @Composable
 fun ShopScreen(
@@ -78,7 +80,11 @@ fun ShopScreen(
     storePurchaseResult: ServerMessage.StorePurchaseResult? = null,
     onDismissStorePurchaseResult: (String) -> Unit = {},
     /** Mở "Lịch sử tài sản" (liên kết "Lịch sử mua" cuối tab Gem); null thì ẩn liên kết. */
-    onOpenPurchaseHistory: (() -> Unit)? = null
+    onOpenPurchaseHistory: (() -> Unit)? = null,
+    /** Vòng quay: tab "Vòng quay" chỉ hiện khi vòng quay mở và máy chủ bán lượt quay. */
+    wheel: com.hienthai.fastowin.state.LuckyWheelUiState? = null,
+    onBuySpins: (suspend (Int) -> Boolean)? = null,
+    onOpenWheel: () -> Unit = {}
 ) {
     SystemBackHandler(onBack = onClose)
     var selectedTab by remember(initialTab) { mutableStateOf(initialTab) }
@@ -160,10 +166,33 @@ fun ShopScreen(
         )
     }
 
-    val tabs = listOf(
+    val sellsSpins = wheel != null && wheel.available && wheel.spinPriceGems > 0 && onBuySpins != null
+    var buyingSpins by remember { mutableStateOf<Int?>(null) }
+    var showOdds by remember { mutableStateOf(false) }
+    var spinsNotice by remember { mutableStateOf<String?>(null) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    buyingSpins?.takeIf { wheel != null && onBuySpins != null }?.let { spins ->
+        val boughtNotice = localized(TextKey.QsSpinsBoughtNotice, "count" to spins)
+        BuySpinsDialog(
+            spins = spins, priceGems = wheel!!.spinPriceGems, gems = gems, pending = wheel.isPurchasing,
+            onConfirm = {
+                scope.launch {
+                    if (onBuySpins!!(spins)) spinsNotice = boughtNotice
+                    buyingSpins = null
+                }
+            },
+            onTopUp = { buyingSpins = null; selectedTab = ShopTab.GEMS },
+            onOdds = { showOdds = true },
+            onDismiss = { buyingSpins = null }
+        )
+    }
+    if (showOdds) wheel?.view?.let { OddsSheet(it.slots, it.adSpinsPerDay) { showOdds = false } }
+
+    val tabs = listOfNotNull(
         ShopTab.GEMS to localized(TextKey.GemTab),
         ShopTab.GOLD to localized(TextKey.GoldTab),
-        ShopTab.PLAYS to localized(TextKey.PlayCredits)
+        ShopTab.PLAYS to localized(TextKey.QsShopPlaysTab),
+        if (sellsSpins) ShopTab.WHEEL to localized(TextKey.QsShopWheelTab) else null
     )
     Column(Modifier.fillMaxSize()) {
         FastToWinHeader(
@@ -193,7 +222,9 @@ fun ShopScreen(
                     selectedIndex = tabs.indexOfFirst { it.first == selectedTab }.coerceAtLeast(0),
                     onSelected = { index -> selectedTab = tabs[index].first },
                     modifier = Modifier.fillMaxWidth().testTag("shop_category_tabs"),
-                    itemTestTag = { index -> "shop_tab:${tabs[index].first}" }
+                    itemTestTag = { index -> "shop_tab:${tabs[index].first}" },
+                    // Bốn tab ở 360dp: chia độ rộng theo độ dài nhãn để "Vòng quay" không bị cắt.
+                    widthByLabelLength = tabs.size > 3
                 )
                 when (selectedTab) {
                     ShopTab.GEMS -> GemStore(
@@ -213,6 +244,15 @@ fun ShopScreen(
                         onExchange = { confirmingOffer = it }
                     )
                     ShopTab.PLAYS -> PlayCreditShop(quota, gems, onExchangePlays)
+                    ShopTab.WHEEL -> if (wheel != null && sellsSpins) {
+                        spinsNotice?.let { ShopNotice(it, isError = false) }
+                        WheelSpinShop(
+                            wheel = wheel, gems = gems,
+                            onBuy = { spinsNotice = null; buyingSpins = it },
+                            onOdds = { showOdds = true },
+                            onOpenWheel = onOpenWheel
+                        )
+                    } else PlayCreditShop(quota, gems, onExchangePlays)
                 }
             }
         }
@@ -437,7 +477,8 @@ internal fun ShopOfferRow(
     buttonLabel: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    buttonTag: String? = null
+    buttonTag: String? = null,
+    buttonMaxWidth: androidx.compose.ui.unit.Dp = 112.dp
 ) {
     Row(
         modifier = modifier
@@ -467,7 +508,7 @@ internal fun ShopOfferRow(
             compact = true,
             modifier = Modifier
                 // Nút tự giãn hết chiều ngang nên phải chặn bề rộng (gem + tối đa 3 chữ số).
-                .widthIn(min = 92.dp, max = 112.dp)
+                .widthIn(min = 92.dp.coerceAtMost(buttonMaxWidth), max = buttonMaxWidth)
                 .semantics { contentDescription = buttonLabel }
                 .then(buttonTag?.let { Modifier.testTag(it) } ?: Modifier)
         ) {

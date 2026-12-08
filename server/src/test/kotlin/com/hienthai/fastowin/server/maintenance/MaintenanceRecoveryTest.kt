@@ -53,7 +53,7 @@ class MaintenanceRecoveryTest {
         })
         val host = engine.connectAccount(AuthenticatedAccount(UUID.randomUUID(), "host")).playerId
         val guest = engine.connectAccount(AuthenticatedAccount(UUID.randomUUID(), "guest")).playerId
-        val room = engine.handle(host, ClientMessage.CreateRoom("room", "", ProtocolGameMode.ORDER)).map { it.message }.filterIsInstance<ServerMessage.RoomCreated>().single().game.roomId
+        val room = engine.handle(host, ClientMessage.CreateRoom("room", "", ProtocolGameMode.ORDER, matchType = MatchType.RANKED)).map { it.message }.filterIsInstance<ServerMessage.RoomCreated>().single().game.roomId
         engine.handle(guest, ClientMessage.JoinRoom(room, "")); engine.handle(host, ClientMessage.SetReady(room, true))
         val start = async { engine.handle(guest, ClientMessage.SetReady(room, true)) }
         entered.await(); engine.publishMaintenancePolicy(drain); release.complete(Unit)

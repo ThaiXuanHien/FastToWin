@@ -124,6 +124,8 @@ import com.hienthai.fastowin.ui.components.a1Card
 import com.hienthai.fastowin.ui.components.arcadeDialogProperties
 import com.hienthai.fastowin.ui.theme.A1Palette
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.material.icons.rounded.ShoppingBag
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.floor
@@ -168,10 +170,20 @@ fun LuckyWheelScreen(
     animate: Boolean = true,
     frozenNow: Long? = null,
     /** "odds" or "history" opens that sheet (previews and screenshot tests). */
-    initialSheet: String? = null
+    initialSheet: String? = null,
+    /** Gem balance for the buy-a-spin dialog. */
+    gems: Int = 0,
+    /** Buys spins with Gems; null hides buying (guests, checkout paused). */
+    onBuySpins: (suspend (Int) -> Boolean)? = null,
+    /** Opens the Shop on a tab (more spins, or Gems when the balance is short). */
+    onOpenShop: (ShopTab) -> Unit = {},
+    /** Opens the buy dialog straight away (screenshot tests). */
+    initialBuySpins: Int? = null
 ) {
     SystemBackHandler(onBack = onBack)
     var sheet by remember { mutableStateOf(initialSheet) }
+    var buying by remember { mutableStateOf(initialBuySpins) }
+    val buyScope = androidx.compose.runtime.rememberCoroutineScope()
     val rotation = remember { Animatable(0f) }
     val haptics = LocalHapticFeedback.current
     val currentLanded by rememberUpdatedState(onLanded)
@@ -240,6 +252,7 @@ fun LuckyWheelScreen(
                         LuckyWheel(view.slots, rotation.value, highlight, state.isSpinning, animate, Modifier.width(wheelWidth))
                         SpinCard(state, ad, now + state.clockOffsetMillis, narrow, onSpin, onWatchAd,
                             onOdds = { sheet = "odds" }, onHistory = { sheet = "history" },
+                            onBuy = onBuySpins?.let { { buying = 1 } },
                             modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth())
                     }
                 }
@@ -251,6 +264,16 @@ fun LuckyWheelScreen(
         }
         state.result?.let { result ->
             ResultDialog(result, state.view?.slots.orEmpty(), player, onEquipFrame, onDismissResult)
+        }
+        buying?.takeIf { state.spinPriceGems > 0 }?.let { spins ->
+            BuySpinsDialog(
+                spins = spins, priceGems = state.spinPriceGems, gems = gems, pending = state.isPurchasing,
+                onConfirm = { buyScope.launch { onBuySpins?.invoke(spins); buying = null } },
+                onTopUp = { buying = null; onOpenShop(ShopTab.GEMS) },
+                onOdds = { sheet = "odds" },
+                onDismiss = { buying = null },
+                onMoreInShop = { buying = null; onOpenShop(ShopTab.WHEEL) }
+            )
         }
         state.actionError?.let { code -> A1ToastHost(wheelErrorText(code), onShown = { onDismissError() }, isError = true) }
     }
@@ -493,13 +516,28 @@ private fun SpinCard(
     onWatchAd: () -> Unit,
     onOdds: () -> Unit,
     onHistory: () -> Unit,
+    /** Opens the buy-a-spin dialog; null when spins cannot be bought here. */
+    onBuy: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val view = state.view ?: return
     val free = state.freeSpinsLeft
+    val bought = state.boughtSpins
     val canWatch = ad.supported && state.adSpinsLeft > 0 && state.adCredits == 0
+    val buyable = onBuy != null && state.spinPriceGems > 0
     Column(modifier.a1Card().padding(if (narrow) 14.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SpinCounters(
+        if (state.spinPriceGems > 0) {
+            // Three equal counters (design quota-shop ô 8–9): free, ad, bought.
+            Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SpinCounter(Icons.Rounded.Redeem, "$free/1", localized(TextKey.LuckyWheelFreeLabel), on = free > 0, yellow = true,
+                    Modifier.weight(1f).fillMaxHeight(), compact = true)
+                SpinCounter(Icons.Rounded.SmartDisplay, if (ad.supported) "${state.adSpinsLeft}/${view.adSpinsPerDay}" else "–",
+                    localized(TextKey.QsAdLabelShort), on = ad.supported && (state.adSpinsLeft > 0 || state.adCredits > 0), yellow = false,
+                    Modifier.weight(1f).fillMaxHeight(), compact = true)
+                SpinCounter(Icons.Rounded.ShoppingBag, "$bought", localized(TextKey.QsBoughtLabel), on = bought > 0, yellow = true,
+                    Modifier.weight(1f).fillMaxHeight().testTag("lucky_wheel_bought"), compact = true)
+            }
+        } else SpinCounters(
             free = { SpinCounter(Icons.Rounded.Redeem, "$free/1", localized(TextKey.LuckyWheelFreeLabel), on = free > 0, yellow = true, Modifier.fillMaxHeight()) },
             ad = {
                 SpinCounter(Icons.Rounded.SmartDisplay, if (ad.supported) "${state.adSpinsLeft}/${view.adSpinsPerDay}" else "–",
@@ -512,11 +550,17 @@ private fun SpinCard(
             free > 0 -> WheelGoldButton(localized(TextKey.LuckyWheelSpinFree), onClick = onSpin, tag = "lucky_wheel_spin")
             state.adCredits > 0 -> WheelGoldButton(localized(TextKey.LuckyWheelSpin), onClick = onSpin, tag = "lucky_wheel_spin",
                 trailing = { Tag(localized(TextKey.LuckyWheelAdCreditTag, "count" to state.adCredits), A1Palette.YellowDeep) })
+            bought > 0 -> WheelGoldButton(localized(TextKey.LuckyWheelSpin), onClick = onSpin, tag = "lucky_wheel_spin",
+                trailing = { Tag(localized(TextKey.QsBoughtLeftTag, "count" to bought), A1Palette.YellowDeep) })
             canWatch -> WheelGoldButton(localized(TextKey.LuckyWheelWatchAdSpin), onClick = onWatchAd, enabled = !ad.busy, tag = "lucky_wheel_watch_ad",
                 icon = Icons.Rounded.SmartDisplay, trailing = { Tag(adTag, A1Palette.YellowDeep) })
+            buyable -> ArcadeActionButton(localized(TextKey.QsBuySpinCaps), onClick = { onBuy?.invoke() }, enabled = !state.isPurchasing,
+                style = ArcadeActionStyle.SUCCESS, icon = Icons.Rounded.ShoppingBag,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 62.dp).testTag("lucky_wheel_buy"),
+                trailing = { com.hienthai.fastowin.ui.components.WhitePricePill(state.spinPriceGems.toString(), A1Palette.GreenDeep) })
             else -> WheelGoldButton(localized(TextKey.LuckyWheelDoneToday), onClick = {}, enabled = false, tag = "lucky_wheel_spin")
         }
-        if (free > 0 && !state.isSpinning && canWatch) {
+        if ((free > 0 || bought > 0) && !state.isSpinning && canWatch) {
             ArcadeActionButton(localized(TextKey.LuckyWheelWatchAdExtra), onClick = onWatchAd, enabled = !ad.busy, icon = Icons.Rounded.SmartDisplay,
                 style = ArcadeActionStyle.PRIMARY, modifier = Modifier.fillMaxWidth().testTag("lucky_wheel_watch_ad_extra"),
                 trailing = { Tag(adTag, A1Palette.BlueDeep) })
@@ -609,29 +653,33 @@ private fun SpinCounters(free: @Composable () -> Unit, ad: @Composable () -> Uni
 
 /** ".sp": icon box, the count and its label; yellow when the free spin is there, grey when used. */
 @Composable
-private fun SpinCounter(icon: androidx.compose.ui.graphics.vector.ImageVector, value: String, label: String, on: Boolean, yellow: Boolean, modifier: Modifier) {
+private fun SpinCounter(icon: androidx.compose.ui.graphics.vector.ImageVector, value: String, label: String, on: Boolean, yellow: Boolean, modifier: Modifier,
+                        /** Three counters in a row (360dp): smaller icon box and gaps. */
+                        compact: Boolean = false) {
     val shape = RoundedCornerShape(16.dp)
     Row(
         modifier.background(if (on && yellow) Color(0xFFFFF8D6) else A1Palette.SurfaceAlt, shape)
             .border(2.dp, if (on && yellow) Color(0xFFE0A100) else A1Palette.SurfaceAlt2, shape)
             // ".sp": 8dp padding around the 38dp icon box, 2dp border (56dp in all).
-            .heightIn(min = 56.dp).padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
+            .heightIn(min = 56.dp).padding(start = if (compact) 7.dp else 10.dp, end = if (compact) 4.dp else 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 10.dp)
     ) {
         val boxColor = when { !on -> Color(0xFFB9C8DC); yellow -> A1Palette.Yellow2; else -> A1Palette.Blue2 }
         val boxBorder = when { !on -> Color(0xFF7D93B2); yellow -> A1Palette.YellowBorder; else -> A1Palette.BlueDeep }
-        Box(Modifier.size(38.dp).background(boxColor, RoundedCornerShape(12.dp)).border(2.dp, boxBorder, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
+        val box = if (compact) 26.dp else 38.dp
+        Box(Modifier.size(box).background(boxColor, RoundedCornerShape(if (compact) 10.dp else 12.dp))
+            .border(2.dp, boxBorder, RoundedCornerShape(if (compact) 10.dp else 12.dp)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = Color.White, modifier = Modifier.size(if (compact) 16.dp else 22.dp))
         }
         // CSS line boxes (22px/1 and 12px/1.2, 2px gap): each line sits centred in a box of that height,
         // so the two lines keep the design's spacing whatever the font's own ascent and descent.
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            LineBox(22.dp) {
-                Text(value, style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp), fontWeight = FontWeight.ExtraBold,
+            LineBox(if (compact) 20.dp else 22.dp) {
+                Text(value, style = MaterialTheme.typography.titleLarge.copy(fontSize = if (compact) 20.sp else 22.sp), fontWeight = FontWeight.ExtraBold,
                     color = if (on) A1Palette.Ink else A1Palette.Muted, maxLines = 1, softWrap = false, modifier = Modifier.wrapContentHeight(unbounded = true))
             }
-            LineBox(14.4.dp) {
-                Text(label, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), fontWeight = FontWeight.SemiBold,
+            LineBox(if (compact) 13.2.dp else 14.4.dp) {
+                Text(label, style = MaterialTheme.typography.bodySmall.copy(fontSize = if (compact) 11.sp else 12.sp, letterSpacing = 0.sp), fontWeight = FontWeight.SemiBold,
                     color = A1Palette.Muted, maxLines = 1, softWrap = false, modifier = Modifier.wrapContentHeight(unbounded = true))
             }
         }
@@ -745,7 +793,7 @@ private fun SheetBody(content: @Composable androidx.compose.foundation.layout.Co
 }
 
 @Composable
-private fun OddsSheet(slots: List<LuckyWheelSlot>, adSpinsPerDay: Int, onDismiss: () -> Unit) {
+internal fun OddsSheet(slots: List<LuckyWheelSlot>, adSpinsPerDay: Int, onDismiss: () -> Unit) {
     A1BottomSheet(title = localized(TextKey.LuckyWheelOddsTitle), onDismissRequest = onDismiss, titleFontSize = 26.sp, titleTrailing = { SheetClose(onDismiss) }) {
       SheetBody {
         Text(localized(TextKey.LuckyWheelOddsNote), style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = A1Palette.Muted,
@@ -808,7 +856,9 @@ private fun HistorySheet(slots: List<LuckyWheelSlot>, spins: List<LuckyWheelSpin
                     Text(if (converted) localized(TextKey.LuckyWheelConvertedFrom, "name" to cosmeticName(spin.grant.frameId, spin.grant.titleId)) + " · " + time else time,
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 15.sp, lineHeightStyle = TightLines), fontWeight = FontWeight.SemiBold, color = A1Palette.Muted)
                 }
-                SourceTag(spin.source == LuckyWheelSpinSource.FREE)
+                if (spin.purchased) com.hienthai.fastowin.ui.components.QuotaChip(localized(TextKey.QsBoughtLabel),
+                    com.hienthai.fastowin.ui.components.QuotaChipTone.GREEN)
+                else SourceTag(spin.source == LuckyWheelSpinSource.FREE)
             }
         }
       }
@@ -1003,6 +1053,8 @@ internal fun wheelErrorText(code: String): String = localized(
     when (code) {
         "LUCKY_WHEEL_NO_FREE_SPIN" -> TextKey.LuckyWheelErrorNoFree
         "LUCKY_WHEEL_NO_AD_SPIN" -> TextKey.LuckyWheelErrorNoAd
+        "LUCKY_WHEEL_NO_BOUGHT_SPIN" -> TextKey.LuckyWheelErrorNoBought
+        "INSUFFICIENT_GEMS" -> TextKey.NotEnoughGems
         "LUCKY_WHEEL_UNAVAILABLE" -> TextKey.LuckyWheelUnavailable
         else -> TextKey.LuckyWheelErrorGeneric
     }

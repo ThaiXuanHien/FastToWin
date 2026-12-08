@@ -807,6 +807,10 @@ private fun GameContent(
     val referralShareText = referralSummary?.let { localized(TextKey.ReferralShareText, "link" to it.link, "code" to it.code) }
     val cardEventOpen = showCardEvent && !state.isMatchStarted && !state.isGameOver && cardEventController != null
     val luckyWheelOpen = showLuckyWheel && !state.isMatchStarted && !state.isGameOver && luckyWheelController != null
+    // Shop › Wheel needs today's spin state (bought spins, price) even if the wheel screen was never opened.
+    LaunchedEffect(state.isShopOpen, luckyWheelController) {
+        if (state.isShopOpen) luckyWheelController?.refresh()
+    }
     // Drops come only from finished online casual/ranked matches that were not tournament or bot matches.
     val finishedCardMatchId = state.currentMatchId?.takeIf {
         state.isGameOver && !state.isBotMatch && state.currentTournamentMatchId == null && !state.didForfeitLastMatch &&
@@ -1172,7 +1176,15 @@ private fun GameContent(
             onWatchAd = {
                 (state.profile?.userId ?: accountUserId)?.let(rewardedAdGateway::show)
             },
-            onDismiss = { rewardedAdGateway.cancel(); controller.dismissPlayQuotaDialog() }
+            onDismiss = { rewardedAdGateway.cancel(); controller.dismissPlayQuotaDialog() },
+            onBuyPlays = if (isGuest || !newCheckoutAllowed) null else ({
+                rewardedAdGateway.cancel(); controller.dismissPlayQuotaDialog(); openShopTab(ShopTab.PLAYS)
+            }),
+            // Out of ranked plays outside a room: the same mode as a casual match costs nothing.
+            onPlayCasual = if (state.currentRoomId != null) null else ({
+                rewardedAdGateway.cancel(); controller.dismissPlayQuotaDialog()
+                controller.startMatchmaking(state.gameMode, com.hienthai.fastowin.protocol.MatchType.CASUAL)
+            })
         )
     }
     GlobalPromptSlot(globalPrompt, GlobalPrompt.TOURNAMENT_READY) {
@@ -2187,7 +2199,10 @@ private fun GameContent(
                     onLanded = { luckyWheelController.onLanded() },
                     onDismissResult = { luckyWheelController.dismissResult() },
                     onEquipFrame = { frame -> controller.equipCosmetic(frame) },
-                    onDismissError = { luckyWheelController.clearError() }
+                    onDismissError = { luckyWheelController.clearError() },
+                    gems = state.profile?.progression?.gems ?: 0,
+                    onBuySpins = if (isGuest || !newCheckoutAllowed) null else ({ spins -> luckyWheelController.purchase(spins) }),
+                    onOpenShop = { tab -> showLuckyWheel = false; openShopTab(tab) }
                 )
                 cardEventOpen -> com.hienthai.fastowin.ui.screens.CardEventScreen(
                     state = cardEventState,
@@ -2509,7 +2524,12 @@ private fun GameContent(
                     unreadNotifications = state.unreadNotificationCount,
                     onNotifications = openNotifications,
                     initialTab = shopInitialTab,
-                    onOpenPurchaseHistory = if (isGuest) null else ({ openOwnProfileSection(ProfileSection.WALLET) })
+                    onOpenPurchaseHistory = if (isGuest) null else ({ openOwnProfileSection(ProfileSection.WALLET) }),
+                    wheel = luckyWheelState,
+                    onBuySpins = luckyWheelController?.takeIf { !isGuest && newCheckoutAllowed }?.let { wheelController ->
+                        { spins -> wheelController.purchase(spins) }
+                    },
+                    onOpenWheel = { navigateToAppRoute("/lucky-wheel") { closeLocalScreens(); controller.openHome(); showLuckyWheel = true } }
                 )
 
                 state.isLeaderboardOpen -> TopLevelTabIfNeeded(

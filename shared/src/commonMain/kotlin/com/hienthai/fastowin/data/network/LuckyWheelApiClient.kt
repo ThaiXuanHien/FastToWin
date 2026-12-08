@@ -2,6 +2,9 @@ package com.hienthai.fastowin.data.network
 
 import com.hienthai.fastowin.protocol.LUCKY_WHEEL_PATH
 import com.hienthai.fastowin.protocol.LUCKY_WHEEL_SPINS_PATH
+import com.hienthai.fastowin.protocol.LUCKY_WHEEL_PURCHASES_PATH
+import com.hienthai.fastowin.protocol.LuckyWheelPurchaseRequest
+import com.hienthai.fastowin.protocol.LuckyWheelPurchaseResponse
 import com.hienthai.fastowin.protocol.LuckyWheelApiError
 import com.hienthai.fastowin.protocol.LuckyWheelSpinRequest
 import com.hienthai.fastowin.protocol.LuckyWheelSpinResponse
@@ -27,6 +30,10 @@ import kotlinx.coroutines.CancellationException
 interface LuckyWheelGateway {
     suspend fun state(): LuckyWheelStateResponse
     suspend fun spin(requestId: String, source: LuckyWheelSpinSource): LuckyWheelSpinResponse
+    /** Spends one spin bought with Gems. */
+    suspend fun spinBought(requestId: String): LuckyWheelSpinResponse = throw LuckyWheelApiException("UNAVAILABLE")
+    /** Buys [spins] wheel spins with Gems. */
+    suspend fun purchase(requestId: String, spins: Int): LuckyWheelPurchaseResponse = throw LuckyWheelApiException("UNAVAILABLE")
     fun close() = Unit
 }
 
@@ -50,6 +57,18 @@ class LuckyWheelApiClient(
         send(LUCKY_WHEEL_SPINS_PATH, HttpMethod.Post) {
             contentType(ContentType.Application.Json)
             setBody(LuckyWheelSpinRequest(requestId, source))
+        }
+
+    override suspend fun spinBought(requestId: String): LuckyWheelSpinResponse =
+        send(LUCKY_WHEEL_SPINS_PATH, HttpMethod.Post) {
+            contentType(ContentType.Application.Json)
+            setBody(LuckyWheelSpinRequest(requestId, LuckyWheelSpinSource.AD, purchased = true))
+        }
+
+    override suspend fun purchase(requestId: String, spins: Int): LuckyWheelPurchaseResponse =
+        send(LUCKY_WHEEL_PURCHASES_PATH, HttpMethod.Post) {
+            contentType(ContentType.Application.Json)
+            setBody(LuckyWheelPurchaseRequest(requestId, spins))
         }
 
     override fun close() = client.close()

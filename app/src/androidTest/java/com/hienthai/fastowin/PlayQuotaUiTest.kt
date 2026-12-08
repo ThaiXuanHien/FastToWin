@@ -44,9 +44,10 @@ class PlayQuotaUiTest {
             )
         }
 
-        val quotaNode = composeRule.onNodeWithTag("online_quota_remaining").assertIsDisplayed()
+        // The chip sits inside the clickable Ranked card, whose semantics merge its children.
+        val quotaNode = composeRule.onNodeWithTag("online_quota_remaining", useUnmergedTree = true).assertIsDisplayed()
             .fetchSemanticsNode()
-        assertEquals("3/10", quotaNode.config[SemanticsProperties.StateDescription])
+        assertEquals("3/20", quotaNode.config[SemanticsProperties.StateDescription])
     }
 
     @Test
@@ -150,7 +151,8 @@ class PlayQuotaUiTest {
         availability: RewardedAdAvailability = RewardedAdAvailability.DEV_SIMULATED
     ) = PlayQuotaSnapshot(
         quotaDate = "2026-09-12",
-        matchesConsumed = 10 - remaining,
+        baseMatches = 20,
+        matchesConsumed = 20 - remaining,
         remainingMatches = remaining,
         nextResetAtEpochMillis = 1_789_148_400_000L,
         rewardedAdAvailability = availability
