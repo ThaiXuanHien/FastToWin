@@ -38,7 +38,7 @@ Server và web deploy cùng lúc; web có giao diện mới ngay. App Android/iO
 ## Thứ tự thực hiện
 
 1. Chủ dự án merge #213 (design) rồi #214 vào `master`, CI master xanh.
-2. Kiểm tra mốc rollback hiện tại trên Railway (ghi nhận 07/12: server `1eea9eaf`, web `20cfd811`) và đếm dòng MATCH như trên.
+2. Kiểm tra mốc rollback hiện tại trên Railway và đếm dòng MATCH như trên. Đã kiểm 08/12: server `1eea9eaf` (07/12 19:57), web `6d84d1ec` (07/12 21:18, trang quyền riêng tư #211); Flyway đang ở V100; `wallet_transactions` có 72 dòng (20 dòng MATCH, 88 kB), `lucky_wheel_spins` 3 dòng → V101 chạy tức thì, không cần bảo trì.
 3. Đóng gói từ worktree tách riêng ở commit master đã merge:
    `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\prepare-railway.ps1`
    (chạy đủ `:server:test` với Postgres test local; reset DB test trước).
