@@ -8,6 +8,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ConfirmationNumber
+import androidx.compose.material.icons.rounded.AllInclusive
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
@@ -98,24 +102,25 @@ internal fun PlayCreditShop(
         )
     }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        // Thẻ "Bạn còn N lượt": lượt hôm nay, lượt tích lũy và giờ hồi lượt.
+        // Thẻ "Còn N lượt xếp hạng": lượt hôm nay, lượt tích lũy và giờ hồi lượt.
         Row(
             Modifier.fillMaxWidth().a1Card().padding(horizontal = 16.dp, vertical = 14.dp).testTag("play_credit_balance"),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            PlayTicketIcon(size = 44.dp)
+            ShopIconBox(ShopIconBoxTone.PINK) { PlayTicketIcon(size = 30.dp) }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    localized(TextKey.ShopPlaysLeft, "count" to (quota?.dailyMatchesRemaining?.toString() ?: "—")),
+                    localized(TextKey.QsRankedPlaysLeft, "count" to (quota?.remainingMatches?.toString() ?: "—")),
                     style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
                     color = A1Palette.Ink
                 )
                 Text(
                     localized(
-                        TextKey.ShopPlaysReset,
-                        "banked" to (quota?.bankedMatches?.toString() ?: "—"),
-                        "base" to (quota?.baseMatches ?: 10)
+                        TextKey.QsRankedPlaysDetail,
+                        "daily" to (quota?.dailyMatchesRemaining?.toString() ?: "—"),
+                        "base" to (quota?.baseMatches ?: 20),
+                        "banked" to (quota?.bankedMatches?.toString() ?: "—")
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
@@ -123,11 +128,35 @@ internal fun PlayCreditShop(
                 )
             }
         }
+        // Đấu thường không tốn lượt: nhắc ngay trên các gói.
+        Row(
+            Modifier.fillMaxWidth()
+                .background(Color(0xFFFFF7E0), RoundedCornerShape(16.dp))
+                .border(2.dp, Color(0xFFE0A100), RoundedCornerShape(16.dp))
+                .padding(horizontal = 14.dp, vertical = 12.dp)
+                .testTag("play_credit_casual_free"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(Icons.Rounded.AllInclusive, null, tint = Color(0xFF7A4D00), modifier = Modifier.size(24.dp))
+            Text(
+                androidx.compose.ui.text.buildAnnotatedString {
+                    pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.ExtraBold, color = Color(0xFF5A2B00)))
+                    append(localized(TextKey.QsCasualFreeNoteTitle))
+                    pop()
+                    append(" ")
+                    append(localized(TextKey.QsCasualFreeNoteBody))
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFF7A4D00)
+            )
+        }
         PLAY_CREDIT_OFFERS.forEach { item ->
             ShopOfferRow(
-                icon = { PlayTicketIcon(size = 44.dp) },
+                icon = { ShopIconBox(ShopIconBoxTone.PINK) { PlayTicketIcon(size = 30.dp) } },
                 title = localized(TextKey.ShopPlaysOffer, "plays" to item.plays),
-                subtitle = null,
+                subtitle = localized(TextKey.QsGemsPerPlay),
                 gemsCost = item.gems,
                 enabled = exchange != null && !pending && gems >= item.gems,
                 buttonLabel = if (gems < item.gems) localized(TextKey.NotEnoughGems)
@@ -139,6 +168,20 @@ internal fun PlayCreditShop(
         }
         notice?.let { ShopNotice(localized(it), isError = true) }
     }
+}
+
+internal enum class ShopIconBoxTone(val fill: Color, val border: Color) {
+    PINK(Color(0xFFFFE3EE), Color(0xFFFF4F8A)),
+    YELLOW(Color(0xFFFFF3C4), Color(0xFFE0A100))
+}
+
+/** The 52dp rounded icon box of the shop rows in the design (pink for plays, yellow for wheel spins). */
+@Composable
+internal fun ShopIconBox(tone: ShopIconBoxTone, content: @Composable () -> Unit) {
+    Box(
+        Modifier.size(52.dp).background(tone.fill, RoundedCornerShape(16.dp)).border(2.dp, tone.border, RoundedCornerShape(16.dp)),
+        contentAlignment = Alignment.Center
+    ) { content() }
 }
 
 /** Vé lượt chơi màu hồng (".ticket" trong thiết kế). */

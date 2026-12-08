@@ -11,6 +11,7 @@ import com.hienthai.fastowin.protocol.MissionSnapshot
 import com.hienthai.fastowin.protocol.PlayerProfileSnapshot
 import com.hienthai.fastowin.protocol.PlayerProgressionSnapshot
 import com.hienthai.fastowin.protocol.PushNotificationCategory
+import com.hienthai.fastowin.protocol.MatchType
 import com.hienthai.fastowin.protocol.ProtocolGameMode
 import com.hienthai.fastowin.protocol.ProtocolJson
 import com.hienthai.fastowin.protocol.PROTOCOL_VERSION
@@ -389,7 +390,7 @@ class GameWebSocketTest {
             host.receiveMessage<ServerMessage.SessionReady>()
             guest.receiveMessage<ServerMessage.SessionReady>()
 
-            host.sendMessage(ClientMessage.CreateRoom("Quota room", PASSWORD, ProtocolGameMode.ORDER))
+            host.sendMessage(ClientMessage.CreateRoom("Quota room", PASSWORD, ProtocolGameMode.ORDER, matchType = MatchType.RANKED))
             val room = host.receiveMessage<ServerMessage.RoomCreated>().game
             guest.sendMessage(ClientMessage.JoinRoom(room.roomId, PASSWORD))
             host.receiveMessage<ServerMessage.RoomUpdated>()
@@ -404,8 +405,8 @@ class GameWebSocketTest {
 
             val hostQuota = host.receiveMessage<ServerMessage.PlayQuotaData>().quota
             val guestQuota = guest.receiveMessage<ServerMessage.PlayQuotaData>().quota
-            assertEquals(9, hostQuota.remainingMatches)
-            assertEquals(9, guestQuota.remainingMatches)
+            assertEquals(19, hostQuota.remainingMatches)
+            assertEquals(19, guestQuota.remainingMatches)
             assertEquals(1, hostQuota.matchesConsumed)
             assertEquals(1, guestQuota.matchesConsumed)
         } finally {
@@ -468,8 +469,8 @@ class GameWebSocketTest {
 
             host.sendMessage(ClientMessage.GetPlayQuota)
             guest.sendMessage(ClientMessage.GetPlayQuota)
-            assertEquals(10, host.receiveMessage<ServerMessage.PlayQuotaData>().quota.remainingMatches)
-            assertEquals(10, guest.receiveMessage<ServerMessage.PlayQuotaData>().quota.remainingMatches)
+            assertEquals(20, host.receiveMessage<ServerMessage.PlayQuotaData>().quota.remainingMatches)
+            assertEquals(20, guest.receiveMessage<ServerMessage.PlayQuotaData>().quota.remainingMatches)
         } finally {
             host.close()
             guest.close()
@@ -509,12 +510,12 @@ class GameWebSocketTest {
             socket.sendMessage(command)
             val granted = socket.receiveMessage<ServerMessage.RewardedAdBonusResult>()
             assertEquals(RewardedAdBonusStatus.GRANTED, granted.status)
-            assertEquals(12, granted.quota.remainingMatches)
+            assertEquals(22, granted.quota.remainingMatches)
 
             socket.sendMessage(command.copy(requestId = "rewarded-request-2"))
             val duplicate = socket.receiveMessage<ServerMessage.RewardedAdBonusResult>()
             assertEquals(RewardedAdBonusStatus.ALREADY_GRANTED, duplicate.status)
-            assertEquals(12, duplicate.quota.remainingMatches)
+            assertEquals(22, duplicate.quota.remainingMatches)
         } finally {
             socket.close()
         }

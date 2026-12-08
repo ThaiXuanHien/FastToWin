@@ -567,8 +567,14 @@ data class PlayQuotaSnapshot(
     val remainingMatches: Int = 10,
     val nextResetAtEpochMillis: Long,
     val rewardedAdAvailability: RewardedAdAvailability = RewardedAdAvailability.UNAVAILABLE,
-    val bankedMatches: Long = 0
+    val bankedMatches: Long = 0,
+    /** Casual matches that already paid Gold/XP today; 0 limit means an older server without the cap. */
+    val casualRewardedMatches: Int = 0,
+    val casualRewardLimit: Int = 0
 ) {
+    val casualRewardsLeft: Int
+        get() = (casualRewardLimit - casualRewardedMatches).coerceAtLeast(0)
+
     val dailyMatchesRemaining: Int
         get() = (baseMatches.toLong() + bonusMatchesGranted - matchesConsumed).coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
 }

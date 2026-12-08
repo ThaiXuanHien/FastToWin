@@ -15,7 +15,11 @@ import kotlinx.serialization.Serializable
     val baseGold:Int=0,val bonusGold:Int=0,val totalGold:Int=0,
     val baseXp:Int=0,val bonusXp:Int=0,val totalXp:Int=0,
     val sources:List<RewardEventSourceSnapshot> = emptyList(),
-    val clanBonusGold: Int = 0
+    val clanBonusGold: Int = 0,
+    /** A casual match after the day's rewarded casual matches: no Gold/XP was paid. */
+    val dailyCapReached: Boolean = false,
+    /** The day's last rewarded casual match: paid normally, the next casual matches pay nothing. */
+    val lastDailyReward: Boolean = false
 )
 /** Player-safe HTTP contract. Administrative identities, audit reasons and preview tokens stay server-side. */
 @Serializable data class RewardEventPublicView(

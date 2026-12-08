@@ -338,6 +338,7 @@ class PostgresPlayQuotaRepository(
         }
         val balances = loadCreditBalances(connection, userIds, placeholders, lockCredits)
         val testUsers = testAccounts(connection, userIds)
+        val casual = casualRewarded(connection, userIds, nowMillis)
         return userIds.associate { userId ->
             // A test account is never charged, so it always shows today's full allowance.
             val row = if (userId in testUsers) DailyQuotaRow(bonusMatchesGranted = rows[userId]?.bonusMatchesGranted ?: 0)
@@ -351,8 +352,37 @@ class PostgresPlayQuotaRepository(
                 bonusMatchesGranted = row.bonusMatchesGranted,
                 remainingMatches = PlayQuotaRules.totalRemaining(daily, banked),
                 nextResetAtEpochMillis = PlayQuotaRules.nextResetAtEpochMillis(nowMillis),
-                bankedMatches = banked
+                bankedMatches = banked,
+                casualRewardedMatches = casual[userId] ?: 0,
+                casualRewardLimit = PlayQuotaRules.CASUAL_REWARDED_MATCHES
             )
+        }
+    }
+
+    override suspend fun casualRewardedToday(userIds: Set<String>, nowMillis: Long): Map<String, Int> =
+        withContext(Dispatchers.IO) {
+            val ids = parseUserIds(userIds)
+            dataSource.connection.use { connection ->
+                casualRewarded(connection, ids, nowMillis).mapKeys { it.key.toString() }.let { counts -> userIds.associateWith { counts[it] ?: 0 } }
+            }
+        }
+
+    /** Casual matches that paid Gold/XP today: the MATCH wallet rows of today's casual matches. */
+    private fun casualRewarded(connection: Connection, ids: List<UUID>, nowMillis: Long): Map<UUID, Int> {
+        if (ids.isEmpty()) return emptyMap()
+        val dayStart = java.sql.Timestamp(PlayQuotaRules.nextResetAtEpochMillis(nowMillis) - 86_400_000L)
+        return connection.prepareStatement(
+            """
+            SELECT w.user_id, COUNT(*)
+            FROM wallet_transactions w JOIN matches m ON m.id::text = w.source_id
+            WHERE w.source_type = 'MATCH' AND w.created_at >= ? AND m.match_type = 'CASUAL'
+              AND w.user_id IN (${ids.joinToString(",") { "?" }})
+            GROUP BY w.user_id
+            """.trimIndent()
+        ).use { statement ->
+            statement.setTimestamp(1, dayStart)
+            ids.forEachIndexed { index, id -> statement.setObject(index + 2, id) }
+            statement.executeQuery().use { rows -> buildMap { while (rows.next()) put(rows.getObject(1, UUID::class.java), rows.getInt(2)) } }
         }
     }
 

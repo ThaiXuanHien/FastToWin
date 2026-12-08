@@ -540,7 +540,8 @@ class GameEngine(
     }
 
     private fun prepareStart(room: Room, matchId: String, requesterId: String, fromMatchmaking: Boolean = false): PreparedMatchStart =
-        PreparedMatchStart(room.id, matchId, room.matchId, room.sequence, room.activePlayerIds().toSet(), requesterId, fromMatchmaking)
+        PreparedMatchStart(room.id, matchId, room.matchId, room.sequence, room.activePlayerIds().toSet(), requesterId, fromMatchmaking,
+            chargesQuota = room.matchType == MatchType.RANKED)
             .also { preparedStarts[room.id] = it }
 
     /** Engine mutex required. Never discard a frozen payload whose durable write may have succeeded. */
@@ -562,7 +563,8 @@ class GameEngine(
         if (!mutex.withLock { preparedStarts[start.roomId] === start && startsInFlight.add(start.roomId) })
             return listOf(startError(start.requesterId))
         try {
-            val consumption = start.consumption ?: playQuotaRepository.prepareMatch(start.playerIds, start.matchId, nowMillis())
+            val consumption = start.consumption ?: (if (start.chargesQuota) playQuotaRepository.prepareMatch(start.playerIds, start.matchId, nowMillis())
+                else PlayQuotaConsumption(PlayQuotaConsumptionStatus.CONSUMED, emptyMap()))
                 .also { start.consumption = it }
             if (consumption.status == PlayQuotaConsumptionStatus.EXHAUSTED) {
                 if (start.fromMatchmaking) {
@@ -583,6 +585,11 @@ class GameEngine(
                     // Freeze clan eligibility during start admission before the event catalog read.
                     // Later roster/level changes and retries use the durable candidate unchanged.
                     val clanLevels = start.playerIds.associateWith { clanRepository.getClanByUserId(it)?.level ?: 0 }
+                    // Casual matches pay Gold/XP only for the first CASUAL_REWARDED_MATCHES of the day (decided at start).
+                    val casualRewarded = if (start.chargesQuota) emptyMap() else playQuotaRepository
+                        .casualRewardedToday(start.playerIds, nowMillis())
+                    val rewardCapped = casualRewarded.filterValues { it >= PlayQuotaRules.CASUAL_REWARDED_MATCHES }.keys
+                    val lastReward = casualRewarded.filterValues { it == PlayQuotaRules.CASUAL_REWARDED_MATCHES - 1 }.keys
                     var candidate: StoredActiveRoom? = null
                     repeat(20) {
                         if (candidate == null) {
@@ -599,6 +606,8 @@ class GameEngine(
                                     val actualStart = nowMillis()
                                     detached.startMatch(actualStart, timeAttackMillis, catalog.snapshot(actualStart, room.matchType))
                                     detached.clanLevels = clanLevels
+                                    detached.rewardCappedPlayerIds = rewardCapped
+                                    detached.lastRewardPlayerIds = lastReward
                                     detached.toStoredRoom()
                                 } finally { mutex.unlock() }
                             }
@@ -834,12 +843,13 @@ class GameEngine(
         if (message is ClientMessage.CancelMatchmaking) return cancelMatchmaking(playerId)
         if (message is ClientMessage.CreateRoom) {
             requireOnlineAccount(playerId)?.let { return listOf(it) }
-            rejectIfQuotaExhausted(playerId)?.let { return it }
+            if (message.matchType == MatchType.RANKED) rejectIfQuotaExhausted(playerId)?.let { return it }
             validateModeAccess(playerId, message.gameMode)?.let { return listOf(it) }
         }
         if (message is ClientMessage.JoinRoom) {
             requireOnlineAccount(playerId)?.let { return listOf(it) }
-            if (!message.asSpectator) rejectIfQuotaExhausted(playerId)?.let { return it }
+            if (!message.asSpectator && mutex.withLock { rooms[message.roomId]?.matchType } == MatchType.RANKED)
+                rejectIfQuotaExhausted(playerId)?.let { return it }
             val roomMode = mutex.withLock { rooms[message.roomId]?.gameMode }
             if (roomMode != null) validateModeAccess(playerId, roomMode)?.let { return listOf(it) }
         }
@@ -851,11 +861,13 @@ class GameEngine(
             requireOnlineAccount(playerId)?.let { return listOf(it) }
         }
         val preparedRetry = mutex.withLock { preparedStarts.values.any { playerId in it.playerIds } }
-        if (message is ClientMessage.SetReady && message.ready && !preparedRetry) {
+        // Only ranked rooms spend the daily quota; casual rooms and rematches are free.
+        val inRankedRoom = mutex.withLock { roomFor(playerId)?.matchType == MatchType.RANKED }
+        if (message is ClientMessage.SetReady && message.ready && !preparedRetry && inRankedRoom) {
             rejectIfQuotaExhausted(playerId)?.let { return it }
         }
         if (
-            !preparedRetry && (message is ClientMessage.RequestRematch ||
+            !preparedRetry && inRankedRoom && (message is ClientMessage.RequestRematch ||
             (message is ClientMessage.RespondRematch && message.accept))
         ) {
             rejectIfQuotaExhausted(playerId)?.let { return it }
@@ -2144,7 +2156,10 @@ class GameEngine(
         command: ClientMessage.RespondRoomInvitation
     ): List<Delivery> {
         if (!isAccountSession(playerId)) return listOf(accountRequired(playerId))
-        if (command.accept) rejectIfQuotaExhausted(playerId)?.let { return it }
+        val invitedToRanked = mutex.withLock {
+            roomInvitations[command.invitationId]?.let { rooms[it.roomId]?.matchType } == MatchType.RANKED
+        }
+        if (command.accept && invitedToRanked) rejectIfQuotaExhausted(playerId)?.let { return it }
         var invitationConsumed = false
         val otherRemovedInvitations = mutableListOf<RoomInvitationRecord>()
         val result = mutex.withLock {
@@ -2364,7 +2379,7 @@ class GameEngine(
         command: ClientMessage.JoinMatchmaking
     ): List<Delivery> {
         requireOnlineAccount(playerId)?.let { return listOf(it) }
-        rejectIfQuotaExhausted(playerId)?.let { return it }
+        if (command.matchType == MatchType.RANKED) rejectIfQuotaExhausted(playerId)?.let { return it }
         if (mutex.withLock { activeTournamentFor(playerId) != null }) {
             return listOf(error(playerId, "TOURNAMENT_ACTIVE", legacyFallback("Hãy rời hoặc hoàn tất giải đấu hiện tại trước.")))
         }
@@ -2604,7 +2619,7 @@ class GameEngine(
         error(
             affectedPlayerId,
             "PLAY_QUOTA_EXHAUSTED",
-            legacyFallback("Đã hết lượt đấu hôm nay. Xem quảng cáo để nhận thêm 2 lượt.")
+            legacyFallback("Đã hết lượt đấu xếp hạng hôm nay. Đấu thường vẫn chơi miễn phí.")
         )
     }
 
@@ -2808,6 +2823,10 @@ class GameEngine(
             }
             .isSuccess
         if (!saved) return false
+        if (completed.matchType == MatchType.CASUAL) {
+            val paid = completed.players.filterNot { it.rewardCapped || it.intentionalLeave }.mapTo(mutableSetOf()) { it.playerId }
+            if (paid.isNotEmpty()) runCatching { playQuotaRepository.recordCasualRewards(paid, completed.endedAtMillis) }
+        }
 
         completed.players.forEach { player ->
             val previous = profilesBefore[player.playerId] ?: return@forEach
@@ -4424,6 +4443,8 @@ class GameEngine(
             activationPending = activationPending,
             eventRewards = eventRewards,
             clanLevels = clanLevels,
+            rewardCappedPlayerIds = rewardCappedPlayerIds,
+            lastRewardPlayerIds = lastRewardPlayerIds,
             pendingCompletedMatch = pendingCompletedMatches[matchId],
             readyPlayerIds = readyPlayerIds.toSet(),
             rematchRequestedPlayerIds = rematchRequestedPlayerIds.toSet(),
@@ -4458,6 +4479,8 @@ class GameEngine(
         matchType = matchType,
         eventRewards = eventRewards,
         clanLevels = clanLevels,
+        rewardCappedPlayerIds = rewardCappedPlayerIds,
+        lastRewardPlayerIds = lastRewardPlayerIds,
         intentionalLeavePlayerIds = intentionalLeavePlayerIds.toMutableSet(),
         guestId = guest?.playerId,
         extraGuestIds = guests.map { it.playerId }.toMutableSet(),
@@ -4578,7 +4601,8 @@ class GameEngine(
                     winnerId() == id -> MatchOutcome.WIN
                     else -> MatchOutcome.LOSS
                 }
-                RewardEconomy.matchRewardBreakdown(matchType, outcome, id in intentionalLeavePlayerIds, eventRewards, clanLevels[id] ?: 0)
+                RewardEconomy.matchRewardBreakdown(matchType, outcome, id in intentionalLeavePlayerIds, eventRewards, clanLevels[id] ?: 0,
+                    capped = id in rewardCappedPlayerIds, lastDailyReward = id in lastRewardPlayerIds)
             } else emptyMap(),
             phase = phase,
             players = playerIds().mapNotNull { id ->
@@ -4755,7 +4779,8 @@ class GameEngine(
                                 }
                             }
                         },
-                        intentionalLeave = playerId in intentionalLeavePlayerIds
+                        intentionalLeave = playerId in intentionalLeavePlayerIds,
+                        rewardCapped = playerId in rewardCappedPlayerIds
                     )
                 }
             },
@@ -4899,6 +4924,8 @@ class GameEngine(
         var activationPending: Boolean = false,
         var eventRewards: MatchRewardEventSnapshot = MatchRewardEventSnapshot(),
         var clanLevels: Map<String, Int> = emptyMap(),
+        var rewardCappedPlayerIds: Set<String> = emptySet(),
+        var lastRewardPlayerIds: Set<String> = emptySet(),
         val readyPlayerIds: MutableSet<String> = mutableSetOf(),
         val rematchRequestedPlayerIds: MutableSet<String> = mutableSetOf(),
         var rematchExpiresAtEpochMillis: Long? = null,

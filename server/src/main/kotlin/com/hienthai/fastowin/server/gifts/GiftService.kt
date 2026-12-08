@@ -18,7 +18,7 @@ class GiftService(val repository: GiftRepository, private val admins: AdminServi
         uuid(request.requestId)
         if (!rewardActionPlayer(userId)) unauthorized()
         if (!newIntentAllowed()) unavailable()
-        val offer = PLAY_CREDIT_OFFERS.firstOrNull { it.id == request.offerId } ?: invalid()
+        val offer = playCreditOffer(request.offerId) ?: invalid()
         exchangePlayCredits(userId, offer, request.requestId, nowMillis())
         AdminOk()
     }

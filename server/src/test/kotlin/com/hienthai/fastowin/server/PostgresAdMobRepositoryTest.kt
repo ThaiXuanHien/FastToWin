@@ -29,17 +29,17 @@ class PostgresAdMobRepositoryTest {
             val query = f.signed(session.customData)
             coroutineScope { List(12) { async(Dispatchers.Default) { service.callback(query) } }.awaitAll() }
             service.callback(f.signed(session.customData, tx = "abcd0001"))
-            assertEquals(12, quota.getSnapshot(owner, f.now).remainingMatches)
+            assertEquals(22, quota.getSnapshot(owner, f.now).remainingMatches)
             assertEquals(1, count(source, "rewarded_ad_grants", owner))
             val restarted = AdMobService(AdMobConfiguration(f.unit), PostgresAdMobRepository(source), quota, f.verifier, { f.now }, rewardedAdAvailability = configuredRewardedAdAvailability("prod", true))
             assertEquals("abcdef1234", restarted.status(owner, session.sessionId)?.providerTransactionId)
             assertEquals(RewardedAdBonusStatus.ALREADY_GRANTED, quota.grantRewardedAd(owner, RewardedAdProvider.ADMOB_ANDROID, "abcdef1234", f.now).status)
             val otherSession = service.prepare(other, "other-request")
             assertFailsWith<AdMobInvalidRequest> { service.callback(f.signed(otherSession.customData)) }
-            assertEquals(10, quota.getSnapshot(other, f.now).remainingMatches)
+            assertEquals(20, quota.getSnapshot(other, f.now).remainingMatches)
             f.now += 86_400_000
             restarted.callback(query)
-            assertEquals(10, restarted.status(owner, session.sessionId)?.quota?.remainingMatches)
+            assertEquals(20, restarted.status(owner, session.sessionId)?.quota?.remainingMatches)
             assertEquals(1, count(source, "rewarded_ad_grants", owner))
         }
     }
@@ -58,7 +58,7 @@ class PostgresAdMobRepositoryTest {
                 assertEquals(RewardedAdSessionStatus.PENDING, service.status(owner, session.sessionId)?.status)
             } finally { source.connection.use { c -> c.createStatement().use { it.execute("ALTER TABLE admob_rewarded_sessions DROP CONSTRAINT $constraint") } } }
             service.callback(f.signed(session.customData))
-            assertEquals(12, service.status(owner, session.sessionId)?.quota?.remainingMatches)
+            assertEquals(22, service.status(owner, session.sessionId)?.quota?.remainingMatches)
         }
     }
     @Test fun `SQL session expiry frees bound while delayed completion credits processing date`() = runTest {
@@ -75,8 +75,8 @@ class PostgresAdMobRepositoryTest {
             val nextDay = PlayQuotaRules.nextResetAtEpochMillis(event)
             f.now = nextDay + 1000
             service.callback(f.signed(session.customData, timestamp = event))
-            assertEquals(10, quota.getSnapshot(owner, event).remainingMatches)
-            assertEquals(12, quota.getSnapshot(owner, f.now).remainingMatches)
+            assertEquals(20, quota.getSnapshot(owner, event).remainingMatches)
+            assertEquals(22, quota.getSnapshot(owner, f.now).remainingMatches)
             assertEquals(RewardedAdSessionStatus.GRANTED, service.status(owner, session.sessionId)?.status)
         }
     }
@@ -89,7 +89,7 @@ class PostgresAdMobRepositoryTest {
             assertEquals(iosUnit, session.adUnitId)
             assertEquals(RewardedAdProvider.ADMOB_IOS, PostgresAdMobRepository(source).find(owner, session.sessionId)?.provider)
             service.callback(f.signed(session.customData, unit = "2222222222"))
-            assertEquals(12, service.status(owner, session.sessionId)?.quota?.remainingMatches)
+            assertEquals(22, service.status(owner, session.sessionId)?.quota?.remainingMatches)
             val provider = source.connection.use { c -> c.prepareStatement("SELECT provider FROM rewarded_ad_grants WHERE user_id=?").use {
                 it.setObject(1, UUID.fromString(owner)); it.executeQuery().use { r -> r.next(); r.getString(1) }
             } }

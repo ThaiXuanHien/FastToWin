@@ -4,6 +4,11 @@ import kotlinx.serialization.Serializable
 
 const val LUCKY_WHEEL_PATH = "/api/lucky-wheel"
 const val LUCKY_WHEEL_SPINS_PATH = "/api/lucky-wheel/spins"
+const val LUCKY_WHEEL_PURCHASES_PATH = "/api/lucky-wheel/purchases"
+
+/** Spins bought with Gems: no daily limit, never expire, used after the free spin and ad spins. */
+const val LUCKY_WHEEL_SPIN_PRICE_GEMS = 5
+val LUCKY_WHEEL_SPIN_PACKS = listOf(1, 5, 10)
 
 /** Weights are basis points: every published wheel adds up to exactly 10 000 (100%). */
 const val LUCKY_WHEEL_WEIGHT_TOTAL = 10_000
@@ -53,7 +58,9 @@ const val LUCKY_WHEEL_MAX_AD_SPINS_PER_DAY = 10
     val slotIndex: Int,
     val configVersion: Int,
     val grant: LuckyWheelGrant,
-    val spunAtEpochMillis: Long
+    val spunAtEpochMillis: Long,
+    /** A spin bought with Gems. Sent with source AD so apps up to 1.0.31 can still read the history. */
+    val purchased: Boolean = false
 )
 
 /**
@@ -70,10 +77,19 @@ const val LUCKY_WHEEL_MAX_AD_SPINS_PER_DAY = 10
     val adCredits: Int = 0,
     val nextResetEpochMillis: Long = 0,
     val recentSpins: List<LuckyWheelSpinView> = emptyList(),
-    val serverNowEpochMillis: Long
+    val serverNowEpochMillis: Long,
+    /** Bought spins not yet used; [spinPriceGems] 0 means this server does not sell spins. */
+    val boughtSpins: Int = 0,
+    val spinPriceGems: Int = 0
 )
 
-@Serializable data class LuckyWheelSpinRequest(val requestId: String, val source: LuckyWheelSpinSource)
+/** [purchased] spends one bought spin; [source] is then ignored. */
+@Serializable data class LuckyWheelSpinRequest(val requestId: String, val source: LuckyWheelSpinSource, val purchased: Boolean = false)
+
+/** Buys [spins] (one of [LUCKY_WHEEL_SPIN_PACKS]) for [LUCKY_WHEEL_SPIN_PRICE_GEMS] Gems each. A repeated [requestId] buys once. */
+@Serializable data class LuckyWheelPurchaseRequest(val requestId: String, val spins: Int)
+
+@Serializable data class LuckyWheelPurchaseResponse(val state: LuckyWheelStateResponse, val gems: Int)
 
 @Serializable data class LuckyWheelSpinResponse(val spin: LuckyWheelSpinView, val state: LuckyWheelStateResponse)
 

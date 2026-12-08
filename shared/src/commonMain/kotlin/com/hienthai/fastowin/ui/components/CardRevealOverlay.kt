@@ -62,7 +62,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.hienthai.fastowin.localization.TextKey
 import com.hienthai.fastowin.localization.localized
 import com.hienthai.fastowin.protocol.CardEventCard
@@ -102,7 +101,7 @@ fun CardRevealOverlay(
     autoClose: Boolean = frozenProgress == null
 ) {
     val dismiss by rememberUpdatedState(onDismiss)
-    Dialog(onDismissRequest = onDismiss, properties = arcadeDialogProperties()) {
+    StartupAwareDialog(onDismissRequest = onDismiss, properties = arcadeDialogProperties()) {
         CardRevealContent(title, card, imageUrl, isNew, owned, distinctOwned, totalCards, accent, { dismiss() }, chips, animate, vibrate, frozenProgress, autoClose)
     }
 }

@@ -68,23 +68,23 @@ class PlayCreditsUiTest {
                 progression = PlayerProgressionSnapshot(gems = gems.value), onClose = {},
                 isAccount = true, initialTab = ShopTab.PLAYS, quota = quota.value,
                 onExchangePlays = { offerId, requestId ->
-                    assertEquals("plays_5", offerId)
+                    assertEquals("plays_5_g10", offerId)
                     assertTrue(requestId.isNotBlank())
                     exchanges++
-                    gems.value -= 20
+                    gems.value -= 10
                     quota.value = quota.value.copy(bankedMatches = 20, remainingMatches = 22)
                 }
             )
         }
-        composeRule.onNodeWithText("Bạn còn 2 lượt").assertIsDisplayed()
-        composeRule.onNodeWithText("Tích lũy 15 · hồi 5 lượt lúc 00:00").assertIsDisplayed()
+        composeRule.onNodeWithText("Còn 17 lượt xếp hạng").assertIsDisplayed()
+        composeRule.onNodeWithText("Lượt ngày 2/5 · tích lũy 15 · hồi 5 lượt lúc 00:00").assertIsDisplayed()
         val header = composeRule.onNodeWithTag("shop_header").fetchSemanticsNode().boundsInRoot
         val tabs = composeRule.onNodeWithTag("shop_category_tabs").fetchSemanticsNode().boundsInRoot
         assertTrue(tabs.top - header.bottom >= with(composeRule.density) { 16.dp.toPx() } - 1)
         capture("play-credit-balances")
-        composeRule.onNodeWithTag("play_credit_exchange:plays_5").performClick()
+        composeRule.onNodeWithTag("play_credit_exchange:plays_5_g10").performClick()
         composeRule.runOnIdle { assertEquals(0, exchanges) }
-        composeRule.onNodeWithText("Đổi 20 Gem lấy 5 lượt tích lũy?").assertIsDisplayed()
+        composeRule.onNodeWithText("Đổi 10 Gem lấy 5 lượt tích lũy?").assertIsDisplayed()
         composeRule.onNodeWithText("Xác nhận", ignoreCase = true).performClick()
         composeRule.onNodeWithTag("reward_receipt_dialog").assertIsDisplayed()
         composeRule.onNodeWithTag("reward_receipt_plays").assertIsDisplayed()
@@ -92,8 +92,8 @@ class PlayCreditsUiTest {
         composeRule.onNodeWithTag("reward_receipt_close").performClick()
         composeRule.onNodeWithTag("reward_receipt_dialog").assertDoesNotExist()
         composeRule.onNodeWithText("Đã đổi lượt chơi.").assertDoesNotExist()
-        composeRule.onNodeWithText("Tích lũy 20 · hồi 5 lượt lúc 00:00").assertIsDisplayed()
-        composeRule.onNodeWithText("Bạn còn 2 lượt").assertIsDisplayed()
+        composeRule.onNodeWithText("Lượt ngày 2/5 · tích lũy 20 · hồi 5 lượt lúc 00:00").assertIsDisplayed()
+        composeRule.onNodeWithText("Còn 22 lượt xếp hạng").assertIsDisplayed()
         composeRule.runOnIdle { assertEquals(1, exchanges) }
         capture("play-credit-exchanged")
     }
@@ -112,7 +112,7 @@ class PlayCreditsUiTest {
             )
         }
         repeat(2) {
-            composeRule.onNodeWithTag("play_credit_exchange:plays_5").performClick()
+            composeRule.onNodeWithTag("play_credit_exchange:plays_5_g10").performClick()
             composeRule.onNodeWithText("Xác nhận", ignoreCase = true).performClick()
             composeRule.waitForIdle()
         }

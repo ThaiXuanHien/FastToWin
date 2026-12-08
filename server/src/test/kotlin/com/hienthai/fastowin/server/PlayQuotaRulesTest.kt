@@ -23,21 +23,21 @@ class PlayQuotaRulesTest {
 
     @Test
     fun `remaining quota includes every verified bonus and never becomes negative`() {
-        assertEquals(4, PlayQuotaRules.remaining(matchesConsumed = 10, bonusMatchesGranted = 4))
-        assertEquals(0, PlayQuotaRules.remaining(matchesConsumed = 13, bonusMatchesGranted = 2))
+        assertEquals(4, PlayQuotaRules.remaining(matchesConsumed = 20, bonusMatchesGranted = 4))
+        assertEquals(0, PlayQuotaRules.remaining(matchesConsumed = 23, bonusMatchesGranted = 2))
     }
 
     @Test
-    fun `in memory quota consumes ten unique matches and rejects the eleventh`() = runTest {
+    fun `in memory quota consumes twenty unique matches and rejects the twenty first`() = runTest {
         val repository = InMemoryPlayQuotaRepository()
 
-        repeat(10) { index ->
+        repeat(20) { index ->
             val result = repository.consumeMatch(setOf(USER_ID), "match-$index", NOW)
             assertEquals(PlayQuotaConsumptionStatus.CONSUMED, result.status)
         }
 
         val check = repository.canPlay(setOf(USER_ID), NOW)
-        val rejected = repository.consumeMatch(setOf(USER_ID), "match-10", NOW)
+        val rejected = repository.consumeMatch(setOf(USER_ID), "match-20", NOW)
 
         assertFalse(check.allowed)
         assertEquals(setOf(USER_ID), check.exhaustedUserIds)
@@ -54,7 +54,7 @@ class PlayQuotaRulesTest {
 
         assertEquals(PlayQuotaConsumptionStatus.CONSUMED, first.status)
         assertEquals(PlayQuotaConsumptionStatus.ALREADY_CONSUMED, duplicate.status)
-        assertEquals(9, duplicate.quotas.getValue(USER_ID).remainingMatches)
+        assertEquals(19, duplicate.quotas.getValue(USER_ID).remainingMatches)
     }
 
     @Test
@@ -75,13 +75,13 @@ class PlayQuotaRulesTest {
         )
 
         assertEquals(RewardedAdBonusStatus.GRANTED, first.status)
-        assertEquals(12, first.quota.remainingMatches)
+        assertEquals(22, first.quota.remainingMatches)
         assertEquals(RewardedAdBonusStatus.ALREADY_GRANTED, duplicate.status)
-        assertEquals(12, duplicate.quota.remainingMatches)
+        assertEquals(22, duplicate.quota.remainingMatches)
     }
 
     @Test
-    fun `new Bangkok day restores ten base matches without carrying bonus`() = runTest {
+    fun `new Bangkok day restores twenty base matches without carrying bonus`() = runTest {
         val repository = InMemoryPlayQuotaRepository()
         repository.consumeMatch(setOf(USER_ID), "match-1", NOW)
         repository.grantRewardedAd(USER_ID, RewardedAdProvider.DEV_SIMULATED, "transaction-1", NOW)
@@ -89,9 +89,20 @@ class PlayQuotaRulesTest {
         val nextDay = repository.getSnapshot(USER_ID, NEXT_DAY)
 
         assertEquals("2026-09-13", nextDay.quotaDate)
-        assertEquals(10, nextDay.remainingMatches)
+        assertEquals(20, nextDay.remainingMatches)
         assertEquals(0, nextDay.bonusMatchesGranted)
         assertTrue(repository.canPlay(setOf(USER_ID), NEXT_DAY).allowed)
+    }
+
+    @Test
+    fun `in memory casual rewards count per Bangkok day`() = runTest {
+        val repository = InMemoryPlayQuotaRepository()
+        repeat(3) { repository.recordCasualRewards(setOf(USER_ID), NOW) }
+
+        assertEquals(mapOf(USER_ID to 3), repository.casualRewardedToday(setOf(USER_ID), NOW))
+        assertEquals(3, repository.getSnapshot(USER_ID, NOW).casualRewardedMatches)
+        assertEquals(PlayQuotaRules.CASUAL_REWARDED_MATCHES, repository.getSnapshot(USER_ID, NOW).casualRewardLimit)
+        assertEquals(mapOf(USER_ID to 0), repository.casualRewardedToday(setOf(USER_ID), NEXT_DAY))
     }
 
     private companion object {

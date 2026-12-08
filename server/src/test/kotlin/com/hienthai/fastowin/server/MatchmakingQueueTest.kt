@@ -46,14 +46,14 @@ class MatchmakingQueueTest {
         assertTrue(expanded.filterIsInstance<ServerMessage.GameStarted>().isEmpty())
         assertTrue(expanded.filterIsInstance<ServerMessage.MatchmakingStatus>().isEmpty(), "Idle sweeps must not revive the UI after cancellation")
         assertEquals(reads, f.profileReads, "Waiting sweeps must not refetch profiles")
-        assertEquals(10, f.quota.getSnapshot(a, f.now).remainingMatches)
+        assertEquals(PlayQuotaRules.BASE_MATCHES, f.quota.getSnapshot(a, f.now).remainingMatches)
         assertTrue(f.sweep().isEmpty(), "Do not resend unchanged search status")
         f.now += 10_000
         val matched = f.sweep().map(Delivery::message).filterIsInstance<ServerMessage.GameStarted>().single()
         assertEquals(setOf(a, b), matched.game.players.map { it.id }.toSet())
         assertTrue(f.sweep().isEmpty())
-        assertEquals(9, f.quota.getSnapshot(a, f.now).remainingMatches)
-        assertEquals(9, f.quota.getSnapshot(b, f.now).remainingMatches)
+        assertEquals(PlayQuotaRules.BASE_MATCHES - 1, f.quota.getSnapshot(a, f.now).remainingMatches)
+        assertEquals(PlayQuotaRules.BASE_MATCHES - 1, f.quota.getSnapshot(b, f.now).remainingMatches)
     }
 
     @Test fun `internal test accounts pair only with each other or bots never with real players`() = runTest {
@@ -171,19 +171,19 @@ class MatchmakingQueueTest {
         val combined = (sweep + joining.await()).map(Delivery::message).filterIsInstance<ServerMessage.GameStarted>()
         assertEquals(1, combined.size)
         assertEquals(setOf(a, b), combined.single().game.players.map { it.id }.toSet())
-        assertEquals(9, f.quota.getSnapshot(a, f.now).remainingMatches)
-        assertEquals(9, f.quota.getSnapshot(b, f.now).remainingMatches)
+        assertEquals(PlayQuotaRules.BASE_MATCHES - 1, f.quota.getSnapshot(a, f.now).remainingMatches)
+        assertEquals(PlayQuotaRules.BASE_MATCHES - 1, f.quota.getSnapshot(b, f.now).remainingMatches)
         assertTrue(f.sweep().isEmpty())
     }
 
     @Test fun `quota exhausted while waiting is checked again before automatic match start`() = runTest {
         val f = Fixture(); val a = f.player(1000); val b = f.player(1200); f.join(a); f.join(b)
-        repeat(10) { f.quota.consumeMatch(setOf(a), "other-match-$it", f.now) }
+        repeat(PlayQuotaRules.BASE_MATCHES) { f.quota.consumeMatch(setOf(a), "other-match-$it", f.now) }
         f.now += 20_000
         val messages = f.sweep().map(Delivery::message)
         assertTrue(messages.filterIsInstance<ServerMessage.GameStarted>().isEmpty())
         assertTrue(messages.filterIsInstance<ServerMessage.Error>().any { it.code == "PLAY_QUOTA_EXHAUSTED" })
-        assertEquals(10, f.quota.getSnapshot(b, f.now).remainingMatches)
+        assertEquals(PlayQuotaRules.BASE_MATCHES, f.quota.getSnapshot(b, f.now).remainingMatches)
         assertTrue(f.sweep().isEmpty())
     }
 

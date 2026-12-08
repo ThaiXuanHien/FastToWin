@@ -1450,7 +1450,7 @@ internal fun AccountFullScreen(
     tag: String,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    androidx.compose.ui.window.Dialog(onDismissRequest = onBack, properties = arcadeDialogProperties()) {
+    com.hienthai.fastowin.ui.components.StartupAwareDialog(onDismissRequest = onBack, properties = arcadeDialogProperties()) {
         // Nền trời phủ cả thanh trạng thái/điều hướng; lớp nhập liệu bên trong mới trừ lề hệ thống và bàn phím.
         A1SkyBackdrop(Modifier.fillMaxSize().testTag(tag), showHills = false) {
             NativeDialogInputScope {

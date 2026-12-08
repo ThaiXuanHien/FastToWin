@@ -49,6 +49,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
@@ -304,14 +307,30 @@ fun FastToWinApp(
                 reachable = serviceReachable == true,
                 serverClock = serviceObservation.serverClock
             ) {
-            // Màn khởi động A1 trong lúc chờ lần kiểm tra máy chủ đầu tiên (tối đa 2,5 giây).
+            // Màn khởi động A1: chờ lần kiểm tra máy chủ đầu tiên (tối đa 2,5 giây), rồi nếu đã đăng nhập thì phủ lên
+            // Home đang dựng bên dưới cho tới khi có hồ sơ người chơi và Home đã vẽ xong, để người chơi không thấy
+            // khung hình nặng đầu tiên. Chỉ hiện một lần lúc mở app; tối đa STARTUP_SPLASH_MAX_MILLIS.
             var splashTimedOut by remember { mutableStateOf(false) }
+            var startupSplashDone by remember { mutableStateOf(false) }
+            var homeReady by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) {
                 kotlinx.coroutines.delay(2_500)
                 splashTimedOut = true
+                kotlinx.coroutines.delay(STARTUP_SPLASH_MAX_MILLIS - 2_500)
+                startupSplashDone = true
             }
-            if (serviceReachable == null && !splashTimedOut) {
-                com.hienthai.fastowin.ui.screens.SplashScreen()
+            val startupResolved = serviceReachable != null || splashTimedOut
+            val waitingForHome = serviceReachable == true && authState.stage == AuthStage.PLAYING &&
+                !serviceObservation.fullyClosed && !homeReady
+            val showSplash = !startupSplashDone && (!startupResolved || waitingForHome)
+            LaunchedEffect(showSplash) { if (!showSplash) startupSplashDone = true }
+            Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().then(if (showSplash) Modifier.clearAndSetSemantics {} else Modifier)) {
+            androidx.compose.runtime.CompositionLocalProvider(
+                com.hienthai.fastowin.ui.components.LocalStartupSplashVisible provides showSplash
+            ) {
+            if (!startupResolved) {
+                Unit
             } else if (serviceObservation.fullyClosed) {
                 ArcadeBackdrop(modifier = Modifier.fillMaxSize()) {
                     MaintenanceScreen(
@@ -403,8 +422,22 @@ fun FastToWinApp(
                     onRetryService = { serviceStatusRefreshKey += 1 },
                     pushBridge = pushBridge,
                     language = resolvedLanguage,
-                    updateUrl = com.hienthai.fastowin.platform.PublicEndpoints.updateUrl(devicePlatform)
+                    updateUrl = com.hienthai.fastowin.platform.PublicEndpoints.updateUrl(devicePlatform),
+                    onHomeReady = { homeReady = true }
                 )
+            }
+            }
+            }
+            androidx.compose.animation.AnimatedVisibility(
+                visible = showSplash,
+                enter = androidx.compose.animation.EnterTransition.None,
+                exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(220))
+            ) {
+                // Chặn chạm xuống Home bên dưới trong lúc splash còn hiện.
+                com.hienthai.fastowin.ui.screens.SplashScreen(Modifier.pointerInput(Unit) {
+                    awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
+                })
+            }
             }
             }
             }
@@ -450,7 +483,8 @@ private fun GameContent(
     onRetryService: () -> Unit,
     pushBridge: AppPushBridge,
     language: com.hienthai.fastowin.localization.AppLanguage,
-    updateUrl: String?
+    updateUrl: String?,
+    onHomeReady: () -> Unit = {}
 ) {
     val controller = remember(serverUrl, resumeTokenStore, accountUserId) {
         GameController(
@@ -464,6 +498,14 @@ private fun GameContent(
         )
     }
     val state by controller.uiState.collectAsState()
+    val currentOnHomeReady by rememberUpdatedState(onHomeReady)
+    LaunchedEffect(controller) {
+        // Home sẵn sàng khi đã có hồ sơ (hoặc kết nối dừng hẳn), rồi chờ thêm hai khung để Home vẽ xong dưới splash.
+        controller.uiState.first { it.profile != null || it.connectionStatus == com.hienthai.fastowin.state.ConnectionStatus.TERMINAL }
+        androidx.compose.runtime.withFrameNanos { }
+        androidx.compose.runtime.withFrameNanos { }
+        currentOnHomeReady()
+    }
     val updateRequired by controller.updateRequired.collectAsState()
     if (updateRequired) {
         // APP-02: blocks the online UI until the player installs a compatible build.
@@ -807,6 +849,10 @@ private fun GameContent(
     val referralShareText = referralSummary?.let { localized(TextKey.ReferralShareText, "link" to it.link, "code" to it.code) }
     val cardEventOpen = showCardEvent && !state.isMatchStarted && !state.isGameOver && cardEventController != null
     val luckyWheelOpen = showLuckyWheel && !state.isMatchStarted && !state.isGameOver && luckyWheelController != null
+    // Shop › Wheel needs today's spin state (bought spins, price) even if the wheel screen was never opened.
+    LaunchedEffect(state.isShopOpen, luckyWheelController) {
+        if (state.isShopOpen) luckyWheelController?.refresh()
+    }
     // Drops come only from finished online casual/ranked matches that were not tournament or bot matches.
     val finishedCardMatchId = state.currentMatchId?.takeIf {
         state.isGameOver && !state.isBotMatch && state.currentTournamentMatchId == null && !state.didForfeitLastMatch &&
@@ -1172,7 +1218,15 @@ private fun GameContent(
             onWatchAd = {
                 (state.profile?.userId ?: accountUserId)?.let(rewardedAdGateway::show)
             },
-            onDismiss = { rewardedAdGateway.cancel(); controller.dismissPlayQuotaDialog() }
+            onDismiss = { rewardedAdGateway.cancel(); controller.dismissPlayQuotaDialog() },
+            onBuyPlays = if (isGuest || !newCheckoutAllowed) null else ({
+                rewardedAdGateway.cancel(); controller.dismissPlayQuotaDialog(); openShopTab(ShopTab.PLAYS)
+            }),
+            // Out of ranked plays outside a room: the same mode as a casual match costs nothing.
+            onPlayCasual = if (state.currentRoomId != null) null else ({
+                rewardedAdGateway.cancel(); controller.dismissPlayQuotaDialog()
+                controller.startMatchmaking(state.gameMode, com.hienthai.fastowin.protocol.MatchType.CASUAL)
+            })
         )
     }
     GlobalPromptSlot(globalPrompt, GlobalPrompt.TOURNAMENT_READY) {
@@ -1294,7 +1348,7 @@ private fun GameContent(
         }
     }
     GlobalPromptSlot(globalPrompt, GlobalPrompt.CHALLENGE_ERROR) {
-        challengeLinkError?.let { message ->
+        challengeLinkError?.takeIf { !com.hienthai.fastowin.ui.components.LocalStartupSplashVisible.current }?.let { message ->
             AlertDialog(
                 onDismissRequest = { challengeLinkError = null },
                 modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
@@ -2187,7 +2241,10 @@ private fun GameContent(
                     onLanded = { luckyWheelController.onLanded() },
                     onDismissResult = { luckyWheelController.dismissResult() },
                     onEquipFrame = { frame -> controller.equipCosmetic(frame) },
-                    onDismissError = { luckyWheelController.clearError() }
+                    onDismissError = { luckyWheelController.clearError() },
+                    gems = state.profile?.progression?.gems ?: 0,
+                    onBuySpins = if (isGuest || !newCheckoutAllowed) null else ({ spins -> luckyWheelController.purchase(spins) }),
+                    onOpenShop = { tab -> showLuckyWheel = false; openShopTab(tab) }
                 )
                 cardEventOpen -> com.hienthai.fastowin.ui.screens.CardEventScreen(
                     state = cardEventState,
@@ -2509,7 +2566,12 @@ private fun GameContent(
                     unreadNotifications = state.unreadNotificationCount,
                     onNotifications = openNotifications,
                     initialTab = shopInitialTab,
-                    onOpenPurchaseHistory = if (isGuest) null else ({ openOwnProfileSection(ProfileSection.WALLET) })
+                    onOpenPurchaseHistory = if (isGuest) null else ({ openOwnProfileSection(ProfileSection.WALLET) }),
+                    wheel = luckyWheelState,
+                    onBuySpins = luckyWheelController?.takeIf { !isGuest && newCheckoutAllowed }?.let { wheelController ->
+                        { spins -> wheelController.purchase(spins) }
+                    },
+                    onOpenWheel = { navigateToAppRoute("/lucky-wheel") { closeLocalScreens(); controller.openHome(); showLuckyWheel = true } }
                 )
 
                 state.isLeaderboardOpen -> TopLevelTabIfNeeded(
@@ -3117,3 +3179,6 @@ internal fun TopLevelTabIfNeeded(
         }
     }
 }
+
+/** Splash lúc mở app hiện lâu nhất bấy nhiêu, kể cả khi Home chưa có hồ sơ. */
+private const val STARTUP_SPLASH_MAX_MILLIS = 6_000L
