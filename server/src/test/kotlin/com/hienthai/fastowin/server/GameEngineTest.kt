@@ -91,10 +91,10 @@ class GameEngineTest {
         ).singleRewardedAdResult()
 
         assertEquals(RewardedAdBonusStatus.GRANTED, first.status)
-        assertEquals(12, first.quota.remainingMatches)
+        assertEquals(22, first.quota.remainingMatches)
         assertEquals(RewardedAdAvailability.DEV_SIMULATED, first.quota.rewardedAdAvailability)
         assertEquals(RewardedAdBonusStatus.ALREADY_GRANTED, duplicate.status)
-        assertEquals(12, duplicate.quota.remainingMatches)
+        assertEquals(22, duplicate.quota.remainingMatches)
     }
 
     @Test
@@ -129,7 +129,7 @@ class GameEngineTest {
 
         assertEquals(RewardedAdBonusStatus.INVALID, invalidProof.status)
         assertEquals(RewardedAdBonusStatus.INVALID, wrongProvider.status)
-        assertEquals(10, quota.getSnapshot(playerId.toString(), 0L).remainingMatches)
+        assertEquals(20, quota.getSnapshot(playerId.toString(), 0L).remainingMatches)
         assertEquals(
             "ACCOUNT_REQUIRED",
             engine.handle(guest.playerId, ClientMessage.GetPlayQuota).singleErrorCode()
@@ -159,7 +159,7 @@ class GameEngineTest {
         val quota = engine.handle(playerId.toString(), ClientMessage.GetPlayQuota)
             .map(Delivery::message).filterIsInstance<ServerMessage.PlayQuotaData>().single().quota
 
-        assertEquals(10, quota.remainingMatches)
+        assertEquals(20, quota.remainingMatches)
         assertEquals(RewardedAdAvailability.UNAVAILABLE, quota.rewardedAdAvailability)
     }
 
@@ -195,7 +195,7 @@ class GameEngineTest {
     }
 
     @Test
-    fun `waiting room costs nothing and first playing transition consumes once`() = runTest {
+    fun `waiting ranked room costs nothing and first playing transition consumes once`() = runTest {
         val quota = RecordingPlayQuotaRepository()
         val engine = GameEngine(playQuotaRepository = quota)
         val hostId = UUID.randomUUID()
@@ -204,7 +204,7 @@ class GameEngineTest {
         engine.connectAccount(AuthenticatedAccount(guestId, "Guest"))
         val room = engine.handle(
             hostId.toString(),
-            ClientMessage.CreateRoom("Quota room", "", ProtocolGameMode.ORDER)
+            ClientMessage.CreateRoom("Quota room", "", ProtocolGameMode.ORDER, matchType = MatchType.RANKED)
         ).map(Delivery::message).filterIsInstance<ServerMessage.RoomCreated>().single().game
         engine.handle(guestId.toString(), ClientMessage.JoinRoom(room.roomId, ""))
 
@@ -221,7 +221,7 @@ class GameEngineTest {
     }
 
     @Test
-    fun `exhausted account cannot create an online room`() = runTest {
+    fun `exhausted account cannot create a ranked room but may create a casual one`() = runTest {
         val playerId = UUID.randomUUID()
         val quota = RecordingPlayQuotaRepository(remainingByUser = mutableMapOf(playerId.toString() to 0))
         val engine = GameEngine(playQuotaRepository = quota)
@@ -229,16 +229,18 @@ class GameEngineTest {
 
         val messages = engine.handle(
             playerId.toString(),
-            ClientMessage.CreateRoom("Blocked room", "", ProtocolGameMode.ORDER)
+            ClientMessage.CreateRoom("Blocked room", "", ProtocolGameMode.ORDER, matchType = MatchType.RANKED)
         )
 
         assertEquals("PLAY_QUOTA_EXHAUSTED", messages.singleErrorCode())
         assertEquals(0, messages.map(Delivery::message)
             .filterIsInstance<ServerMessage.PlayQuotaData>().single().quota.remainingMatches)
+        val casual = engine.handle(playerId.toString(), ClientMessage.CreateRoom("Free room", "", ProtocolGameMode.ORDER))
+        assertTrue(casual.any { it.message is ServerMessage.RoomCreated })
     }
 
     @Test
-    fun `matchmaking consumes one quota for each matched account`() = runTest {
+    fun `ranked matchmaking consumes one quota for each matched account`() = runTest {
         val quota = RecordingPlayQuotaRepository()
         val engine = GameEngine(playQuotaRepository = quota)
         val firstId = UUID.randomUUID()
@@ -248,18 +250,18 @@ class GameEngineTest {
 
         engine.handle(
             firstId.toString(),
-            ClientMessage.JoinMatchmaking(ProtocolGameMode.ORDER, MatchType.CASUAL)
+            ClientMessage.JoinMatchmaking(ProtocolGameMode.ORDER, MatchType.RANKED)
         )
         val matched = engine.handle(
             secondId.toString(),
-            ClientMessage.JoinMatchmaking(ProtocolGameMode.ORDER, MatchType.CASUAL)
+            ClientMessage.JoinMatchmaking(ProtocolGameMode.ORDER, MatchType.RANKED)
         ).map(Delivery::message)
 
         val game = matched.filterIsInstance<ServerMessage.GameStarted>().single().game
         assertEquals(listOf(game.matchId), quota.consumedMatchIds)
         assertEquals(setOf(firstId.toString(), secondId.toString()), quota.consumedUserIds.single())
         assertEquals(
-            listOf(9, 9),
+            listOf(19, 19),
             matched.filterIsInstance<ServerMessage.PlayQuotaData>()
                 .map { it.quota.remainingMatches }
                 .sorted()
@@ -385,7 +387,7 @@ class GameEngineTest {
         engine.connectAccount(AuthenticatedAccount(guestId, "Guest"))
         val room = engine.handle(
             hostId.toString(),
-            ClientMessage.CreateRoom("Atomic quota", "", ProtocolGameMode.ORDER)
+            ClientMessage.CreateRoom("Atomic quota", "", ProtocolGameMode.ORDER, matchType = MatchType.RANKED)
         ).map(Delivery::message).filterIsInstance<ServerMessage.RoomCreated>().single().game
         engine.handle(guestId.toString(), ClientMessage.JoinRoom(room.roomId, ""))
         engine.handle(hostId.toString(), ClientMessage.SetReady(room.roomId, true))
@@ -401,11 +403,11 @@ class GameEngineTest {
             rejected.filterIsInstance<ServerMessage.RoomUpdated>().single().game.phase
         )
         assertTrue(quota.consumedMatchIds.isEmpty())
-        assertEquals(10, quota.getSnapshot(guestId.toString(), 0L).remainingMatches)
+        assertEquals(20, quota.getSnapshot(guestId.toString(), 0L).remainingMatches)
     }
 
     @Test
-    fun `casual rematch consumes a new quota receipt`() = runTest {
+    fun `casual rematch spends no quota`() = runTest {
         val quota = RecordingPlayQuotaRepository()
         val engine = GameEngine(playQuotaRepository = quota)
         val hostId = UUID.randomUUID()
@@ -423,56 +425,72 @@ class GameEngineTest {
                 ClientMessage.SelectNumber(room.roomId, index + 1, "quota-finish-$index")
             )
         }
+        quota.setRemaining(hostId.toString(), 0)
 
         engine.handle(hostId.toString(), ClientMessage.RequestRematch(room.roomId))
         val rematch = engine.handle(guestId.toString(), ClientMessage.RequestRematch(room.roomId))
             .map(Delivery::message).filterIsInstance<ServerMessage.GameStarted>().single().game
 
-        assertEquals(2, quota.consumedMatchIds.size)
-        assertEquals(2, quota.consumedMatchIds.distinct().size)
-        assertEquals(rematch.matchId, quota.consumedMatchIds.last())
+        assertNotEquals(room.matchId, rematch.matchId)
+        assertTrue(quota.attemptedMatchIds.isEmpty())
     }
 
     @Test
-    fun `rejected casual rematch preserves the finished match identity`() = runTest {
-        val quota = RecordingPlayQuotaRepository()
+    fun `casual rooms and casual matchmaking spend no quota even when ranked plays are used up`() = runTest {
+        val firstId = UUID.randomUUID()
+        val secondId = UUID.randomUUID()
+        val quota = RecordingPlayQuotaRepository(remainingByUser = mutableMapOf(firstId.toString() to 0, secondId.toString() to 0))
         val engine = GameEngine(playQuotaRepository = quota)
+        engine.connectAccount(AuthenticatedAccount(firstId, "First"))
+        engine.connectAccount(AuthenticatedAccount(secondId, "Second"))
+
+        engine.handle(firstId.toString(), ClientMessage.JoinMatchmaking(ProtocolGameMode.ORDER, MatchType.CASUAL))
+        val matched = engine.handle(secondId.toString(), ClientMessage.JoinMatchmaking(ProtocolGameMode.ORDER, MatchType.CASUAL))
+            .map(Delivery::message)
+
+        assertEquals(MatchType.CASUAL, matched.filterIsInstance<ServerMessage.GameStarted>().single().game.matchType)
+        assertTrue(quota.attemptedMatchIds.isEmpty())
+        assertTrue(matched.none { it is ServerMessage.Error })
+        assertEquals("PLAY_QUOTA_EXHAUSTED", engine.handle(
+            firstId.toString(), ClientMessage.JoinMatchmaking(ProtocolGameMode.ORDER, MatchType.RANKED)
+        ).singleErrorCode())
+    }
+
+    @Test
+    fun `casual matches past the daily rewarded count pay nothing but still save`() = runTest {
+        val quota = RecordingPlayQuotaRepository()
+        val saved = mutableListOf<CompletedMatch>()
+        val engine = GameEngine(playQuotaRepository = quota, matchResultRepository = MatchResultRepository { saved += it })
         val hostId = UUID.randomUUID()
         val guestId = UUID.randomUUID()
         engine.connectAccount(AuthenticatedAccount(hostId, "Host"))
         engine.connectAccount(AuthenticatedAccount(guestId, "Guest"))
-        val room = engine.handle(
-            hostId.toString(),
-            ClientMessage.CreateRoom("Rejected rematch", "", ProtocolGameMode.ORDER)
-        ).map(Delivery::message).filterIsInstance<ServerMessage.RoomCreated>().single().game
+        repeat(PlayQuotaRules.CASUAL_REWARDED_MATCHES) { quota.recordCasualRewards(setOf(hostId.toString()), System.currentTimeMillis()) }
+        val room = engine.handle(hostId.toString(), ClientMessage.CreateRoom("Capped", "", ProtocolGameMode.ORDER))
+            .map(Delivery::message).filterIsInstance<ServerMessage.RoomCreated>().single().game
         startRoom(engine, hostId.toString(), guestId.toString(), room.roomId, "")
+        var finished = room
         repeat(50) { index ->
-            engine.handle(
-                hostId.toString(),
-                ClientMessage.SelectNumber(room.roomId, index + 1, "rejected-rematch-$index")
-            )
+            engine.handle(hostId.toString(), ClientMessage.SelectNumber(room.roomId, index + 1, "capped-$index"))
+                .map(Delivery::message).forEach { message ->
+                    when (message) {
+                        is ServerMessage.GameStateUpdated -> finished = message.game
+                        is ServerMessage.GameFinished -> finished = message.game
+                        else -> Unit
+                    }
+                }
         }
-        val finishedMatchId = quota.consumedMatchIds.single()
-        quota.exhaustNextConsumption = true
 
-        engine.handle(hostId.toString(), ClientMessage.RequestRematch(room.roomId))
-        val rejected = engine.handle(guestId.toString(), ClientMessage.RequestRematch(room.roomId))
-            .map(Delivery::message)
-
-        assertTrue(rejected.none { it is ServerMessage.GameStarted })
-        assertTrue(rejected.any { it is ServerMessage.Error && it.code == "PLAY_QUOTA_EXHAUSTED" })
-        assertEquals(
-            finishedMatchId,
-            rejected.filterIsInstance<ServerMessage.RematchStatus>().single().game.matchId
-        )
-
-        val rejectedRematchId = quota.attemptedMatchIds.last()
-        engine.handle(hostId.toString(), ClientMessage.RequestRematch(room.roomId))
-        val retried = engine.handle(guestId.toString(), ClientMessage.RequestRematch(room.roomId))
-            .map(Delivery::message).filterIsInstance<ServerMessage.GameStarted>().single().game
-
-        assertEquals(rejectedRematchId, retried.matchId)
-        assertEquals(1, quota.attemptedMatchIds.drop(1).distinct().size)
+        val host = finished.rewardBreakdowns.getValue(hostId.toString())
+        val guest = finished.rewardBreakdowns.getValue(guestId.toString())
+        assertTrue(host.dailyCapReached)
+        assertEquals(0, host.totalGold)
+        assertEquals(0, host.totalXp)
+        assertFalse(guest.dailyCapReached)
+        assertTrue(guest.totalGold > 0)
+        assertTrue(saved.single().players.single { it.playerId == hostId.toString() }.rewardCapped)
+        assertEquals(mapOf(guestId.toString() to 1), quota.casualRewardedToday(setOf(guestId.toString()), System.currentTimeMillis()))
+        assertTrue(quota.attemptedMatchIds.isEmpty())
     }
 
     @Test
@@ -4144,6 +4162,8 @@ class GameEngineTest {
         private val remainingByUser: MutableMap<String, Int> = mutableMapOf()
     ) : PlayQuotaRepository {
         private val repository = InMemoryPlayQuotaRepository()
+        override suspend fun casualRewardedToday(userIds: Set<String>, nowMillis: Long) = repository.casualRewardedToday(userIds, nowMillis)
+        override suspend fun recordCasualRewards(userIds: Set<String>, nowMillis: Long) = repository.recordCasualRewards(userIds, nowMillis)
         val consumedMatchIds = mutableListOf<String>()
         val consumedUserIds = mutableListOf<Set<String>>()
         val attemptedMatchIds = mutableListOf<String>()

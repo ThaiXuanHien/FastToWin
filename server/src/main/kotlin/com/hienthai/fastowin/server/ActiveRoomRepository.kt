@@ -65,7 +65,9 @@ data class StoredActiveRoom(
     val forcedWinnerId: String? = null,
     val eventRewards: com.hienthai.fastowin.protocol.MatchRewardEventSnapshot = com.hienthai.fastowin.protocol.MatchRewardEventSnapshot(),
     val intentionalLeavePlayerIds: Set<String> = emptySet(),
-    val clanLevels: Map<String, Int> = emptyMap()
+    val clanLevels: Map<String, Int> = emptyMap(),
+    /** Casual-match players past today's rewarded casual matches, frozen at start: they earn no Gold/XP. */
+    val rewardCappedPlayerIds: Set<String> = emptySet()
 )
 
 interface ActiveRoomRepository {

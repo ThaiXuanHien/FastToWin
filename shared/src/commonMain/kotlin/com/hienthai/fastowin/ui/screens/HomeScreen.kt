@@ -1,5 +1,9 @@
 package com.hienthai.fastowin.ui.screens
 import com.hienthai.fastowin.ui.components.LocalNewOnlineIntentAllowed
+import com.hienthai.fastowin.ui.components.QuotaChip
+import com.hienthai.fastowin.ui.components.QuotaChipIcon
+import com.hienthai.fastowin.ui.components.QuotaChipTone
+import androidx.compose.foundation.layout.FlowRow
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -991,26 +995,8 @@ fun MatchTypePickerDialog(
         modifier = Modifier.testTag("match_type_sheet")
     ) {
         Text(localized(TextKey.ChooseMatchScoring), style = MaterialTheme.typography.bodySmall, color = A1Palette.Muted)
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            val remainingMatches = quota?.dailyMatchesRemaining ?: 0
-            val totalMatches = (quota?.baseMatches ?: 10) + (quota?.bonusMatchesGranted ?: 0)
-            Text(
-                text = localized(
-                    TextKey.OnlineMatchesRemaining,
-                    "remaining" to remainingMatches,
-                    "total" to totalMatches
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("online_quota_remaining")
-                    .semantics { stateDescription = "$remainingMatches/$totalMatches" },
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Black,
-                color = A1Palette.YellowBorder
-            )
-            if (quota != null && quota.bankedMatches > 0) {
-                Text("${localized(TextKey.BankedPlays)} · ${quota.bankedMatches}")
-            }
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Casual matches never spend a play; only the first casualRewardLimit of the day pay Gold/XP.
             ModeChoice(
                 title = localized(TextKey.CasualMatch),
                 subtitle = localized(TextKey.CasualMatchDescription),
@@ -1018,20 +1004,42 @@ fun MatchTypePickerDialog(
                 iconColors = A1Palette.Blue2 to Color.White,
                 enabled = LocalNewOnlineIntentAllowed.current,
                 modifier = Modifier.testTag("match_type:CASUAL"),
-                onClick = {
-                    if (quota?.remainingMatches == 0) onQuotaExhausted()
-                    else onSelect(MatchType.CASUAL)
-                }
+                chips = {
+                    QuotaChip(localized(TextKey.QsCasualFree), QuotaChipTone.GREEN, icon = QuotaChipIcon.INFINITY)
+                    if (quota != null && quota.casualRewardLimit > 0) {
+                        if (quota.casualRewardsLeft > 0) QuotaChip(
+                            localized(TextKey.QsCasualRewardsLeft, "left" to quota.casualRewardsLeft, "total" to quota.casualRewardLimit),
+                            QuotaChipTone.YELLOW, Modifier.testTag("casual_rewards_left"), QuotaChipIcon.COIN
+                        ) else QuotaChip(localized(TextKey.QsCasualRewardsUsed), QuotaChipTone.GREY, Modifier.testTag("casual_rewards_left"))
+                    }
+                },
+                onClick = { onSelect(MatchType.CASUAL) }
             )
+            val remainingMatches = quota?.dailyMatchesRemaining ?: 0
+            val totalMatches = (quota?.baseMatches ?: 20) + (quota?.bonusMatchesGranted ?: 0)
+            val rankedOut = quota?.remainingMatches == 0
             ModeChoice(
                 title = localized(TextKey.RankedMatch),
                 subtitle = localized(TextKey.RankedMatchDescription),
                 icon = Icons.Default.EmojiEvents,
                 iconColors = A1Palette.Yellow2 to Color(0xFF6A3300),
                 enabled = LocalNewOnlineIntentAllowed.current,
+                dimmed = rankedOut,
                 modifier = Modifier.testTag("match_type:RANKED"),
+                chips = {
+                    if (quota != null) {
+                        if (rankedOut) QuotaChip(localized(TextKey.QsRankedOut, "total" to totalMatches), QuotaChipTone.RED,
+                            Modifier.testTag("online_quota_remaining").semantics { stateDescription = "0/$totalMatches" }, QuotaChipIcon.TICKET)
+                        else QuotaChip(localized(TextKey.QsRankedCost, "left" to remainingMatches, "total" to totalMatches), QuotaChipTone.PINK,
+                            Modifier.testTag("online_quota_remaining").semantics { stateDescription = "$remainingMatches/$totalMatches" }, QuotaChipIcon.TICKET)
+                        when {
+                            rankedOut -> QuotaChip(localized(TextKey.QsBuyMorePlays), QuotaChipTone.BLUE)
+                            quota.bankedMatches > 0 -> QuotaChip(localized(TextKey.QsBankedTag, "count" to quota.bankedMatches), QuotaChipTone.BLUE)
+                        }
+                    }
+                },
                 onClick = {
-                    if (quota?.remainingMatches == 0) onQuotaExhausted()
+                    if (rankedOut) onQuotaExhausted()
                     else onSelect(MatchType.RANKED)
                 }
             )
@@ -1054,6 +1062,9 @@ private fun ModeChoice(
     modifier: Modifier = Modifier,
     /** Màu ô biểu tượng (nền, biểu tượng) như thẻ chế độ ở màn Chọn chế độ. */
     iconColors: Pair<Color, Color> = A1Palette.Blue2 to Color.White,
+    /** Hết lượt xếp hạng: thẻ nhạt nhưng vẫn bấm được để mở hộp thoại hết lượt. */
+    dimmed: Boolean = false,
+    chips: (@Composable () -> Unit)? = null,
     onClick: () -> Unit
 ) {
     Surface(
@@ -1069,9 +1080,9 @@ private fun ModeChoice(
                     cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r))
             },
         shape = RoundedCornerShape(18.dp),
-        color = Color.White,
+        color = if (dimmed) A1Palette.SurfaceAlt else Color.White,
         contentColor = A1Palette.Ink,
-        border = BorderStroke(3.dp, A1Palette.Line)
+        border = BorderStroke(3.dp, if (dimmed) Color(0xFF8FA9CC) else A1Palette.Line)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
@@ -1094,6 +1105,14 @@ private fun ModeChoice(
             ) {
                 Text(title, style = MaterialTheme.typography.titleMedium, color = A1Palette.Ink)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = A1Palette.Muted)
+                chips?.let {
+                    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                    FlowRow(
+                        Modifier.padding(top = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) { it() }
+                }
             }
             Icon(
                 imageVector = if (enabled) Icons.Default.ChevronRight else Icons.Default.Lock,
@@ -1130,12 +1149,12 @@ val LocalLuckyWheel = androidx.compose.runtime.staticCompositionLocalOf<LuckyWhe
 
 /** The design's 8-colour mini wheel with its red pointer; it wiggles while a spin is waiting. */
 @Composable
-private fun MiniWheelIcon(wiggle: Boolean) {
+internal fun MiniWheelIcon(wiggle: Boolean, width: androidx.compose.ui.unit.Dp = 38.dp) {
     val angle = if (wiggle) androidx.compose.animation.core.rememberInfiniteTransition(label = "wheel").animateFloat(
         0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1600)), label = "w"
     ).value.let { t -> when { t < 0.6f -> 0f; t < 0.7f -> -12f; t < 0.8f -> 10f; t < 0.9f -> -6f; else -> 0f } } else 0f
     val colors = listOf(0xFFFFD84A, 0xFF8CCAFF, 0xFFFFFFFF, 0xFF9CF07A, 0xFFFFB3CF, 0xFFFFB057, 0xFF6FE3C8, 0xFF7A4DFF).map(::Color)
-    androidx.compose.foundation.Canvas(Modifier.size(38.dp, 41.dp).graphicsLayer { rotationZ = angle }) {
+    androidx.compose.foundation.Canvas(Modifier.size(width, width * 41f / 38f).graphicsLayer { rotationZ = angle }) {
         val u = size.width / 48f
         val c = androidx.compose.ui.geometry.Offset(24f * u, 26f * u)
         val r = 20f * u

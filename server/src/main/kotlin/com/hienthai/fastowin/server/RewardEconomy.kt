@@ -14,7 +14,9 @@ internal data class RewardGrant(
 
 internal object RewardEconomy {
     fun matchRewardBreakdown(matchType: MatchType, outcome: MatchOutcome, intentionalLeave: Boolean,
-        eventRewards: MatchRewardEventSnapshot, clanLevel: Int = 0): MatchRewardBreakdown {
+        eventRewards: MatchRewardEventSnapshot, clanLevel: Int = 0, capped: Boolean = false): MatchRewardBreakdown {
+        // Past today's rewarded casual matches the match still counts, but pays no Gold/XP.
+        if (capped && matchType == MatchType.CASUAL && !intentionalLeave) return MatchRewardBreakdown(dailyCapReached = true)
         val base = matchReward(matchType, outcome, intentionalLeave)
         require(eventRewards.goldMultiplier in 1..2 && eventRewards.xpMultiplier in 1..2)
         val clanBonus = if (outcome == MatchOutcome.WIN) {
@@ -31,8 +33,8 @@ internal object RewardEconomy {
     }
 
     fun matchReward(matchType: MatchType, outcome: MatchOutcome, intentionalLeave: Boolean,
-        eventRewards: MatchRewardEventSnapshot, clanLevel: Int = 0): RewardGrant =
-        matchRewardBreakdown(matchType, outcome, intentionalLeave, eventRewards, clanLevel).let { RewardGrant(gold = it.totalGold, xp = it.totalXp) }
+        eventRewards: MatchRewardEventSnapshot, clanLevel: Int = 0, capped: Boolean = false): RewardGrant =
+        matchRewardBreakdown(matchType, outcome, intentionalLeave, eventRewards, clanLevel, capped).let { RewardGrant(gold = it.totalGold, xp = it.totalXp) }
 
     fun matchReward(
         matchType: MatchType,

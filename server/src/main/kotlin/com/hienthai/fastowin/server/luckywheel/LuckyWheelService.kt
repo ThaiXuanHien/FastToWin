@@ -3,6 +3,8 @@ package com.hienthai.fastowin.server.luckywheel
 import com.hienthai.fastowin.protocol.LuckyWheelAdminView
 import com.hienthai.fastowin.protocol.LuckyWheelDefinition
 import com.hienthai.fastowin.protocol.LuckyWheelPublishRequest
+import com.hienthai.fastowin.protocol.LuckyWheelPurchaseRequest
+import com.hienthai.fastowin.protocol.LuckyWheelPurchaseResponse
 import com.hienthai.fastowin.protocol.LuckyWheelRewardCatalog
 import com.hienthai.fastowin.protocol.LuckyWheelSpinRequest
 import com.hienthai.fastowin.protocol.LuckyWheelSpinResponse
@@ -50,6 +52,7 @@ private val REQUEST_ID = Regex("^[A-Za-z0-9_-]{1,128}$")
 /** Player side of the lucky wheel (issue #189). */
 class LuckyWheelService(
     private val repository: PostgresLuckyWheelRepository?,
+    private val newIntentAllowed: () -> Boolean = { true },
     private val nowMillis: () -> Long = System::currentTimeMillis
 ) {
     private suspend fun <T> storage(block: (Connection) -> T): T = try {
@@ -69,8 +72,19 @@ class LuckyWheelService(
         val now = nowMillis()
         return storage { c ->
             val store = JdbcLuckyWheelStore(c)
-            val spin = store.spin(playerId, request.requestId, request.source, now)
+            val spin = store.spin(playerId, request.requestId, request.source, now, purchased = request.purchased)
             LuckyWheelSpinResponse(spin, store.state(playerId, now))
+        }
+    }
+
+    suspend fun purchase(playerId: String, request: LuckyWheelPurchaseRequest): LuckyWheelPurchaseResponse {
+        if (!REQUEST_ID.matches(request.requestId)) throw AdminException(400, "INVALID_REQUEST", "Invalid request id.")
+        if (!newIntentAllowed()) throw AdminException(503, "MAINTENANCE", "Purchases are paused for maintenance.")
+        val now = nowMillis()
+        return storage { c ->
+            val store = JdbcLuckyWheelStore(c)
+            val gems = store.purchase(playerId, request.requestId, request.spins, now)
+            LuckyWheelPurchaseResponse(store.state(playerId, now), gems)
         }
     }
 

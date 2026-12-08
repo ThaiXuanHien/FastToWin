@@ -9,6 +9,8 @@ internal class PreparedMatchStart(
     val playerIds: Set<String>,
     val requesterId: String,
     val fromMatchmaking: Boolean = false,
+    /** Only ranked matches spend the daily play quota. */
+    val chargesQuota: Boolean = true,
     var consumption: PlayQuotaConsumption? = null,
     var candidate: StoredActiveRoom? = null
 )

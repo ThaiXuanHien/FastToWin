@@ -69,7 +69,8 @@ class PostgresLuckyWheelTest {
 
     /** The configuration table is global: start and finish every test without a wheel. */
     private fun clean(source: DataSource) = source.connection.use { c -> c.createStatement().use {
-        it.executeUpdate("DELETE FROM lucky_wheel_ad_credits"); it.executeUpdate("DELETE FROM lucky_wheel_spins"); it.executeUpdate("DELETE FROM lucky_wheel_configs")
+        it.executeUpdate("DELETE FROM lucky_wheel_ad_credits"); it.executeUpdate("DELETE FROM lucky_wheel_spins")
+        it.executeUpdate("DELETE FROM lucky_wheel_spin_balances"); it.executeUpdate("DELETE FROM lucky_wheel_configs")
     } }
 
     private suspend fun publish(repository: PostgresLuckyWheelRepository, adSpinsPerDay: Int = 3, effectiveFrom: Long = now - 1, enabled: Boolean = true) =
@@ -109,6 +110,31 @@ class PostgresLuckyWheelTest {
                 it.setObject(1, UUID.fromString(entry.id)); it.executeUpdate()
             } }
         }
+    }
+
+    @Test fun `bought spins cost 5 Gems each, are used after free spins and show as purchased`() = database { source, a, _ ->
+        val repository = PostgresLuckyWheelRepository(source)
+        publish(repository)
+        source.connection.use { c -> c.prepareStatement("INSERT INTO player_stats(user_id,gems,updated_at) VALUES (?,30,CURRENT_TIMESTAMP) ON CONFLICT(user_id) DO UPDATE SET gems=30").use {
+            it.setObject(1, UUID.fromString(a)); it.executeUpdate()
+        } }
+        suspend fun buy(request: String, spins: Int) = repository.transaction { JdbcLuckyWheelStore(it).purchase(a, request, spins, now) }
+        kotlin.test.assertEquals(5, buy("buy-1", 5))
+        kotlin.test.assertEquals(5, buy("buy-1", 5)) // same request: bought once
+        kotlin.test.assertEquals(409, kotlin.test.assertFailsWith<com.hienthai.fastowin.server.admin.AdminException> { buy("buy-1", 1) }.status)
+        kotlin.test.assertEquals("INSUFFICIENT_GEMS", kotlin.test.assertFailsWith<com.hienthai.fastowin.server.admin.AdminException> { buy("buy-2", 5) }.code)
+        kotlin.test.assertEquals(400, kotlin.test.assertFailsWith<com.hienthai.fastowin.server.admin.AdminException> { buy("buy-3", 3) }.status)
+        val state = repository.transaction { JdbcLuckyWheelStore(it).state(a, now) }
+        kotlin.test.assertEquals(5, state.boughtSpins)
+        kotlin.test.assertEquals(com.hienthai.fastowin.protocol.LUCKY_WHEEL_SPIN_PRICE_GEMS, state.spinPriceGems)
+
+        val bought = repository.transaction { JdbcLuckyWheelStore(it).spin(a, "bought-1", LuckyWheelSpinSource.AD, now, fixed(0), purchased = true) }
+        kotlin.test.assertTrue(bought.purchased)
+        kotlin.test.assertEquals(LuckyWheelSpinSource.AD, bought.source)
+        val after = repository.transaction { JdbcLuckyWheelStore(it).state(a, now) }
+        kotlin.test.assertEquals(4, after.boughtSpins)
+        kotlin.test.assertEquals(1, after.freeSpinsLeft) // the free spin is untouched
+        kotlin.test.assertTrue(after.recentSpins.single().purchased)
     }
 
     @Test fun `wheel is hidden until a configuration is live`() = database { source, a, _ ->

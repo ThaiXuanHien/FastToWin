@@ -17,7 +17,8 @@ data class CompletedMatchPlayer(
     val displayName: String,
     val score: Int,
     val outcome: MatchOutcome,
-    val intentionalLeave: Boolean = false
+    val intentionalLeave: Boolean = false,
+    val rewardCapped: Boolean = false
 )
 
 @Serializable

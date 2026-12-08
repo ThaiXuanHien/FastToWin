@@ -131,7 +131,12 @@ class PostgresGiftRepositoryTest {
         gifts.exchangePlays(winner, exchange)
         assertEquals(gemsBefore - 20, repository.transaction { balance(winner).gems })
         assertEquals(bankBefore + 5, quota.getSnapshot(winner, now).bankedMatches)
-        assertEquals(10, quota.getSnapshot(winner, now).dailyMatchesRemaining)
+        assertEquals(PlayQuotaRules.BASE_MATCHES, quota.getSnapshot(winner, now).dailyMatchesRemaining)
+        // Current packs: 2 Gems per play.
+        val gemsBeforeNewPack = repository.transaction { balance(winner).gems }
+        gifts.exchangePlays(winner, PlayCreditExchangeRequest("plays_5_g10", UUID.randomUUID().toString()))
+        assertEquals(gemsBeforeNewPack - 10, repository.transaction { balance(winner).gems })
+        assertEquals(bankBefore + 10, quota.getSnapshot(winner, now).bankedMatches)
     } }
     @Test fun `credit exchanges reject changed replay and roll back on ledger failure`() = runTest { database {
         balance()

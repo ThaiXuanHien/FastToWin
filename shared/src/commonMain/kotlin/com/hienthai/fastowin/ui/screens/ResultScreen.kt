@@ -1,5 +1,7 @@
 package com.hienthai.fastowin.ui.screens
 
+import androidx.compose.material.icons.rounded.Redeem
+
 import com.hienthai.fastowin.ui.components.a1ShadowOffset
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -373,6 +375,9 @@ fun ResultScreen(
                         }
                     }
                 )
+                if (!state.isBotMatch && state.rewardBreakdowns[state.player.id]?.dailyCapReached == true) {
+                    CasualRewardCapNotice(state.playQuota?.casualRewardLimit?.takeIf { it > 0 } ?: 20)
+                }
                 ResultRewardRow(state = state, outcome = outcome)
                 ResultCardEventRow(state.currentMatchId)
                 ResultActions(
@@ -822,6 +827,8 @@ private fun ResultRewardRow(state: GameState, outcome: ResultOutcome) {
         ResultOutcome.LOSS -> MATCH_LOSS_REWARD_XP
     }
     val missions = state.profile?.progression?.dailyMissions.orEmpty()
+    // Past today's rewarded casual matches: +0 tiles in grey (the notice above explains why).
+    val capped = breakdown?.dailyCapReached == true
     val showTip = outcome == ResultOutcome.LOSS
     if (!showRewards && !showTip) return
     Row(
@@ -833,13 +840,16 @@ private fun ResultRewardRow(state: GameState, outcome: ResultOutcome) {
                 icon = { A1CoinIcon(size = if (showTip) 30.dp else 32.dp) },
                 value = "+$gold",
                 label = localized(TextKey.Gold),
-                modifier = Modifier.weight(1f).fillMaxHeight().testTag("result_reward_gold")
+                modifier = Modifier.weight(1f).fillMaxHeight().testTag("result_reward_gold"),
+                muted = capped
             )
             RewardTile(
-                icon = { Icon(Icons.Rounded.Star, contentDescription = null, tint = A1Palette.Blue2, modifier = Modifier.size(if (showTip) 32.dp else 34.dp)) },
+                icon = { Icon(Icons.Rounded.Star, contentDescription = null, tint = if (capped) Color(0xFF8FA9CC) else A1Palette.Blue2,
+                    modifier = Modifier.size(if (showTip) 32.dp else 34.dp)) },
                 value = "+$xp",
                 label = localized(TextKey.ResultXp),
-                modifier = Modifier.weight(1f).fillMaxHeight()
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                muted = capped
             )
         }
         if (showTip) {
@@ -869,16 +879,17 @@ private fun ResultRewardRow(state: GameState, outcome: ResultOutcome) {
 }
 
 @Composable
-private fun RewardTile(icon: @Composable () -> Unit, value: String, label: String, modifier: Modifier = Modifier) {
+private fun RewardTile(icon: @Composable () -> Unit, value: String, label: String, modifier: Modifier = Modifier, muted: Boolean = false) {
     Column(
         modifier = modifier
-            .a1Card(radius = 18.dp, depth = A1Dimens.SoftDepth)
+            .then(if (muted) Modifier.a1Card(radius = 18.dp, depth = A1Dimens.SoftDepth, background = A1Palette.SurfaceAlt, border = Color(0xFF8FA9CC))
+                else Modifier.a1Card(radius = 18.dp, depth = A1Dimens.SoftDepth))
             .padding(horizontal = 8.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
     ) {
         icon()
-        Text(value, style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp), color = A1Palette.Ink, maxLines = 1)
+        Text(value, style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp), color = if (muted) A1Palette.Muted else A1Palette.Ink, maxLines = 1)
         Text(label, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), fontWeight = FontWeight.Bold, color = A1Palette.Muted, maxLines = 1)
     }
 }
@@ -1282,6 +1293,29 @@ fun TournamentChampionScreen(
                     )
                 }
             }
+        }
+    }
+}
+
+/** Casual match past today's rewarded matches (design quota-shop ô 4): yellow card above the +0 tiles. */
+@Composable
+private fun CasualRewardCapNotice(limit: Int) {
+    Row(
+        Modifier.fillMaxWidth()
+            .a1Card(radius = 20.dp, depth = A1Dimens.SoftDepth, background = Color(0xFFFFF7E0), border = Color(0xFFE0A100))
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .testTag("result_casual_cap"),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            Modifier.size(44.dp).background(A1Palette.Yellow2, RoundedCornerShape(14.dp)).border(2.dp, A1Palette.Line, RoundedCornerShape(14.dp)),
+            contentAlignment = Alignment.Center
+        ) { Icon(Icons.Rounded.Redeem, contentDescription = null, tint = Color(0xFF6A3300), modifier = Modifier.size(26.dp)) }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(localized(TextKey.QsCasualCapTitle, "total" to limit), style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
+                fontWeight = FontWeight.ExtraBold, color = A1Palette.Ink)
+            Text(localized(TextKey.QsCasualCapBody), style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp),
+                fontWeight = FontWeight.SemiBold, color = Color(0xFF7A4D00))
         }
     }
 }

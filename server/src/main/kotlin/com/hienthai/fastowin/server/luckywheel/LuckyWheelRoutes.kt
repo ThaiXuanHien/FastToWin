@@ -2,6 +2,7 @@ package com.hienthai.fastowin.server.luckywheel
 
 import com.hienthai.fastowin.protocol.LuckyWheelApiError
 import com.hienthai.fastowin.protocol.LuckyWheelPublishRequest
+import com.hienthai.fastowin.protocol.LuckyWheelPurchaseRequest
 import com.hienthai.fastowin.protocol.LuckyWheelSpinRequest
 import com.hienthai.fastowin.protocol.LuckyWheelValidateRequest
 import com.hienthai.fastowin.server.AuthenticationService
@@ -38,6 +39,9 @@ fun Route.luckyWheelRoutes(service: LuckyWheelService, auth: AuthenticationServi
         get { call.respondLuckyWheel(admin = false) { call.respond(service.state(call.player(auth))) } }
         post("/spins") {
             call.respondLuckyWheel(admin = false) { call.respond(service.spin(call.player(auth), call.body<LuckyWheelSpinRequest>(1024))) }
+        }
+        post("/purchases") {
+            call.respondLuckyWheel(admin = false) { call.respond(service.purchase(call.player(auth), call.body<LuckyWheelPurchaseRequest>(1024))) }
         }
     }
 }
