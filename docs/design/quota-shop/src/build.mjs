@@ -49,7 +49,8 @@ const STYLE = `<style>body{margin:0}.cap{font:800 15px var(--f-display);color:va
 .wheelbtn{height:60px;border-radius:20px;display:flex;align-items:center;justify-content:center;gap:10px;font:800 21px var(--f-display);border:3px solid}
 .wheelbtn.y{background:linear-gradient(#ffd84a,#ffb300 55%,#f59200);border-color:#7a3d00;box-shadow:0 6px 0 var(--yd);color:#fff;text-shadow:0 2px 0 var(--yd)}
 .wheelbtn.g{background:linear-gradient(var(--g1),var(--g2));border-color:var(--gd);box-shadow:0 6px 0 var(--gd);color:#fff;text-shadow:0 2px 0 var(--gd)}
-.wheelbtn .sub{font:800 14px var(--f-display);background:#ffffff38;border-radius:10px;padding:2px 8px}
+.wheelbtn .sub{font:800 14px var(--f-display);background:#fff;border-radius:10px;padding:3px 9px;text-shadow:none}.wheelbtn.y .sub{color:#7a3d00;border:2px solid #7a3d00}.wheelbtn.g .sub{color:var(--gd);border:2px solid var(--gd)}
+.pricebtn{text-shadow:-1.5px -1.5px 0 var(--gd),1.5px -1.5px 0 var(--gd),-1.5px 1.5px 0 var(--gd),1.5px 1.5px 0 var(--gd),0 3px 0 var(--gd)}.wheelbtn.y{text-shadow:-1.5px -1.5px 0 #7a3d00,1.5px -1.5px 0 #7a3d00,-1.5px 1.5px 0 #7a3d00,1.5px 1.5px 0 #7a3d00,0 3px 0 #7a3d00}.wheelbtn.g{text-shadow:-1.5px -1.5px 0 var(--gd),1.5px -1.5px 0 var(--gd),-1.5px 1.5px 0 var(--gd),1.5px 1.5px 0 var(--gd),0 3px 0 var(--gd)}.btn.g .lbl{text-shadow:-1.5px -1.5px 0 var(--gd),1.5px -1.5px 0 var(--gd),-1.5px 1.5px 0 var(--gd),1.5px 1.5px 0 var(--gd),0 3px 0 var(--gd)}.btn.y .lbl{text-shadow:-1.5px -1.5px 0 #7a3d00,1.5px -1.5px 0 #7a3d00,-1.5px 1.5px 0 #7a3d00,1.5px 1.5px 0 #7a3d00,0 3px 0 #7a3d00}.btn.b .lbl{text-shadow:-1.5px -1.5px 0 var(--bd),1.5px -1.5px 0 var(--bd),-1.5px 1.5px 0 var(--bd),1.5px 1.5px 0 var(--bd),0 3px 0 var(--bd)}.bpill{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font:800 15px var(--f-display);background:#fff;color:var(--gd);border:2px solid var(--gd);border-radius:10px;padding:2px 8px;text-shadow:none}
 .link{display:inline-flex;align-items:center;gap:2px;font:800 14px var(--f-display);color:#1f5fb0;text-decoration:none}.link u{text-underline-offset:3px}
 </style>`;
 
@@ -119,7 +120,7 @@ const p3 = screen(3, 'Hộp thoại hết lượt xếp hạng', homeBehind + `$
 <div style="font:800 16px var(--f-display);margin-bottom:14px">Lượt xếp hạng: 0/20 · Tích lũy: 0</div>
 <div class="stack" style="gap:12px">
 <div class="btn b lg full" style="height:54px;font-size:18px">${ms('smart_display', 'font-size:24px')}<span class="lbl" style="white-space:nowrap">XEM QC · +2 LƯỢT</span></div>
-<div class="btn g lg full" style="height:54px;font-size:18px">${ms('storefront', 'font-size:24px')}<span class="lbl" style="white-space:nowrap">MUA LƯỢT</span><span style="white-space:nowrap;font:800 15px var(--f-display);background:#ffffff38;border-radius:10px;padding:2px 8px;display:inline-flex;align-items:center;gap:4px">${gem(16)}10 · 5 lượt</span></div>
+<div class="btn g lg full" style="height:54px;font-size:18px">${ms('storefront', 'font-size:24px')}<span class="lbl" style="white-space:nowrap">MUA LƯỢT</span><span class="bpill">${gem(16)}10 · 5 lượt</span></div>
 <div class="btn w lg full" style="height:54px;font-size:18px">${swords}Chơi đấu thường</div>
 <div class="btn w lg full" style="height:48px;font-size:16px;box-shadow:none;border-color:transparent;color:var(--muted)">Đóng</div>
 </div></div>`, {
@@ -177,7 +178,7 @@ const p7 = screen(7, 'Xác nhận mua lượt quay', header('Cửa hàng') + bod
 <p class="body" style="margin:0 0 10px">Mỗi lượt cho 1 phần thưởng ngẫu nhiên theo tỉ lệ công bố. Lượt mua không hết hạn.</p>
 <span class="link" style="margin-bottom:14px"><u>Xem tỉ lệ</u>${ms('chevron_right', 'font-size:18px')}</span>
 <div class="row" style="justify-content:center;gap:8px;font:800 16px var(--f-display);margin:12px 0 16px">${gem(20)}320 ${ms('arrow_forward', 'font-size:18px;color:var(--muted)')} ${gem(20)}295</div>
-<div class="stack" style="gap:12px"><div class="btn g lg full" style="height:54px;font-size:20px"><span class="lbl">MUA</span><span style="font:800 16px var(--f-display);background:#ffffff38;border-radius:10px;padding:2px 8px;display:inline-flex;align-items:center;gap:4px">${gem(17)}25</span></div>
+<div class="stack" style="gap:12px"><div class="btn g lg full" style="height:54px;font-size:20px"><span class="lbl">MUA</span><span class="bpill">${gem(17)}25</span></div>
 <div class="btn w lg full" style="height:50px;font-size:17px">Huỷ</div></div></div>`, {
   note: 'Cùng hộp thoại xác nhận như mua lượt chơi. Không đủ Gem: nút đổi thành "NẠP GEM" mở tab Gem.'
 });
