@@ -2228,6 +2228,29 @@ class GameEngineTest {
     }
 
     @Test
+    fun `a failed result save is counted for alerts (#220)`() = runTest {
+        var attempts = 0
+        val engine = GameEngine(matchResultRepository = MatchResultRepository {
+            attempts++
+            if (attempts == 1) error("database unavailable")
+        })
+        assertTrue(engine.renderSettlementMetrics().contains("fasttowin_match_settlement_failures_total 0"))
+        val host = engine.connectOnlineTestPlayer("Host")
+        val guest = engine.connectOnlineTestPlayer("Guest")
+        val room = engine.handle(
+            host.playerId,
+            ClientMessage.CreateRoom("Settlement failure", PASSWORD, ProtocolGameMode.ORDER)
+        ).map(Delivery::message).filterIsInstance<ServerMessage.RoomCreated>().single().game
+        startRoom(engine, host.playerId, guest.playerId, room.roomId)
+
+        engine.handle(host.playerId, ClientMessage.LeaveRoom(room.roomId))
+
+        assertTrue(attempts >= 1)
+        assertTrue(engine.renderSettlementMetrics().contains("fasttowin_match_settlement_failures_total 1"))
+        assertTrue(engine.renderSettlementMetrics().contains("fasttowin_match_settlement_timeouts_total 0"))
+    }
+
+    @Test
     fun `leaving an active room counts as a loss and persists the result`() = runTest {
         val repository = InMemoryActiveRoomRepository()
         val savedMatches = mutableListOf<CompletedMatch>()

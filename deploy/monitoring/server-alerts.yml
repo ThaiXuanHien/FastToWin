@@ -1,0 +1,90 @@
+# Game-server alerts (#220), evaluated in Grafana Cloud on the metrics that `metrics-sender`
+# ships from `server.railway.internal:8080/internal/metrics` (job "fasttowin-server").
+# Notifications go to support.fasttowin@gmail.com. Setup: docs/infrastructure-runbook.md, mục #220.
+# Counters reset when the server restarts; increase() handles the reset.
+groups:
+  - name: fasttowin-server
+    rules:
+      - alert: FastToWinServerMetricsMissing
+        expr: absent(up{job="fasttowin-server"}) or up{job="fasttowin-server"} == 0
+        for: 3m
+        labels: {severity: critical}
+        annotations:
+          summary: Không đọc được số liệu server game
+          description: metrics-sender không lấy được /internal/metrics trong 3 phút. Server có thể đang sập hoặc đang khởi động lại lâu; kiểm tra Railway › server.
+
+      - alert: FastToWinServerFull
+        expr: increase(fasttowin_admission_busy_rejected_total{job="fasttowin-server"}[5m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: Server đầy, người chơi mới đang phải chờ
+          description: Có người chơi mới bị báo "Máy chủ đang đông người" trong 5 phút qua. Xem runbook mục #221 trước khi tăng FASTTOWIN_ADMISSION_MAX_PLAYERS; nâng vCPU không tăng sức chịu.
+
+      - alert: FastToWinServerNearAdmissionCap
+        expr: >-
+          fasttowin_admission_max_players{job="fasttowin-server"} > 0
+          and fasttowin_connected_players{job="fasttowin-server"}
+            / fasttowin_admission_max_players{job="fasttowin-server"} > 0.8
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: Số người chơi trên 80% trần tiếp nhận
+          description: Số người đang kết nối vượt 80% FASTTOWIN_ADMISSION_MAX_PLAYERS trong 10 phút. Chuẩn bị theo runbook mục #221.
+
+      - alert: FastToWinConnectionHardCap
+        expr: increase(fasttowin_websocket_connection_limit_rejected_total{job="fasttowin-server",scope="total"}[5m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: Chạm trần tổng số kết nối WebSocket
+          description: Server từ chối kết nối vì chạm FASTTOWIN_WS_MAX_TOTAL. Trần này phải lớn hơn trần tiếp nhận; kiểm tra có bị tấn công không.
+
+      - alert: FastToWinMatchSettlementFailing
+        expr: >-
+          increase(fasttowin_match_settlement_failures_total{job="fasttowin-server"}[15m]) > 0
+          or increase(fasttowin_match_settlement_timeouts_total{job="fasttowin-server"}[15m]) > 0
+        labels: {severity: critical}
+        annotations:
+          summary: Lưu kết quả trận bị lỗi
+          description: Có trận chưa lưu được kết quả hoặc lưu quá thời gian (server sẽ thử lại). Xem log "Could not persist match" và tình trạng Postgres-SG.
+
+      - alert: FastToWinHighJvmMemory
+        expr: >-
+          fasttowin_jvm_memory_used_bytes{job="fasttowin-server"}
+            / fasttowin_jvm_memory_max_bytes{job="fasttowin-server"} > 0.85
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: Server dùng trên 85% bộ nhớ heap
+          description: Heap cao liên tục 10 phút. Xem số người kết nối và log lỗi; có thể cần tăng -Xmx.
+
+      - alert: FastToWinDatabasePoolWaiting
+        expr: fasttowin_db_pool_pending_threads{job="fasttowin-server"} > 5
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: Nhiều tác vụ đang chờ kết nối database
+          description: Hơn 5 luồng chờ kết nối DB trong 5 phút. Kiểm tra Postgres-SG (CPU, truy vấn chậm) trước khi tăng DATABASE_POOL_SIZE.
+
+      - alert: FastToWinEmailNearDailyLimit
+        expr: >-
+          fasttowin_auth_email_daily_limit{job="fasttowin-server"} > 0
+          and fasttowin_auth_emails_reserved_today{job="fasttowin-server"}
+            / fasttowin_auth_email_daily_limit{job="fasttowin-server"} >= 0.8
+        labels: {severity: warning}
+        annotations:
+          summary: Email trong ngày đã dùng trên 80% giới hạn
+          description: Sắp chạm FASTTOWIN_EMAIL_DAILY_LIMIT (Resend Free 100/ngày). Nếu nhiều người đăng ký thật, nâng Resend Pro rồi tăng giới hạn theo runbook mục #220.
+
+      - alert: FastToWinEmailDailyLimitReached
+        expr: increase(fasttowin_auth_emails_total{job="fasttowin-server",outcome="budget_rejected"}[1h]) > 0
+        labels: {severity: critical}
+        annotations:
+          summary: Đã chạm giới hạn email trong ngày
+          description: Người chơi đang không nhận được mã xác minh hoặc email đặt lại mật khẩu (giờ UTC đặt lại lúc 7:00 VN).
+
+      - alert: FastToWinEmailDeliveryFailing
+        expr: increase(fasttowin_auth_emails_total{job="fasttowin-server",outcome="failed"}[15m]) > 3
+        labels: {severity: warning}
+        annotations:
+          summary: Gửi email bị lỗi
+          description: Hơn 3 email gửi lỗi trong 15 phút. Kiểm tra Resend (API key, domain mail.fasttowin.xyz).

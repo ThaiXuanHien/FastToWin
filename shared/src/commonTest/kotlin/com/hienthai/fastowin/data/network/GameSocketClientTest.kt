@@ -530,6 +530,40 @@ class GameSocketClientTest {
     @Test fun `session expired terminal no retry`() = runTest { terminalError("SESSION_EXPIRED") }
     @Test fun `blocked account terminal no retry`() = runTest { terminalError("ACCOUNT_BLOCKED") }
 
+    @Test fun `server busy waits its own long delay, shows when it retries and clears once admitted`() = runTest {
+        val f = Fixture(this, account = true, busyDelayMillis = 30_000L, nowMillis = 1_000_000L)
+        f.start()
+        assertNull(f.client.serverBusyRetryAtMillis.value)
+        f.transport.sessions.single().server(ServerMessage.Error("SERVER_BUSY", "Busy"))
+        runCurrent()
+        assertTrue(f.transport.sessions[0].closed)
+        // The busy delay replaces the usual 1 s backoff; the player stays signed in.
+        assertEquals(listOf(30_000L), f.sleeper.delays)
+        assertEquals(1_030_000L, f.client.serverBusyRetryAtMillis.value)
+        assertEquals(SocketConnectionState.RECONNECTING, f.client.connectionState.value)
+        assertEquals(emptyList(), f.expired)
+        assertEquals(1, f.transport.sessions.size)
+
+        f.sleeper.release.send(Unit)
+        runCurrent()
+        assertEquals(2, f.transport.sessions.size)
+        f.transport.sessions[1].server(ServerMessage.SessionReady("p1", "fresh"))
+        runCurrent()
+        assertNull(f.client.serverBusyRetryAtMillis.value)
+        assertEquals(SocketConnectionState.CONNECTED, f.client.connectionState.value)
+    }
+
+    @Test fun `try now skips the server busy wait`() = runTest {
+        val f = Fixture(this, account = true)
+        f.start()
+        f.transport.sessions.single().server(ServerMessage.Error("SERVER_BUSY", "Busy"))
+        runCurrent()
+        assertEquals(1, f.transport.sessions.size)
+        f.client.retryNow()
+        runCurrent()
+        assertEquals(2, f.transport.sessions.size)
+    }
+
     @Test fun `protocol mismatch asks for an update without retrying or signing out`() = runTest {
         val f = Fixture(this, account = true)
         f.start()
@@ -685,7 +719,9 @@ private class Fixture(
     private val scope: TestScope,
     account: Boolean = false,
     savedToken: String? = null,
-    provider: (suspend (Boolean) -> String?)? = if (account) ({ "access" }) else null
+    provider: (suspend (Boolean) -> String?)? = if (account) ({ "access" }) else null,
+    busyDelayMillis: Long = 30_000L,
+    nowMillis: Long = 1_000_000L
 ) {
     val transport = ScriptedTransport()
     val sleeper = ScriptedSleeper()
@@ -693,7 +729,10 @@ private class Fixture(
     val expired = mutableListOf<String>()
     val messages = mutableListOf<ServerMessage>()
     val errors get() = messages.filterIsInstance<ServerMessage.Error>()
-    val client = GameSocketClient("ws://test", store, provider, { code, _ -> expired += code }, sleeper, RetryJitter { 0L }, transport)
+    val client = GameSocketClient(
+        "ws://test", store, provider, { code, _ -> expired += code }, sleeper, RetryJitter { 0L }, transport,
+        serverBusyDelay = RetryJitter { busyDelayMillis }, nowMillis = { nowMillis }
+    )
     lateinit var connection: Job
         private set
     fun start() {

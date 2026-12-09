@@ -40,11 +40,11 @@ export function summarize(samples, seconds) {
 // ---- SCL-01 scale test (scripts/load-test-scale.mjs) ----
 
 const SCALE_LIMITS = { maxPlayers: 10000, maxSteps: 8, maxHoldSeconds: 900, maxRampPerSecond: 500,
-  minSelectIntervalMs: 100, maxSelectIntervalMs: 10000, maxRestSeconds: 300, maxPoolSize: 64, maxServerCpus: 64 };
+  minSelectIntervalMs: 100, maxSelectIntervalMs: 10000, maxRestSeconds: 300, maxPoolSize: 64, maxServerCpus: 64, minServerHeapMb: 256, maxServerHeapMb: 16384 };
 
 export function parseScaleOptions(args) {
   const options = { steps: [200], holdSeconds: 60, rampPerSecond: 50, playingPercent: 60, selectIntervalMs: 500,
-    restSeconds: 8, poolSize: 4, serverCpus: 0, workers: 4, postgresSettings: null, redisSettings: null,
+    restSeconds: 8, poolSize: 4, serverCpus: 0, serverHeapMb: 512, workers: 4, postgresSettings: null, redisSettings: null,
     psql: 'psql', reconnectStorm: false, reconnectJitterMs: 0, jfr: false, label: '', serverDist: null };
   const numeric = { '--hold-seconds': ['holdSeconds', 10, SCALE_LIMITS.maxHoldSeconds],
     '--ramp-per-second': ['rampPerSecond', 1, SCALE_LIMITS.maxRampPerSecond],
@@ -53,6 +53,8 @@ export function parseScaleOptions(args) {
     '--rest-seconds': ['restSeconds', 0, SCALE_LIMITS.maxRestSeconds],
     '--pool-size': ['poolSize', 1, SCALE_LIMITS.maxPoolSize],
     '--server-cpus': ['serverCpus', 0, SCALE_LIMITS.maxServerCpus],
+    // #221: size the heap like a bigger Railway plan (production runs -Xmx512m today).
+    '--server-heap-mb': ['serverHeapMb', SCALE_LIMITS.minServerHeapMb, SCALE_LIMITS.maxServerHeapMb],
     '--workers': ['workers', 1, 16],
     '--reconnect-jitter-ms': ['reconnectJitterMs', 0, 60000] };
   const text = { '--postgres-settings': 'postgresSettings', '--redis-settings': 'redisSettings', '--psql': 'psql', '--label': 'label',

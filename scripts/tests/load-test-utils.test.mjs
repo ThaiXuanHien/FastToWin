@@ -35,12 +35,15 @@ test('scale test refuses targets, unbounded steps and unsafe names', () => {
   for (const args of [['--url', 'https://fasttowin.up.railway.app'], ['--target', 'http://127.0.0.1:8080'],
     ['--steps', '0'], ['--steps', '500,250'], ['--steps', '10001'], ['--steps', '1,2,3,4,5,6,7,8,9'],
     ['--hold-seconds', '5'], ['--ramp-per-second', '501'], ['--select-interval-ms', '50'], ['--steps'],
-    ['--label', 'Prod'], ['--server-dist', '../server'], ['--server-dist', 'C:/prod'], ['--jfr', '--jfr'], ['--pool-size', '65']]) {
+    ['--label', 'Prod'], ['--server-dist', '../server'], ['--server-dist', 'C:/prod'], ['--jfr', '--jfr'], ['--pool-size', '65'],
+    ['--server-heap-mb', '128'], ['--server-heap-mb', '20000']]) {
     assert.throws(() => parseScaleOptions(args), undefined, args.join(' '));
   }
   const parsed = parseScaleOptions(['--steps', '250,500,1000', '--reconnect-storm', '--server-dist', 'master-cfaf5fb7', '--label', 'ramp-1']);
   assert.deepEqual(parsed.steps, [250, 500, 1000]);
   assert.equal(parsed.reconnectStorm, true); assert.equal(parsed.poolSize, 4); assert.equal(parsed.serverDist, 'master-cfaf5fb7');
+  assert.equal(parsed.serverHeapMb, 512);
+  assert.equal(parseScaleOptions(['--server-heap-mb', '1536']).serverHeapMb, 1536);
 });
 
 test('redis settings accept only a loopback container URL', () => {

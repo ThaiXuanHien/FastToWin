@@ -12,6 +12,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class EmailDeliveryBudgetTest {
@@ -20,10 +21,10 @@ class EmailDeliveryBudgetTest {
         val budget = InMemoryEmailDailyBudget()
         val day = LocalDate.of(2026, 11, 16)
 
-        assertTrue(budget.tryReserve(day, 2))
-        assertTrue(budget.tryReserve(day, 2))
-        assertFalse(budget.tryReserve(day, 2))
-        assertTrue(budget.tryReserve(day.plusDays(1), 2))
+        assertEquals(1, budget.tryReserve(day, 2))
+        assertEquals(2, budget.tryReserve(day, 2))
+        assertNull(budget.tryReserve(day, 2))
+        assertEquals(1, budget.tryReserve(day.plusDays(1), 2))
     }
 
     @Test
@@ -41,6 +42,8 @@ class EmailDeliveryBudgetTest {
         val metrics = sender.renderMetrics()
         assertContains(metrics, "fasttowin_auth_emails_total{kind=\"email_verification\",outcome=\"sent\"} 1")
         assertContains(metrics, "fasttowin_auth_emails_total{kind=\"password_reset\",outcome=\"sent\"} 1")
+        // #220: a rejection means the day's allowance is used up.
+        assertContains(metrics, "fasttowin_auth_emails_reserved_today 2")
         assertContains(metrics, "fasttowin_auth_emails_total{kind=\"email_verification\",outcome=\"budget_rejected\"} 1")
         assertContains(metrics, "fasttowin_auth_email_daily_limit 2")
     }
@@ -59,7 +62,7 @@ class EmailDeliveryBudgetTest {
     @Test
     fun `a counter outage does not block delivery`() = runTest {
         val broken = object : EmailDailyBudget {
-            override suspend fun tryReserve(day: LocalDate, limit: Int): Boolean = error("database down")
+            override suspend fun tryReserve(day: LocalDate, limit: Int): Int? = error("database down")
         }
         val delegate = RecordingSender()
         val sender = MeteredAuthEmailSender(delegate, broken, EmailDeliverySettings(1, ZoneOffset.UTC), fixedClock())
