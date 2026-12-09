@@ -1,6 +1,6 @@
 # ADR 0001: Tách khóa của GameEngine để server dùng được nhiều lõi CPU
 
-- **Trạng thái:** Đề xuất, chờ chủ dự án duyệt
+- **Trạng thái:** Đã duyệt 09/12/2026 (chủ dự án). Đang làm bước 0–1.
 - **Ngày:** 09/12/2026
 - **Issue:** #225 (thuộc #15, giai đoạn 1)
 - **Liên quan:** #219 (chốt trận đúng một lần), #221 (trần tiếp nhận, số đo), #222 (chạy nhiều máy)
