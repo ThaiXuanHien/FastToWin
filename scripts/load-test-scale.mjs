@@ -46,7 +46,7 @@ const report = {
   storage: options.postgresSettings ? 'postgresql-isolated-schema' : 'memory',
   redis: options.redisSettings ? 'local-container (rate limit + presence)' : 'none (in-memory rate limit, no presence)',
   hardware: { os: platform(), release: release(), cpu: cpus()[0]?.model, logicalCpus: cpus().length,
-    totalMemoryBytes: totalmem(), node: process.version, jvm: '-Xms64m -Xmx512m (production flags)',
+    totalMemoryBytes: totalmem(), node: process.version, jvm: `-Xms64m -Xmx${options.serverHeapMb}m${options.serverHeapMb === 512 ? ' (production flags)' : ''}`,
     serverCpus: options.serverCpus || 'all', serverDist: options.serverDist || 'server/build/install/server' },
   protocolVersion: PROTOCOL_VERSION, rateLimits: 'production defaults; one synthetic private IP per player via X-Forwarded-For',
   steps: [],
@@ -270,7 +270,7 @@ try {
     ...(redis ? { FASTTOWIN_RATE_LIMIT_STORE: 'redis', FASTTOWIN_RATE_LIMIT_NAMESPACE: redis.namespace,
       FASTTOWIN_RATE_LIMIT_REDIS_URL_FILE: resolve(redis.rateLimitUrlFile), FASTTOWIN_PRESENCE_STORE: 'redis',
       FASTTOWIN_PRESENCE_NAMESPACE: redis.namespace, FASTTOWIN_PRESENCE_REDIS_URL_FILE: resolve(redis.presenceUrlFile) } : {}) };
-  const jvmFlags = ['-Xms64m', '-Xmx512m', '-XX:MaxMetaspaceSize=192m', '-XX:+ExitOnOutOfMemoryError',
+  const jvmFlags = ['-Xms64m', `-Xmx${options.serverHeapMb}m`, '-XX:MaxMetaspaceSize=192m', '-XX:+ExitOnOutOfMemoryError',
     `-Djdk.net.unixdomain.tmpdir=${socketTemp}`,
     ...(options.serverCpus ? [`-XX:ActiveProcessorCount=${options.serverCpus}`] : []),
     ...(options.jfr ? [`-XX:StartFlightRecording=settings=profile`] : [])];

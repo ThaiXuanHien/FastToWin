@@ -258,3 +258,41 @@ java -Djdk.net.unixdomain.tmpdir=<thư mục ngắn> -cp <classpath test> com.hi
 
 `BENCH_KIND` nhận `rate-limit`, `presence-renew`, `presence-read` hoặc `memory`. Benchmark từ chối mọi Redis
 không phải `redis://…@127.0.0.1:<port>` và chỉ in số liệu tổng hợp.
+
+## #221: thêm CPU/RAM có tăng sức chịu không? — 09/12/2026
+
+Cùng máy và cách đo như SCL-01 (máy local, không phải Railway; 60% người chơi đánh theo cặp, chọn số mỗi 500 ms,
+còn lại ngồi sảnh), trên `master` `7ed76580`. "vCPU" ở đây quy ước = 2 CPU logic ghim cho server
+(`--server-cpus`), giống cách SCL-01 coi 4 CPU logic ≈ 2 vCPU production. Heap đặt bằng `--server-heap-mb`
+(tham số mới), pool DB tăng theo cấu hình.
+
+| Cấu hình | Người | Chọn số/giây | p95 / p99 chọn số (ms) | Lỗi | CPU server (trung bình) | Heap max | Khỏe? |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
+| 2 vCPU, heap 512 MB, pool 4 (= prod) | 500 | 206 | 245 / 699 | 0% | 48% | 121 MB | ✅ |
+| | 1.000 | 284 | 959 / 4.235 | 0% | 71% | 165 MB | ❌ |
+| | 1.500 | 184 | 1.343 / 4.494 | 1,3% | 90% | 238 MB | ❌ |
+| 4 vCPU, heap 1,5 GB, pool 10 | 1.000 | 263 | 1.193 / 4.494 | 0% | 87% | 236 MB | ❌ |
+| | 1.500 | 223 | 1.737 / 5.588 | 0,95% | 98% | 335 MB | ❌ |
+| | 2.000 | 189 | 1.291 / 4.676 | 1,3% | 133% | 534 MB | ❌ |
+| | 3.000 | 123 | 1.956 / 11.399 | 2,5% | 194% | 1.099 MB | ❌ |
+| 8 vCPU, heap 3 GB, pool 16 | 1.500 | 301 | 998 / 4.320 | 0,7% | 122% | 393 MB | ❌ |
+| | 2.000 | 284 | 1.102 / 4.320 | 0,5% | 175% | 507 MB | ❌ |
+| | 3.000 | 151 | 998 / 9.168 | 2,1% | 242% | 2.344 MB | ❌ |
+| | 4.000 | 8 | 15.649 / 15.962 | 9,3% | 266% | 2.724 MB | ❌ (đứng) |
+
+CPU server tính theo % một lõi (100% = 1 lõi bận hết).
+
+**Kết luận:**
+- **Thêm CPU gần như không tăng sức chịu.** Thông lượng chọn số dừng ở khoảng 260–300 lượt/giây bất kể 2, 4 hay
+  8 vCPU; ngưỡng khỏe vẫn quanh 500 người. Server 8 vCPU chỉ dùng trung bình 1,2–2,7 lõi: việc xử lý bị xếp
+  hàng tuần tự qua khóa toàn cục `mutex` của `GameEngine` và khóa ghi `persistenceMutex`, nên lõi thêm vào
+  để không.
+- **Bộ nhớ không phải nút thắt ở 2 vCPU**: 1.500 người chỉ dùng 238 MB heap. Heap lớn hơn chỉ làm GC lười hơn
+  (3.000 người: 1,1 GB ở heap 1,5 GB; 2,3 GB ở heap 3 GB).
+- Ở 8 vCPU, máy đo cũng chạy Postgres, Redis và công cụ tạo tải trên 4 CPU logic còn lại, nên số liệu 8 vCPU
+  có thể hơi bi quan; nhưng CPU server không lên cao cho thấy nút thắt nằm trong server.
+- **Hệ quả:** nâng gói Railway lên nhiều vCPU **không** giúp chơi mượt hơn khi đông người. Muốn vượt khoảng
+  500 người đang hoạt động phải sửa code (tách khóa toàn cục theo từng phòng), hoặc chạy nhiều máy (#222).
+  Trước mắt, trần tiếp nhận (#221) là lớp bảo vệ chính.
+- Báo cáo đầy đủ: `.artifacts/load-tests/scale-2026-12-09T01-15-42-101Z-cap-2vcpu`, `...01-21-05-996Z-cap-4vcpu`,
+  `...01-27-33-158Z-cap-8vcpu` (máy local, không commit).
