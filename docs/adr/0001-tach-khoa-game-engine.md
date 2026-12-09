@@ -1,6 +1,6 @@
 # ADR 0001: Tách khóa của GameEngine để server dùng được nhiều lõi CPU
 
-- **Trạng thái:** Đã duyệt 09/12/2026 (chủ dự án). Bước 0–1 xong (PR #232); bước 3 không cần. Bước tiếp theo chờ quyết định (xem cuối).
+- **Trạng thái:** Đã duyệt 09/12/2026 (chủ dự án). Bước 0–1 xong (PR #232, đã lên prod); bước 3 không cần. Hướng A–D ở cuối được thay bằng ADR 0002 sau khi đo ra nút thắt thật.
 - **Ngày:** 09/12/2026
 - **Issue:** #225 (thuộc #15, giai đoạn 1)
 - **Liên quan:** #219 (chốt trận đúng một lần), #221 (trần tiếp nhận, số đo), #222 (chạy nhiều máy)
@@ -220,3 +220,6 @@ Muốn đi tiếp phải giảm **chi phí ghi DB cho mỗi lượt chọn số*
 
 Đề xuất: **chưa làm gì thêm lúc này** (dưới 10 người chơi; trần tiếp nhận #221 đang bảo vệ). Deploy PR này
 vì nó sửa lỗi thật (bắt đầu trận thất bại khi đông). Khi số người cùng lúc tiến gần 300, làm hướng A rồi đo lại.
+
+> **Cập nhật tối 09/12/2026:** đo bản không ghi snapshot phòng thì độ trễ gần như không đổi. Nút thắt thật là
+> cổng khóa nhiệm vụ/đua clan độc quyền trong Postgres, xem **ADR 0002**. Các hướng A–D ở trên không làm.
