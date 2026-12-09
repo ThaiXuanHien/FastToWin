@@ -99,7 +99,8 @@ class PostgresRewardEventSettlementTest {
         }
     }
 
-    @Test fun `engine frozen ranked win credits exact total MATCH reward once`() = runTest {
+    // Real time: room snapshots are written on Dispatchers.IO, and virtual time would expire the settlement timeout.
+    @Test fun `engine frozen ranked win credits exact total MATCH reward once`() = runBlocking {
         database { ds ->
             val identity = PostgresGuestIdentityRepository(ds)
             val host = identity.resolveGuest("event host", null, 1_000)
