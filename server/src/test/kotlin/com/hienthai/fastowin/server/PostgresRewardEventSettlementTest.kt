@@ -13,7 +13,7 @@ import java.util.UUID
 import kotlin.test.*
 
 class PostgresRewardEventSettlementTest {
-    @Test fun `pool two queued publication and busy engine JDBC command release gate before mutex retry`() = runBlocking {
+    @Test fun `pool two queued cancellation and busy engine JDBC command never deadlock a start`() = runBlocking {
         withTimeout(20_000) { database { ds ->
             val now = System.currentTimeMillis()
             val origin = "https://admin.test"
@@ -27,6 +27,7 @@ class PostgresRewardEventSettlementTest {
                 RewardEventDraft("Thưởng", "Reward", "Thưởng", "Reward", "UTC", now - 1, now + 100_000, 2, 2, MatchType.entries.toSet())))
             val publish = RewardEventMutationRequest(draft.version, UUID.randomUUID().toString(), "publish",
                 service.preview(owner, draft.id).previewToken)
+            service.schedule(owner, draft.id, publish)
             val sourceEntered = CompletableDeferred<Unit>(); val releaseSource = CompletableDeferred<Unit>()
             var attempts = 0
             val source = object : EventRewardSource {
@@ -56,7 +57,10 @@ class PostgresRewardEventSettlementTest {
             engine.handle(guest.playerId, ClientMessage.JoinRoom(room, "")); engine.handle(host.playerId, ClientMessage.SetReady(room, true))
             val start = async(Dispatchers.Default) { engine.handle(guest.playerId, ClientMessage.SetReady(room, true)) }
             sourceEntered.await()
-            val writer = async(Dispatchers.IO) { service.schedule(owner, draft.id, publish) }
+            // #225: the start no longer needs the engine lock inside the catalog transaction, so a queued admin
+            // cancellation and an engine command waiting for a pooled connection cannot deadlock it.
+            val writer = async(Dispatchers.IO) { service.cancel(owner, draft.id,
+                RewardEventMutationRequest(2, UUID.randomUUID().toString(), "cancel during start")) }
             while(ds.hikariPoolMXBean.activeConnections != 2) delay(5)
             val profile = async(Dispatchers.Default) { engine.handle(host.playerId, ClientMessage.UpdateFcmToken("test", "en")) }
             profileEntered.await()
@@ -65,9 +69,9 @@ class PostgresRewardEventSettlementTest {
             releaseSource.complete(Unit)
             profile.await(); writer.await()
             val game = start.await().map { it.message }.filterIsInstance<ServerMessage.GameStarted>().single().game
-            assertTrue(attempts >= 2, "Busy engine must release the source transaction before retry")
+            assertEquals(1, attempts, "The catalog is read once; the start never retries for the engine lock")
+            // The start read the catalog before the cancellation committed, so its frozen bonus survives the cancel.
             assertEquals(2, game.eventRewards?.goldMultiplier)
-            service.cancel(owner, draft.id, RewardEventMutationRequest(2, UUID.randomUUID().toString(), "cancel after start"))
             for(n in 1..GAME_NUMBER_COUNT) engine.handle(host.playerId, ClientMessage.SelectNumber(room, n, "pool-$n"))
             assertEquals(2, completed.single().eventRewards.goldMultiplier)
             val history = PostgresPlayerProfileRepository(ds).findByPlayerId(host.playerId)!!.recentMatches.single()

@@ -596,29 +596,28 @@ class GameEngine(
                         .casualRewardedToday(start.playerIds, nowMillis())
                     val rewardCapped = casualRewarded.filterValues { it >= PlayQuotaRules.CASUAL_REWARDED_MATCHES }.keys
                     val lastReward = casualRewarded.filterValues { it == PlayQuotaRules.CASUAL_REWARDED_MATCHES - 1 }.keys
-                    var candidate: StoredActiveRoom? = null
-                    repeat(20) {
-                        if (candidate == null) {
-                            candidate = eventRewardSource.withStartCatalog { catalog ->
-                                if (!mutex.tryLock()) return@withStartCatalog null
-                                try {
-                                    val room = rooms[start.roomId] ?: error("Start room disappeared")
-                                    check(preparedStarts[room.id] === start && room.matchId == start.previousMatchId &&
-                                        room.sequence == start.sequence && room.activePlayerIds() == start.playerIds &&
-                                        start.playerIds.all { sessionsByPlayerId[it]?.isConnected == true }) { "Start admission changed" }
-                                    check(!maintenancePolicy.blocksNewIntent) { "Maintenance admission closed" }
-                                    val detached = room.toStoredRoom().toRoom()
-                                    detached.matchId = start.matchId
-                                    val actualStart = nowMillis()
-                                    detached.startMatch(actualStart, timeAttackMillis, catalog.snapshot(actualStart, room.matchType))
-                                    detached.clanLevels = clanLevels
-                                    detached.rewardCappedPlayerIds = rewardCapped
-                                    detached.lastRewardPlayerIds = lastReward
-                                    detached.toStoredRoom()
-                                } finally { mutex.unlock() }
-                            }
-                            if (candidate == null) delay(10) // event transaction and pooled connection have already closed
-                        }
+                    // #225: copy the room under the engine lock *before* opening the event catalog. The catalog
+                    // transaction then never waits for the engine lock; the old tryLock loop gave up after 20 tries
+                    // under load and failed 15-30% of match starts with MATCH_START_UNAVAILABLE. The admission
+                    // check below (sequence, players, connection, maintenance) brackets the catalog read, so the
+                    // candidate is still built from the exact room state that is published.
+                    val base = mutex.withLock {
+                        val room = rooms[start.roomId] ?: error("Start room disappeared")
+                        check(preparedStarts[room.id] === start && room.matchId == start.previousMatchId &&
+                            room.sequence == start.sequence && room.activePlayerIds() == start.playerIds &&
+                            start.playerIds.all { sessionsByPlayerId[it]?.isConnected == true }) { "Start admission changed" }
+                        check(!maintenancePolicy.blocksNewIntent) { "Maintenance admission closed" }
+                        room.toStoredRoom()
+                    }
+                    val candidate = eventRewardSource.withStartCatalog { catalog ->
+                        val detached = base.toRoom()
+                        detached.matchId = start.matchId
+                        val actualStart = nowMillis()
+                        detached.startMatch(actualStart, timeAttackMillis, catalog.snapshot(actualStart, detached.matchType))
+                        detached.clanLevels = clanLevels
+                        detached.rewardCappedPlayerIds = rewardCapped
+                        detached.lastRewardPlayerIds = lastReward
+                        detached.toStoredRoom()
                     }
                     currentCoroutineContext().ensureActive()
                     mutex.withLock {
@@ -629,7 +628,7 @@ class GameEngine(
                             room.sequence == start.sequence && room.activePlayerIds() == start.playerIds &&
                             start.playerIds.all { sessionsByPlayerId[it]?.isConnected == true } &&
                             !maintenancePolicy.blocksNewIntent) { "Start admission changed" }
-                        start.candidate = candidate ?: error("Engine remained busy")
+                        start.candidate = candidate
                     }
                 }
                 val frozen = checkNotNull(start.candidate)
