@@ -85,7 +85,13 @@ internal class GameSocketClient(
     private val onAccountSessionExpired: ((code: String, fallback: String) -> Unit)? = null,
     retrySleeper: RetrySleeper = RetrySleeper { delay(it) },
     retryJitter: RetryJitter = RetryJitter { 0L },
-    transport: SocketTransport? = null
+    transport: SocketTransport? = null,
+    // #221: how long to wait after the server says it is full. Spread wide so a crowd of
+    // refused players does not come back in the same second.
+    private val serverBusyDelay: RetryJitter = RetryJitter {
+        SERVER_BUSY_RETRY_BASE_MILLIS + kotlin.random.Random.nextLong(SERVER_BUSY_RETRY_SPREAD_MILLIS + 1)
+    },
+    private val nowMillis: () -> Long = { com.hienthai.fastowin.platform.epochMillis() }
 ) {
     private val retrySleeper = retrySleeper
     private val retryJitter = retryJitter
@@ -118,6 +124,9 @@ internal class GameSocketClient(
     private val _updateRequired = MutableStateFlow(false)
     /** True once the server rejected this client's protocol version (APP-02). */
     val updateRequired: StateFlow<Boolean> = _updateRequired.asStateFlow()
+    private val _serverBusyRetryAtMillis = MutableStateFlow<Long?>(null)
+    /** When the server last said it was full (#221): the epoch time of the next automatic retry, else null. */
+    val serverBusyRetryAtMillis: StateFlow<Long?> = _serverBusyRetryAtMillis.asStateFlow()
 
     suspend fun connect(displayName: String) = connectMutex.withLock {
         if (closed.value) return@withLock
@@ -139,6 +148,7 @@ internal class GameSocketClient(
                     _connectionState.value = SocketConnectionState.DISCONNECTED
                 }
                 currentRun.compareAndSet(run, null)
+                _serverBusyRetryAtMillis.value = null
                 run.retryRequests.cancel()
                 run.abandonTransport()
                 run.transportScope.cancel()
@@ -171,11 +181,14 @@ internal class GameSocketClient(
                     _connectionState.value = SocketConnectionState.CONNECTING
                 }
                 AttemptResult.Retry -> {
-                    val delayMillis =
+                    val backoffMillis =
                         (machine.reduce(ReconnectEvent.AttemptFailed) as? ReconnectDecision.RetryAfter)
                             ?.delayMillis ?: break
+                    // A full server named its own, longer wait; it replaces the usual backoff and jitter.
+                    val busyDelayMillis = run.busyRetryDelayMillis.also { run.busyRetryDelayMillis = null }
+                    val delayMillis = busyDelayMillis ?: (backoffMillis + retryJitter.nextMillis())
                     _connectionState.value = SocketConnectionState.RECONNECTING
-                    when (awaitRetry(delayMillis + retryJitter.nextMillis(), run)) {
+                    when (awaitRetry(delayMillis, run)) {
                         BackoffResult.Elapsed -> Unit
                         BackoffResult.ManualRetry -> {
                             machine.reduce(ReconnectEvent.ManualRetry)
@@ -437,6 +450,7 @@ internal class GameSocketClient(
                 resumeRejected = false
                 resumeRetryUsed = false
                 run.accessRefreshUsed = false
+                _serverBusyRetryAtMillis.value = null
                 hasConnected = true
                 run.machine.reduce(ReconnectEvent.Authenticated)
                 _connectionState.value = SocketConnectionState.CONNECTED
@@ -465,6 +479,14 @@ internal class GameSocketClient(
                         terminal(run, mailbox, message.code, message.message)
                         result = AttemptResult.Stop
                     }
+                }
+                // #221: the server is full. Wait the long, spread-out delay, then try again by itself.
+                SERVER_BUSY_CODE -> if (isAttemptCurrent(run, mailbox)) {
+                    val waitMillis = serverBusyDelay.nextMillis()
+                    run.busyRetryDelayMillis = waitMillis
+                    _serverBusyRetryAtMillis.value = nowMillis() + waitMillis
+                    result = AttemptResult.Retry
+                    closeAttempt(mailbox, attempt, run)
                 }
                 "SESSION_EXPIRED", "ACCOUNT_BLOCKED" -> {
                     terminal(run, mailbox, message.code, message.message)
@@ -596,6 +618,7 @@ internal class GameSocketClient(
     private class ConnectRun {
         var forceAccessTokenRefresh = false
         var accessRefreshUsed = false
+        var busyRetryDelayMillis: Long? = null
         val machine = ReconnectStateMachine()
         val retryRequests = Channel<Unit>(Channel.CONFLATED)
         val stopSignal = CompletableDeferred<Unit>()
@@ -644,6 +667,11 @@ internal class GameSocketClient(
         const val HANDSHAKE_TIMEOUT_MILLIS = 10_000L
     }
 }
+
+/** #221: the server's code for "full, try again later". */
+internal const val SERVER_BUSY_CODE = "SERVER_BUSY"
+internal const val SERVER_BUSY_RETRY_BASE_MILLIS = 20_000L
+internal const val SERVER_BUSY_RETRY_SPREAD_MILLIS = 20_000L
 
 internal fun shouldReconnectAfterSocketClose(reason: String?): Boolean = reason != SESSION_REPLACED_CLOSE_REASON
 

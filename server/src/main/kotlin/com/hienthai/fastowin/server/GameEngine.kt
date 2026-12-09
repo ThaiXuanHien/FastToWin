@@ -4543,6 +4543,23 @@ class GameEngine(
         selectionEvents = selectionEvents.toMutableList()
     )
 
+    /**
+     * The player that [resumeToken] resumes on this server, and whether they still hold a room (#221).
+     * A full server keeps admitting them so nobody loses a match or their seat. Read from memory only,
+     * before the access token is checked, so refusing newcomers costs no database work.
+     */
+    suspend fun resumeIdentity(resumeToken: String?): ResumeIdentity? {
+        if (resumeToken.isNullOrBlank()) return null
+        return mutex.withLock {
+            val session = sessionsByPlayerId.values.firstOrNull {
+                it.accountResumeToken == resumeToken || it.resumeToken == resumeToken
+            } ?: return@withLock null
+            ResumeIdentity(session.playerId, holdsRoom = roomFor(session.playerId) != null)
+        }
+    }
+
+    data class ResumeIdentity(val playerId: String, val holdsRoom: Boolean)
+
     /** Whether [playerId] hosts a room that the public lobby lists while that host is connected. */
     suspend fun hostsListedRoom(playerId: String): Boolean = mutex.withLock {
         rooms.values.any { it.hostId == playerId && it.phase == RoomPhase.WAITING && it.guestId == null }

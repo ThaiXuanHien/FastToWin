@@ -556,7 +556,9 @@ internal fun globalErrorMessage(error: ServerMessage.Error, localizedMessage: St
  * INVALID_NAME is the server's fallback when session start fails for any other reason.
  */
 private val SESSION_SETUP_ERROR_CODES = setOf(
-    "AUTH_REQUIRED", "INVALID_NAME", "INVALID_ACCESS_TOKEN", "INVALID_RESUME_TOKEN"
+    "AUTH_REQUIRED", "INVALID_NAME", "INVALID_ACCESS_TOKEN", "INVALID_RESUME_TOKEN",
+    // #221: the server-busy banner explains this one.
+    "SERVER_BUSY"
 )
 
 private val REMATCH_ACTION_ERROR_CODES = REMATCH_CONNECTION_ERROR_CODES + setOf(

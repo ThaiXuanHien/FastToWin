@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.*
@@ -36,7 +37,11 @@ import com.hienthai.fastowin.state.ConnectionStatus
 import com.hienthai.fastowin.ui.theme.ArcadePalette
 import kotlinx.coroutines.delay
 
-enum class RecoveryNoticeKind { CONNECTING, OFFLINE, RESTORED, UNAVAILABLE }
+enum class RecoveryNoticeKind { CONNECTING, OFFLINE, RESTORED, UNAVAILABLE, SERVER_BUSY }
+
+/** Whole seconds left until the automatic retry after a full server (#221), never negative. */
+internal fun serverBusySecondsLeft(retryAtMillis: Long, nowMillis: Long): Long =
+    ((retryAtMillis - nowMillis).coerceAtLeast(0L) + 999L) / 1_000L
 
 /** Pure timing rules, kept separate from Compose so they can be unit tested. */
 internal object RecoveryNoticeTiming {
@@ -60,7 +65,9 @@ fun ConnectionRecoveryNotice(
     onReload: () -> Unit,
     onDismiss: () -> Unit,
     onPractice: (() -> Unit)?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // #221: set while the server is full; the epoch time of the next automatic retry.
+    serverBusyRetryAtMillis: Long? = null
 ) {
     val disconnected = connectionStatus != ConnectionStatus.CONNECTED || serviceReachable == false
     var kind by remember { mutableStateOf<RecoveryNoticeKind?>(null) }
@@ -81,14 +88,17 @@ fun ConnectionRecoveryNotice(
             kind = null
         } else kind = null
     }
-    val shown = kind ?: RecoveryNoticeKind.UNAVAILABLE.takeIf {
+    // A full server is not "offline": say so at once, with the countdown, instead of the usual timeline.
+    val busy = serverBusyRetryAtMillis != null && connectionStatus != ConnectionStatus.CONNECTED && serviceReachable != false
+    val shown = RecoveryNoticeKind.SERVER_BUSY.takeIf { busy } ?: kind ?: RecoveryNoticeKind.UNAVAILABLE.takeIf {
         connectionStatus == ConnectionStatus.CONNECTED && serviceRecoveryAvailable
     } ?: return
     // Trượt lên + hiện dần mỗi khi thẻ xuất hiện.
     val entered = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(Unit) { entered.animateTo(1f, androidx.compose.animation.core.tween(220)) }
     ConnectionRecoveryCard(shown, onReconnect, onReload, onDismiss, onPractice,
-        modifier.graphicsLayer { alpha = entered.value; translationY = (1f - entered.value) * 24.dp.toPx() })
+        modifier.graphicsLayer { alpha = entered.value; translationY = (1f - entered.value) * 24.dp.toPx() },
+        serverBusyRetryAtMillis = serverBusyRetryAtMillis)
 }
 
 /** Thẻ trạng thái kết nối cho một trạng thái cụ thể (dùng cả cho ảnh chụp thiết kế). */
@@ -99,7 +109,9 @@ fun ConnectionRecoveryCard(
     onReload: () -> Unit,
     onDismiss: () -> Unit,
     onPractice: (() -> Unit)?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    serverBusyRetryAtMillis: Long? = null,
+    nowMillis: Long? = null
 ) {
     // Thiết kế "Thanh trạng thái kết nối" (A1, bản 2): thẻ trắng nổi ở đáy màn, ngay trên thanh điều hướng;
     // ô icon màu bên trái (vàng = đang kết nối lại, đỏ = ngoại tuyến, xanh lá = đã kết nối lại,
@@ -109,6 +121,8 @@ fun ConnectionRecoveryCard(
         RecoveryNoticeKind.OFFLINE -> A1Palette.Red2 to Icons.Rounded.WifiOff
         RecoveryNoticeKind.RESTORED -> A1Palette.Green2 to Icons.Rounded.Wifi
         RecoveryNoticeKind.UNAVAILABLE -> A1Palette.Blue2 to Icons.Rounded.Info
+        // Tím = máy chủ đang đông người (#221).
+        RecoveryNoticeKind.SERVER_BUSY -> A1Palette.Purple2 to Icons.Rounded.Groups
     }
     BoxWithConstraints(modifier.widthIn(max = 560.dp).fillMaxWidth()) {
         val narrow = maxWidth < 480.dp // Offline copy plus two actions needs about 480 dp on one line.
@@ -151,13 +165,20 @@ fun ConnectionRecoveryCard(
                             RecoveryNoticeKind.OFFLINE -> TextKey.RecoveryOffline
                             RecoveryNoticeKind.RESTORED -> TextKey.RecoveryRestored
                             RecoveryNoticeKind.UNAVAILABLE -> TextKey.RecoveryUnavailable
+                            RecoveryNoticeKind.SERVER_BUSY -> TextKey.ServerBusyTitle
                         }), style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), fontWeight = FontWeight.ExtraBold, color = A1Palette.Ink)
+                        val busySeconds = if (shown == RecoveryNoticeKind.SERVER_BUSY && serverBusyRetryAtMillis != null) {
+                            val now = rememberClockMillis(serverClock = null, nowMillis = nowMillis, deadlineMillis = serverBusyRetryAtMillis)
+                            serverBusySecondsLeft(serverBusyRetryAtMillis, now)
+                        } else 0L
                         when (shown) {
-                            RecoveryNoticeKind.OFFLINE -> TextKey.RecoveryOfflineHint
-                            RecoveryNoticeKind.CONNECTING -> TextKey.RecoveryConnectingHint
+                            RecoveryNoticeKind.OFFLINE -> localized(TextKey.RecoveryOfflineHint)
+                            RecoveryNoticeKind.CONNECTING -> localized(TextKey.RecoveryConnectingHint)
+                            RecoveryNoticeKind.SERVER_BUSY ->
+                                if (busySeconds > 0) localized(TextKey.ServerBusyRetryIn, "seconds" to busySeconds) else localized(TextKey.ServerBusy)
                             else -> null
                         }?.let { hint ->
-                            Text(localized(hint), style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
+                            Text(hint, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
                                 fontWeight = FontWeight.SemiBold, color = A1Palette.Muted)
                         }
                     }
@@ -197,6 +218,9 @@ private fun NoticeActions(
             ArcadeActionButton(localized(TextKey.Retry), onReconnect, style = ArcadeActionStyle.OUTLINE, compact = true,
                 modifier = Modifier.width(IntrinsicSize.Max).testTag("connection_recovery_action"))
         }
+        RecoveryNoticeKind.SERVER_BUSY ->
+            ArcadeActionButton(localized(TextKey.ServerBusyRetryNow), onReconnect, style = ArcadeActionStyle.OUTLINE, compact = true,
+                modifier = Modifier.width(IntrinsicSize.Max).testTag("connection_recovery_action"))
         RecoveryNoticeKind.UNAVAILABLE -> Row(verticalAlignment = Alignment.CenterVertically) {
             ArcadeActionButton(localized(TextKey.RecoveryReload), onReload, style = ArcadeActionStyle.OUTLINE, compact = true,
                 modifier = Modifier.width(IntrinsicSize.Max).testTag("connection_recovery_action"))

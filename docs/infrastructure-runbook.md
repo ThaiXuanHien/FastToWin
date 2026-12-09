@@ -154,6 +154,8 @@ Endpoint `/metrics` (định dạng Prometheus) đã có các chỉ số dưới
 | Bị chặn vì quá nhiều kết nối | `increase(fasttowin_websocket_connection_limit_rejected_total[5m]) > 50` | SEC-09 |
 | Rate limit tăng đột biến | `rate(fasttowin_websocket_rate_limited_total[5m])` gấp 5 lần mức bình thường | SEC-01/02 |
 | RAM | `fasttowin_jvm_memory_used_bytes / fasttowin_jvm_memory_max_bytes > 0.85` trong 10 phút | – |
+| Server đầy, người mới phải chờ | `increase(fasttowin_admission_busy_rejected_total[5m]) > 0` | #221 |
+| Sắp chạm trần người chơi | `fasttowin_connected_players / fasttowin_admission_max_players > 0.8` trong 10 phút (chỉ khi trần khác 0) | #221 |
 
 ## EML-01 – Nâng gói Brevo
 
@@ -166,6 +168,29 @@ Khi số thư mỗi ngày vượt khoảng 240 (theo dõi `fasttowin_auth_emails
 - Railway → service **server** → đặt `RAILWAY_DEPLOYMENT_DRAINING_SECONDS=20`, lớn hơn `FASTTOWIN_DRAIN_SECONDS`. Nếu không, Railway sẽ dừng hẳn tiến trình trước khi server kịp đóng dần các kết nối.
 - Đặt *healthcheck path* của service server là `/ready` để Railway chỉ chuyển traffic sang bản deploy mới khi bản đó đã sẵn sàng.
 - Lưu ý: trận đang chơi vẫn nằm trong RAM của instance cũ, nên trận chưa xong có thể bị ảnh hưởng khi deploy. Hãy deploy vào giờ ít người chơi hoặc dùng chế độ bảo trì drain, cho tới khi làm SCL-07.
+
+## #221 – Giới hạn tiếp nhận khi đông người (chống sập khi viral)
+
+Server có hai lớp giới hạn, đều đặt bằng biến môi trường trên service `server`. Đổi biến xong Railway khởi động lại server vài giây; **không cần cập nhật app**.
+
+| Biến | Ý nghĩa | Mặc định | Đề xuất prod hiện tại (2 vCPU, heap 512 MB) |
+| --- | --- | --- | --- |
+| `FASTTOWIN_ADMISSION_MAX_PLAYERS` | Trần mềm: số người đã đăng nhập. Vượt trần thì người **mới** nhận `SERVER_BUSY` và chờ. Người đang có phòng/trận, hoặc kết nối lại khi kết nối cũ còn giữ chỗ, luôn được vào. | `0` (tắt) | `1200` |
+| `FASTTOWIN_WS_MAX_TOTAL` | Trần cứng: tổng số socket đang mở (SEC-09). Phải lớn hơn trần mềm để người quay lại còn socket. | `20000` | `2000` |
+
+Vì sao 1200: đo tải ngày 18/11/2026 (`docs/load-testing.md`), 3.000 kết nối đã dùng 467/512 MiB heap; khoảng 500 người chơi liên tục là ngưỡng p95 dưới 250 ms. Phần lớn người online đứng ở Home nên tốn ít hơn người đang chơi. Trần 1200 chừa khoảng trống bộ nhớ để server không sập. Khi đo lại ở 4 và 8 vCPU sẽ cập nhật bảng này.
+
+Khi bị chặn:
+- **App từ bản có #221:** thẻ tím "Máy chủ đang đông người", đếm ngược và tự thử lại sau 20–40 giây (ngẫu nhiên để không dồn cùng lúc), có nút "Thử ngay".
+- **App cũ:** hiện lỗi kết nối chung, tự thử lại theo nhịp 1, 2, 4, 8 rồi mỗi 5 giây. Vẫn được chặn đúng ở server.
+
+Khi cảnh báo "Server đầy" bắn:
+1. Xem `fasttowin_connected_players`, CPU và heap trên Railway.
+2. Nếu CPU/heap còn dư: tăng `FASTTOWIN_ADMISSION_MAX_PLAYERS` (và `FASTTOWIN_WS_MAX_TOTAL`).
+3. Nếu đã gần hết: nâng vCPU/RAM và heap (`-Xmx`) theo bảng ở #221, rồi tăng trần tương ứng.
+4. Mọi thay đổi trên prod cần chủ dự án duyệt.
+
+Chỉ số: `fasttowin_connected_players`, `fasttowin_admission_max_players`, `fasttowin_admission_busy_rejected_total`.
 
 ## SCL-04 – Pool kết nối database
 
