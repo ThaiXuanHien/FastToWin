@@ -175,19 +175,21 @@ Server có hai lớp giới hạn, đều đặt bằng biến môi trường tr
 
 | Biến | Ý nghĩa | Mặc định | Đề xuất prod hiện tại (2 vCPU, heap 512 MB) |
 | --- | --- | --- | --- |
-| `FASTTOWIN_ADMISSION_MAX_PLAYERS` | Trần mềm: số người đã đăng nhập. Vượt trần thì người **mới** nhận `SERVER_BUSY` và chờ. Người đang có phòng/trận, hoặc kết nối lại khi kết nối cũ còn giữ chỗ, luôn được vào. | `0` (tắt) | `1200` |
-| `FASTTOWIN_WS_MAX_TOTAL` | Trần cứng: tổng số socket đang mở (SEC-09). Phải lớn hơn trần mềm để người quay lại còn socket. | `20000` | `2000` |
+| `FASTTOWIN_ADMISSION_MAX_PLAYERS` | Trần mềm: số người đã đăng nhập. Vượt trần thì người **mới** nhận `SERVER_BUSY` và chờ. Người đang có phòng/trận, hoặc kết nối lại khi kết nối cũ còn giữ chỗ, luôn được vào. | `0` (tắt) | `800` |
+| `FASTTOWIN_WS_MAX_TOTAL` | Trần cứng: tổng số socket đang mở (SEC-09). Phải lớn hơn trần mềm để người quay lại còn socket. | `20000` | `1500` |
 
-Vì sao 1200: đo tải ngày 18/11/2026 (`docs/load-testing.md`), 3.000 kết nối đã dùng 467/512 MiB heap; khoảng 500 người chơi liên tục là ngưỡng p95 dưới 250 ms. Phần lớn người online đứng ở Home nên tốn ít hơn người đang chơi. Trần 1200 chừa khoảng trống bộ nhớ để server không sập. Khi đo lại ở 4 và 8 vCPU sẽ cập nhật bảng này.
+Vì sao 800: đo ngày 09/12/2026 (`docs/load-testing.md`, mục #221), cấu hình giống prod khỏe ở 500 người (p95 chọn số 245 ms), tới 1.000 người p95 lên khoảng 1 giây nhưng chưa lỗi, 1.500 người bắt đầu lỗi 1,3%. Heap không phải nút thắt (1.500 người chỉ dùng 238 MB). Trần 800 giữ trận còn chơi được mà vẫn nhận nhiều người nhất có thể.
+
+**Nâng vCPU/RAM không tăng sức chịu**: cùng phép đo ở 4 và 8 vCPU, thông lượng vẫn dừng ở khoảng 260–300 lượt chọn/giây, vì xử lý trận bị xếp hàng qua khóa toàn cục trong `GameEngine`. Muốn vượt ngưỡng này phải sửa code hoặc chạy nhiều máy (#222).
 
 Khi bị chặn:
 - **App từ bản có #221:** thẻ tím "Máy chủ đang đông người", đếm ngược và tự thử lại sau 20–40 giây (ngẫu nhiên để không dồn cùng lúc), có nút "Thử ngay".
 - **App cũ:** hiện lỗi kết nối chung, tự thử lại theo nhịp 1, 2, 4, 8 rồi mỗi 5 giây. Vẫn được chặn đúng ở server.
 
 Khi cảnh báo "Server đầy" bắn:
-1. Xem `fasttowin_connected_players`, CPU và heap trên Railway.
-2. Nếu CPU/heap còn dư: tăng `FASTTOWIN_ADMISSION_MAX_PLAYERS` (và `FASTTOWIN_WS_MAX_TOTAL`).
-3. Nếu đã gần hết: nâng vCPU/RAM và heap (`-Xmx`) theo bảng ở #221, rồi tăng trần tương ứng.
+1. Xem `fasttowin_connected_players`, p95 chọn số và CPU trên Railway.
+2. Nếu trận vẫn mượt (p95 dưới khoảng 300 ms): có thể tăng dần `FASTTOWIN_ADMISSION_MAX_PLAYERS` (và `FASTTOWIN_WS_MAX_TOTAL`), mỗi lần khoảng 100–200.
+3. **Không** nâng vCPU với hy vọng chịu thêm người: số đo cho thấy không có tác dụng. Nếu server đầy thường xuyên, đó là lúc làm việc tách khóa toàn cục của `GameEngine` hoặc #222.
 4. Mọi thay đổi trên prod cần chủ dự án duyệt.
 
 Chỉ số: `fasttowin_connected_players`, `fasttowin_admission_max_players`, `fasttowin_admission_busy_rejected_total`.
