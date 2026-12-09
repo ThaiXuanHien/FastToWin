@@ -17,8 +17,11 @@ class EmailDailyLimitReachedException : RuntimeException("Daily email allowance 
 
 /** Counts emails per calendar day across every server replica. */
 interface EmailDailyBudget {
-    /** Reserves one email for [day]; false once [limit] emails were already reserved. */
-    suspend fun tryReserve(day: LocalDate, limit: Int): Boolean
+    /**
+     * Reserves one email for [day] and returns how many are now reserved that day, or null once
+     * [limit] emails were already reserved. The count feeds the near-limit alert (#220).
+     */
+    suspend fun tryReserve(day: LocalDate, limit: Int): Int?
 }
 
 class InMemoryEmailDailyBudget : EmailDailyBudget {
@@ -26,19 +29,19 @@ class InMemoryEmailDailyBudget : EmailDailyBudget {
     private var day: LocalDate? = null
     private var reserved = 0
 
-    override suspend fun tryReserve(day: LocalDate, limit: Int): Boolean = mutex.withLock {
+    override suspend fun tryReserve(day: LocalDate, limit: Int): Int? = mutex.withLock {
         if (this.day != day) {
             this.day = day
             reserved = 0
         }
-        if (reserved >= limit) return@withLock false
+        if (reserved >= limit) return@withLock null
         reserved++
-        true
+        reserved
     }
 }
 
 class PostgresEmailDailyBudget(private val dataSource: DataSource) : EmailDailyBudget {
-    override suspend fun tryReserve(day: LocalDate, limit: Int): Boolean = withContext(Dispatchers.IO) {
+    override suspend fun tryReserve(day: LocalDate, limit: Int): Int? = withContext(Dispatchers.IO) {
         dataSource.connection.use { connection ->
             // The conditional upsert is atomic, so concurrent replicas can never overshoot the limit.
             connection.prepareStatement(
@@ -51,7 +54,7 @@ class PostgresEmailDailyBudget(private val dataSource: DataSource) : EmailDailyB
             ).use { statement ->
                 statement.setObject(1, day)
                 statement.setInt(2, limit)
-                statement.executeQuery().use { it.next() }
+                statement.executeQuery().use { rows -> if (rows.next()) rows.getInt(1) else null }
             }
         }
     }
@@ -88,6 +91,8 @@ class MeteredAuthEmailSender internal constructor(
     override val isConfigured: Boolean get() = delegate.isConfigured
 
     private val outcomes = AtomicLongArray(EmailKind.entries.size * EmailOutcome.entries.size)
+    // Last known reservations for the current day across replicas (#220); refreshed on every reserve.
+    @Volatile private var reservedToday: Pair<LocalDate, Int>? = null
 
     override suspend fun sendPasswordReset(recipient: String, resetToken: String, language: AppLanguage) =
         deliver(EmailKind.PASSWORD_RESET) { delegate.sendPasswordReset(recipient, resetToken, language) }
@@ -97,8 +102,11 @@ class MeteredAuthEmailSender internal constructor(
 
     private suspend fun deliver(kind: EmailKind, send: suspend () -> Unit) {
         if (settings.dailyLimit > 0) {
+            val day = today()
             val reserved = try {
-                budget.tryReserve(LocalDate.now(clock.withZone(settings.zone)), settings.dailyLimit)
+                budget.tryReserve(day, settings.dailyLimit).also { count ->
+                    reservedToday = day to (count ?: settings.dailyLimit)
+                } != null
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -138,7 +146,13 @@ class MeteredAuthEmailSender internal constructor(
         append("# HELP fasttowin_auth_email_daily_limit Daily account email allowance (0 means no cap).\n")
         append("# TYPE fasttowin_auth_email_daily_limit gauge\n")
         append("fasttowin_auth_email_daily_limit ").append(settings.dailyLimit).append('\n')
+        append("# HELP fasttowin_auth_emails_reserved_today Account emails reserved today against the daily allowance.\n")
+        append("# TYPE fasttowin_auth_emails_reserved_today gauge\n")
+        val known = reservedToday?.takeIf { it.first == today() }?.second ?: 0
+        append("fasttowin_auth_emails_reserved_today ").append(known).append('\n')
     }
+
+    private fun today(): LocalDate = LocalDate.now(clock.withZone(settings.zone))
 
     private enum class EmailKind(val label: String) {
         PASSWORD_RESET("password_reset"),

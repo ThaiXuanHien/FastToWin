@@ -64,3 +64,21 @@ test('renderer produces the fixed bounded allowlist pipeline and no credentials'
  for(const name of names) assert.equal(removePattern.test(name),name!=='fasttowin_redis_monitor_collection_errors_total');
  assert.doesNotMatch(config,/insecure_skip_verify|discovery\.|prometheus\.exporter|otelcol|loki\.|pyroscope|sys\.env|password =|bearer_token =|external_labels/);
 });
+test('server metrics (#220) are opt-in, private-only and allowlisted by name and label', async()=>{
+ const {renderAlloy,serverMetricNames,serverMetricLabels}=await api();
+ const redisOnly=renderAlloy(input);
+ assert.equal(renderAlloy({...input,serverAddress:undefined}),redisOnly);
+ assert.ok(!redisOnly.includes('prometheus.scrape "server"'));
+ const config=renderAlloy({...input,serverAddress:'server.railway.internal:8080'});
+ assert.equal((config.match(/prometheus\.scrape "/g)||[]).length,2);
+ assert.equal((config.match(/follow_redirects = false/g)||[]).length,3);
+ assert.equal((config.match(/proxy_from_environment = false/g)||[]).length,3);
+ assert.ok(config.includes('metrics_path = "/internal/metrics"'));
+ assert.ok(config.includes('replacement = "fasttowin-server"'));
+ assert.ok(config.includes(`regex = "${serverMetricNames.join('|')}"`));
+ assert.ok(config.includes(`regex = "${serverMetricLabels.join('|')}"`));
+ assert.ok(Object.isFrozen(serverMetricNames)&&Object.isFrozen(serverMetricLabels));
+ for(const name of ['fasttowin_admission_busy_rejected_total','fasttowin_match_settlement_failures_total','fasttowin_auth_emails_reserved_today'])assert.ok(serverMetricNames.includes(name),name);
+ for(const serverAddress of ['','https://MARKER:8080','public.example.com:8080','8.8.8.8:8080','server:8080','server.railway.internal:8080\nMARKER'])
+  assert.throws(()=>renderAlloy({...input,serverAddress}),e=>e.message==='Invalid server target'&&!e.message.includes('MARKER'),serverAddress);
+});

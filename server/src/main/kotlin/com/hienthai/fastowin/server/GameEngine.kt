@@ -189,6 +189,9 @@ class GameEngine(
     private val matchmakingSweepMutex = Mutex()
     private val sessionsByPlayerId = mutableMapOf<String, GuestSession>()
     private val rooms = mutableMapOf<String, Room>()
+    // #220: settlement attempts that did not finish; the room keeps its result and retries.
+    private val settlementFailures = java.util.concurrent.atomic.AtomicLong()
+    private val settlementTimeouts = java.util.concurrent.atomic.AtomicLong()
     private val pendingReconnectResultsByPlayerId = mutableMapOf<String, PendingReconnectResult>()
     private val pendingAccountTokensByPlayerId = mutableMapOf<String, PendingAccountToken>()
     private val roomInvitations = mutableMapOf<String, RoomInvitationRecord>()
@@ -2804,6 +2807,7 @@ class GameEngine(
             deliveries
         }
         } catch (_: kotlinx.coroutines.TimeoutCancellationException) {
+            settlementTimeouts.incrementAndGet()
             // This attempt owns its timeout; keep the durable payload and the runtime retry worker alive.
             emptyList()
         } finally {
@@ -2819,6 +2823,7 @@ class GameEngine(
         }
         val saved = runCatching { matchResultRepository.save(completed) }
             .onFailure { error ->
+                settlementFailures.incrementAndGet()
                 System.err.println("Could not persist match ${completed.matchId}: ${error.message}")
             }
             .isSuccess
@@ -4559,6 +4564,16 @@ class GameEngine(
     }
 
     data class ResumeIdentity(val playerId: String, val holdsRoom: Boolean)
+
+    /** Match settlement health for alerts (#220). Counters reset when the server restarts. */
+    fun renderSettlementMetrics(): String = buildString {
+        append("# HELP fasttowin_match_settlement_failures_total Match results that could not be saved (retried later).\n")
+        append("# TYPE fasttowin_match_settlement_failures_total counter\n")
+        append("fasttowin_match_settlement_failures_total ").append(settlementFailures.get()).append('\n')
+        append("# HELP fasttowin_match_settlement_timeouts_total Match settlements that exceeded their time limit (retried later).\n")
+        append("# TYPE fasttowin_match_settlement_timeouts_total counter\n")
+        append("fasttowin_match_settlement_timeouts_total ").append(settlementTimeouts.get()).append('\n')
+    }
 
     /** Whether [playerId] hosts a room that the public lobby lists while that host is connected. */
     suspend fun hostsListedRoom(playerId: String): Boolean = mutex.withLock {

@@ -157,6 +157,44 @@ Endpoint `/metrics` (định dạng Prometheus) đã có các chỉ số dưới
 | Server đầy, người mới phải chờ | `increase(fasttowin_admission_busy_rejected_total[5m]) > 0` | #221 |
 | Sắp chạm trần người chơi | `fasttowin_connected_players / fasttowin_admission_max_players > 0.8` trong 10 phút (chỉ khi trần khác 0) | #221 |
 
+## #220 – Cảnh báo server game trên Grafana Cloud
+
+Grafana Cloud stack `orangetruck1313` (gói Free). Thông báo gửi về **support.fasttowin@gmail.com**.
+
+**Đường đi của số liệu:**
+- Service `metrics-sender` (Grafana Alloy, mạng nội bộ Railway) đọc `server.railway.internal:8080/internal/metrics` mỗi 30 giây.
+- Nó chỉ gửi các số liệu có tên trong `serverMetricNames` (`deploy/monitoring/redis-monitor-cloud/prepare.mjs`), với job `fasttowin-server`, và không mang nhãn nào nhận diện được người chơi.
+- Bật bằng biến `FASTTOWIN_SERVER_METRICS_SCRAPE_ADDRESS=server.railway.internal:8080` trên `metrics-sender`. Bỏ trống thì chỉ gửi số liệu Redis như trước.
+- Thêm khoảng 30 chuỗi số liệu, nằm xa trong hạn mức 10.000 chuỗi của gói Free.
+
+**Luật cảnh báo:** `deploy/monitoring/server-alerts.yml`
+
+| Cảnh báo | Khi nào | Mức |
+| --- | --- | --- |
+| Không đọc được số liệu server | 3 phút không lấy được `/internal/metrics` | critical |
+| Server đầy | Có người mới bị báo "Máy chủ đang đông" (#221) | warning |
+| Sắp chạm trần tiếp nhận | Trên 80% `FASTTOWIN_ADMISSION_MAX_PLAYERS` trong 10 phút | warning |
+| Chạm trần tổng kết nối | Bị từ chối vì `FASTTOWIN_WS_MAX_TOTAL` | warning |
+| Lưu kết quả trận lỗi | Có lần lưu thất bại hoặc quá thời gian trong 15 phút | critical |
+| Heap cao | Trên 85% trong 10 phút | warning |
+| DB pool chờ | Hơn 5 luồng chờ kết nối DB trong 5 phút | warning |
+| Email gần chạm trần ngày | Đã dùng ≥ 80% `FASTTOWIN_EMAIL_DAILY_LIMIT` | warning |
+| Đã chạm trần email | Có email bị từ chối vì hết hạn mức ngày | critical |
+| Email gửi lỗi | Hơn 3 email lỗi trong 15 phút | warning |
+
+CPU và chi phí không có trong `/internal/metrics`. Hai thứ này theo dõi bằng cảnh báo usage của Railway (SEC-11).
+
+**Cài đặt (chủ dự án duyệt, làm một lần):**
+1. Deploy lại `metrics-sender` từ `deploy/monitoring/redis-monitor-cloud/Dockerfile.sender`, sau khi đặt `FASTTOWIN_SERVER_METRICS_SCRAPE_ADDRESS=server.railway.internal:8080`. Kiểm tra trong Grafana › Explore: `up{job="fasttowin-server"}` bằng 1.
+2. Grafana › Alerting › Contact points: tạo contact point email tên `FastToWin support` gửi tới support.fasttowin@gmail.com, đặt làm mặc định trong Notification policies.
+3. Grafana › Alerting › Alert rules: tạo các luật theo `server-alerts.yml` (data source Prometheus của stack, folder `FastToWin`, nhóm `fasttowin-server`, đánh giá mỗi 1 phút).
+4. Thử: tạm đặt một luật với điều kiện luôn đúng, xác nhận email về hộp thư support, rồi xóa luật thử.
+
+**Khi email gần chạm trần ngày (Resend):**
+1. Nếu do đăng ký thật tăng (không phải spam), nâng Resend lên Pro ($20/tháng, không giới hạn theo ngày).
+2. Tăng `FASTTOWIN_EMAIL_DAILY_LIMIT` trên service `server`, ví dụ `1500`. Vẫn giữ biến này làm phanh chống spam.
+3. Server khởi động lại vài giây. Không cần cập nhật app.
+
 ## EML-01 – Nâng gói Brevo
 
 Khi số thư mỗi ngày vượt khoảng 240 (theo dõi `fasttowin_auth_emails_total`), hoặc trước khi mở đăng ký công khai: nâng lên Brevo Starter, rồi đặt `FASTTOWIN_EMAIL_DAILY_LIMIT` bằng khoảng 80% hạn mức mới, hoặc `0` nếu gói không còn trần theo ngày.
