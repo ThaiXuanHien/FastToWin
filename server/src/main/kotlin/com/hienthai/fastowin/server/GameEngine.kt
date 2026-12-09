@@ -182,7 +182,8 @@ class GameEngine(
         }
     }
 
-    private val mutex = Mutex()
+    // Lock order (ADR 0001): persistenceMutex (either mode) -> mutex. Never call the database while holding mutex.
+    private val mutex = TimedMutex(LockTimer("engine"))
     private val backgroundScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
     private val restorationMutex = Mutex()
     private val persistenceMutex = PersistenceLock()
@@ -583,7 +584,9 @@ class GameEngine(
                 persistRoom(start.roomId)
                 return quotaRejectedDeliveries(start.playerIds, consumption) + listOfNotNull(rejected)
             }
-            val deliveries = persistenceMutex.withLock {
+            // ADR 0001 step 1: a start writes only its own room. Maintenance and tournaments, which write many
+            // rooms, still take the exclusive lock and so still wait for this section to finish.
+            val deliveries = persistenceMutex.withRoom(start.roomId) {
                 if (start.candidate == null) {
                     // Freeze clan eligibility during start admission before the event catalog read.
                     // Later roster/level changes and retries use the durable candidate unchanged.
@@ -2790,7 +2793,9 @@ class GameEngine(
             roomId?.let { persistRoom(it) }
             if (!persistCompletedMatch(completed)) return@withTimeout emptyList()
             val deliveries = advanceTournamentAfterMatch(completed.matchId)
-            persistenceMutex.withLock {
+            // ADR 0001 step 1: only this room's writes are ordered against the final save; multi-room work
+            // (maintenance, tournaments) still takes the exclusive lock, which waits for this section.
+            persistenceMutex.withRoom(roomId ?: completed.matchId) {
                 val remaining = mutex.withLock {
                     rooms.values.firstOrNull { it.matchId == completed.matchId }?.let {
                         it.id to if (it.id in pendingRoomRemovals || it.activePlayerIds().isEmpty()) null else it.toStoredRoom().copy(pendingCompletedMatch = null)
@@ -4277,7 +4282,15 @@ class GameEngine(
     private fun supportsTournamentReward(playerId: String): Boolean =
         (sessionsByPlayerId[playerId]?.protocolVersion ?: 0) >= TOURNAMENT_REWARD_PROTOCOL_VERSION
 
-    private suspend fun advanceTournamentAfterMatch(matchId: String): List<Delivery> = persistenceMutex.withLock {
+    private suspend fun advanceTournamentAfterMatch(matchId: String): List<Delivery> {
+        // ADR 0001 step 1: an ordinary match never touches tournament state, so it must not stall every room
+        // write behind the exclusive lock. A room's tournament id is fixed when the room is created.
+        val ordinaryMatch = mutex.withLock { rooms.values.firstOrNull { it.matchId == matchId }?.let { it.tournamentId == null } == true }
+        if (ordinaryMatch) return emptyList()
+        return advanceTournamentAfterMatchLocked(matchId)
+    }
+
+    private suspend fun advanceTournamentAfterMatchLocked(matchId: String): List<Delivery> = persistenceMutex.withLock {
         val stage = mutex.withLock {
             val room = rooms.values.firstOrNull { it.matchId == matchId }
                 ?: error("Accepted result room missing before progression acknowledgment")
@@ -4566,6 +4579,8 @@ class GameEngine(
     data class ResumeIdentity(val playerId: String, val holdsRoom: Boolean)
 
     /** Match settlement health for alerts (#220). Counters reset when the server restarts. */
+    internal val lockTimers: List<LockTimer> get() = listOf(mutex.timer) + persistenceMutex.timers
+
     fun renderSettlementMetrics(): String = buildString {
         append("# HELP fasttowin_match_settlement_failures_total Match results that could not be saved (retried later).\n")
         append("# TYPE fasttowin_match_settlement_failures_total counter\n")
@@ -4573,6 +4588,7 @@ class GameEngine(
         append("# HELP fasttowin_match_settlement_timeouts_total Match settlements that exceeded their time limit (retried later).\n")
         append("# TYPE fasttowin_match_settlement_timeouts_total counter\n")
         append("fasttowin_match_settlement_timeouts_total ").append(settlementTimeouts.get()).append('\n')
+        append(renderLockMetrics(lockTimers))
     }
 
     /** Whether [playerId] hosts a room that the public lobby lists while that host is connected. */
