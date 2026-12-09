@@ -19,6 +19,32 @@ export const metricNames = Object.freeze([
   'up',
 ]);
 
+// #220: game-server metrics shipped for alerting. Only these names leave the private network,
+// with only the labels below; nothing identifies a player.
+export const serverMetricNames = Object.freeze([
+  'fasttowin_uptime_seconds',
+  'fasttowin_websocket_connections',
+  'fasttowin_websocket_connections_total',
+  'fasttowin_authenticated_sessions_total',
+  'fasttowin_websocket_rate_limited_total',
+  'fasttowin_websocket_invalid_messages_total',
+  'fasttowin_websocket_connection_limit_rejected_total',
+  'fasttowin_jvm_memory_used_bytes',
+  'fasttowin_jvm_memory_max_bytes',
+  'fasttowin_db_pool_connections',
+  'fasttowin_db_pool_pending_threads',
+  'fasttowin_auth_emails_total',
+  'fasttowin_auth_email_daily_limit',
+  'fasttowin_auth_emails_reserved_today',
+  'fasttowin_connected_players',
+  'fasttowin_admission_max_players',
+  'fasttowin_admission_busy_rejected_total',
+  'fasttowin_match_settlement_failures_total',
+  'fasttowin_match_settlement_timeouts_total',
+  'up',
+]);
+export const serverMetricLabels = Object.freeze(['__name__', 'job', 'instance', 'kind', 'outcome', 'scope', 'state']);
+
 export function validateDestination(input) {
   try {
     const {url, expectedHost, tenantId} = input;
@@ -57,6 +83,8 @@ function privateTarget(address) {
 export function renderAlloy(input) {
   const destination = validateDestination(input);
   if (!privateTarget(input.collectorAddress)) throw new Error('Invalid collector target');
+  // Optional (#220): absent keeps the Redis-only pipeline byte-for-byte.
+  if (input.serverAddress !== undefined && !privateTarget(input.serverAddress)) throw new Error('Invalid server target');
   const errorName = 'fasttowin_redis_monitor_collection_errors_total';
   const others = metricNames.filter(name => name !== errorName).join('|');
   return `// Prepared locally; secrets are runtime files only.
@@ -103,7 +131,7 @@ prometheus.relabel "redis_monitor" {
   }
 }
 
-prometheus.remote_write "grafana" {
+${input.serverAddress === undefined ? '' : renderServerScrape(input.serverAddress)}prometheus.remote_write "grafana" {
   endpoint {
     url = "${destination.url}"
     remote_timeout = "10s"
@@ -133,5 +161,42 @@ prometheus.remote_write "grafana" {
     max_keepalive_time = "2h"
   }
 }
+`;
+}
+
+function renderServerScrape(address) {
+  return `prometheus.scrape "server" {
+  targets = [{ "__address__" = "${address}" }]
+  metrics_path = "/internal/metrics"
+  scrape_interval = "30s"
+  scrape_timeout = "5s"
+  follow_redirects = false
+  proxy_from_environment = false
+  honor_labels = false
+  honor_timestamps = true
+  forward_to = [prometheus.relabel.server.receiver]
+}
+
+prometheus.relabel "server" {
+  forward_to = [prometheus.remote_write.grafana.receiver]
+  rule {
+    source_labels = ["__name__"]
+    regex = "${serverMetricNames.join('|')}"
+    action = "keep"
+  }
+  rule {
+    target_label = "job"
+    replacement = "fasttowin-server"
+  }
+  rule {
+    target_label = "instance"
+    replacement = "server-primary"
+  }
+  rule {
+    regex = "${serverMetricLabels.join('|')}"
+    action = "labelkeep"
+  }
+}
+
 `;
 }

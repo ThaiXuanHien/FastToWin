@@ -487,7 +487,8 @@ fun Application.gameModule(
                 metrics.render() + ((rateLimiter as? com.hienthai.fastowin.server.ratelimit.RateLimitRuntime)?.renderMetrics() ?: "") +
                     presenceStore?.renderMetrics().orEmpty() +
                     (authEmailSender as? MeteredAuthEmailSender)?.renderMetrics().orEmpty() +
-                    connectionLimiter.renderMetrics() + admissionLimiter.renderMetrics(connections.size) + extraMetrics(),
+                    connectionLimiter.renderMetrics() + admissionLimiter.renderMetrics(connections.size) +
+                    engine.renderSettlementMetrics() + extraMetrics(),
                 ContentType.parse("text/plain; version=0.0.4; charset=utf-8")
             )
         }
