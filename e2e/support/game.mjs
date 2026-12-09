@@ -314,12 +314,12 @@ export async function click(page, locator, { allowDisabled = false } = {}) {
         // a transient position can otherwise target unrelated canvas content.
         await page.waitForTimeout(150);
         const stableBounds = await readBounds();
+        // Hero CTAs "breathe" (scale 1 → 1.035). Compose then shifts the semantics box a few
+        // pixels each frame (CI trace: x 9–16 px at a constant 398 px width), so an exact match
+        // almost never holds. Scrolling or a layout change still moves it far more than this.
         const isStable = stableBounds &&
           stableBounds.width > 0 && stableBounds.height > 0 &&
-          Math.abs(stableBounds.x - bounds.x) <= 1 &&
-          Math.abs(stableBounds.y - bounds.y) <= 1 &&
-          Math.abs(stableBounds.width - bounds.width) <= 1 &&
-          Math.abs(stableBounds.height - bounds.height) <= 1;
+          sameSpot(stableBounds, bounds);
         if (!isStable) continue;
         const dialog = await page.locator(MODAL_SELECTOR).evaluateAll(nodes => nodes.map(node => {
           const box = node.getBoundingClientRect();
@@ -339,7 +339,9 @@ export async function click(page, locator, { allowDisabled = false } = {}) {
           const y = box.y + box.height / 2;
           const current = {
             point: { x, y },
-            moved: ['x', 'y', 'width', 'height'].some(key => Math.abs(box[key] - stableBounds[key]) > 1),
+            // Same tolerance as sameSpot (the page cannot import it): 2.5% of the size, at least 1 px.
+            moved: Math.abs(x - (stableBounds.x + stableBounds.width / 2)) > Math.max(1, 0.025 * Math.max(box.width, stableBounds.width)) ||
+              Math.abs(y - (stableBounds.y + stableBounds.height / 2)) > Math.max(1, 0.025 * Math.max(box.height, stableBounds.height)),
             enabled: !node.matches(':disabled') && !node.closest('[aria-disabled="true"]'),
           };
           let top = dialog?.y ?? 0;
@@ -406,6 +408,17 @@ export async function click(page, locator, { allowDisabled = false } = {}) {
     if (unchanged) searchDirection *= -1;
   }
   throw new Error('UI element could not be brought into the viewport.');
+}
+
+/**
+ * True when two reads of an element point at the same spot: centres within 2.5% of its size
+ * (at least 1 px). Wide enough for a "breathing" hero button, far below any scroll step.
+ */
+export function sameSpot(a, b) {
+  const toleranceX = Math.max(1, 0.025 * Math.max(a.width, b.width));
+  const toleranceY = Math.max(1, 0.025 * Math.max(a.height, b.height));
+  return Math.abs(a.x + a.width / 2 - (b.x + b.width / 2)) <= toleranceX &&
+    Math.abs(a.y + a.height / 2 - (b.y + b.height / 2)) <= toleranceY;
 }
 
 export async function fill(page, locator, text, nativeLabel = null) {
