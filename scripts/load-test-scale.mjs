@@ -227,6 +227,18 @@ function resourceSummary(name) {
     presenceWriteFailuresDelta: delta('fasttowin_presence_redis_failures_total{operation="write"}'),
     wsRateLimitedDelta: delta('fasttowin_websocket_rate_limited_total'),
     wsLimitRejectedDelta: delta('fasttowin_websocket_connection_limit_rejected_total'),
+    // #225: average coroutines waiting on / holding each engine lock (seconds of wait per second of wall time).
+    locks: (() => {
+      const timed = window.filter(s => s.metrics);
+      const seconds = timed.length > 1 ? timed.at(-1).t - timed[0].t : 0;
+      if (seconds <= 0) return null;
+      const rate = name => { const d = delta(name); return d === null ? null : Math.round(d / seconds * 100) / 100; };
+      return Object.fromEntries(['engine', 'persistence_exclusive', 'persistence_room'].map(lock => [lock, {
+        waitingAvg: rate(`fasttowin_lock_wait_seconds_total{lock="${lock}"}`),
+        heldAvg: rate(`fasttowin_lock_hold_seconds_total{lock="${lock}"}`),
+        acquisitionsPerSecond: rate(`fasttowin_lock_acquisitions_total{lock="${lock}"}`),
+      }]));
+    })(),
     samples: window.length,
   };
 }

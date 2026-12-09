@@ -1,6 +1,6 @@
 # ADR 0001: Tách khóa của GameEngine để server dùng được nhiều lõi CPU
 
-- **Trạng thái:** Đã duyệt 09/12/2026 (chủ dự án). Đang làm bước 0–1.
+- **Trạng thái:** Đã duyệt 09/12/2026 (chủ dự án). Bước 0–1 xong (PR #232); bước 3 không cần. Bước tiếp theo chờ quyết định (xem cuối).
 - **Ngày:** 09/12/2026
 - **Issue:** #225 (thuộc #15, giai đoạn 1)
 - **Liên quan:** #219 (chốt trận đúng một lần), #221 (trần tiếp nhận, số đo), #222 (chạy nhiều máy)
@@ -186,3 +186,37 @@ Chỉ làm nếu sau bước 2 vẫn chưa đạt mục tiêu và bước 0 cho 
 - **Xấu:** quy tắc khóa phức tạp hơn. Người sửa engine sau này phải theo thứ tự khóa ở trên; sẽ ghi quy tắc
   này thành chú thích ngay cạnh khai báo `mutex` và `persistenceMutex`.
 - Nếu bước 1–2 đã đạt mục tiêu thì bước 3 không làm; ADR này sẽ được cập nhật trạng thái tương ứng.
+
+## Kết quả bước 0–1 (09/12/2026)
+
+Số đo đầy đủ ở `docs/load-testing.md`, mục "#225". Tóm tắt:
+
+1. **Giả thuyết đúng một nửa.** Khóa ghi độc quyền đúng là nơi hàng trăm lượt đứng chờ, và bước 1 xóa được
+   hàng chờ này. Nhưng khóa bộ nhớ chung (`mutex`) **không** phải nút thắt: nó chỉ bận 2–22% thời gian.
+2. **Hai lỗi lộ ra nhờ bộ đếm, sửa luôn trong cùng PR:**
+   - Bắt đầu trận chỉ `tryLock` khóa engine 20 lần rồi bỏ cuộc. Khi đông người, tới 46% lượt bắt đầu trận
+     thất bại. Nay sao chép phòng dưới khóa trước khi mở catalog sự kiện, không cần khóa engine bên trong.
+   - `PostgresActiveRoomRepository` gọi JDBC thẳng trên luồng request. Khi pool DB đầy, các luồng xử lý bị
+     chặn và mọi phòng đứng theo. Nay chạy trên `Dispatchers.IO`, như mọi kho Postgres khác.
+3. **Kết quả:** ở 2.000 người (4 vCPU), thông lượng 224 → 455 lượt chọn/giây. Không còn trận nào lỗi khi bắt
+   đầu, và lỗi chung từ 1% về 0%. Ở cấu hình production (2 vCPU, pool 4), 1.500 người: lỗi bắt đầu trận
+   46% → 0%, lỗi chung 1,2% → 0%.
+4. **Chưa đạt mục tiêu ≥ 1.000 người khỏe:** p95 chọn số vẫn 1–3 giây ở 1.000–2.000 người. Nút thắt bây giờ là
+   **Postgres**: mỗi lượt chọn số ghi lại toàn bộ snapshot phòng dạng `jsonb`. Postgres dùng hết CPU và pool
+   luôn đầy.
+5. **Bước 3 (khóa từng phòng) không cần làm**, vì khóa engine không còn ai chờ. Bước 2 (rút ngắn khóa trên
+   đường chọn số) cũng sẽ cho rất ít lợi ích, nên tạm để lại.
+
+### Bước tiếp theo (chờ chủ dự án chọn)
+
+Muốn đi tiếp phải giảm **chi phí ghi DB cho mỗi lượt chọn số**. Các hướng, xếp từ an toàn nhất:
+
+| Hướng | Mất dữ liệu khi sập? | Công | Ghi chú |
+| --- | --- | --- | --- |
+| A. Snapshot nhỏ hơn / lưu dạng text thay vì `jsonb` | Không | 1–2 ngày + migration | Postgres không phải parse `jsonb` mỗi lượt. Phải đổi truy vấn phục hồi quota (`state_json->>'matchId'`) sang cột riêng. |
+| B. Chỉ ghi phần thay đổi (bảng lượt chọn, append) | Không | 3–5 ngày | Ghi một dòng nhỏ mỗi lượt; snapshot đầy đủ chỉ khi đổi trạng thái phòng. Phục hồi phải ghép lại. |
+| C. Gộp ghi trễ vài trăm ms | Có thể mất vài lượt chọn đã xác nhận | 1–2 ngày | Đã nêu ở SCL-01; chưa được chọn. |
+| D. Postgres mạnh hơn | Không | 0 code | Tốn tiền; chỉ đẩy ngưỡng lên một mức. |
+
+Đề xuất: **chưa làm gì thêm lúc này** (dưới 10 người chơi; trần tiếp nhận #221 đang bảo vệ). Deploy PR này
+vì nó sửa lỗi thật (bắt đầu trận thất bại khi đông). Khi số người cùng lúc tiến gần 300, làm hướng A rồi đo lại.

@@ -6,6 +6,8 @@ import com.hienthai.fastowin.protocol.ProtocolJson
 import com.hienthai.fastowin.protocol.RoomPhase
 import com.hienthai.fastowin.protocol.ServerMessage
 import com.zaxxer.hikari.HikariDataSource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -98,10 +100,14 @@ class InMemoryActiveRoomRepository : ActiveRoomRepository {
     }
 }
 
+/**
+ * Blocking JDBC runs on [Dispatchers.IO] (#225). A snapshot is written after every selection; on the caller's
+ * thread, a full connection pool parked the request threads themselves and stalled every room on the server.
+ */
 class PostgresActiveRoomRepository(
     private val dataSource: HikariDataSource
 ) : ActiveRoomRepository {
-    override suspend fun loadAll(): List<StoredActiveRoom> = dataSource.connection.use { connection ->
+    override suspend fun loadAll(): List<StoredActiveRoom> = withContext(Dispatchers.IO) { dataSource.connection.use { connection ->
         connection.prepareStatement(
             "SELECT state_json::text FROM active_room_snapshots ORDER BY updated_at, room_id"
         ).use { statement ->
@@ -113,9 +119,10 @@ class PostgresActiveRoomRepository(
                 }
             }
         }
-    }
+    } }
 
-    override suspend fun save(room: StoredActiveRoom) {
+    override suspend fun save(room: StoredActiveRoom) = withContext(Dispatchers.IO) {
+        val json = ProtocolJson.encodeToString(room)
         dataSource.connection.use { connection ->
             connection.prepareStatement(
                 """
@@ -127,18 +134,20 @@ class PostgresActiveRoomRepository(
                 """.trimIndent()
             ).use { statement ->
                 statement.setObject(1, UUID.fromString(room.roomId))
-                statement.setString(2, ProtocolJson.encodeToString(room))
+                statement.setString(2, json)
                 statement.executeUpdate()
             }
         }
+        Unit
     }
 
-    override suspend fun delete(roomId: String) {
+    override suspend fun delete(roomId: String) = withContext(Dispatchers.IO) {
         dataSource.connection.use { connection ->
             connection.prepareStatement("DELETE FROM active_room_snapshots WHERE room_id = ?").use { statement ->
                 statement.setObject(1, UUID.fromString(roomId))
                 statement.executeUpdate()
             }
         }
+        Unit
     }
 }

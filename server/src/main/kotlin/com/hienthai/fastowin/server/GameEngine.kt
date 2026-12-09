@@ -182,7 +182,8 @@ class GameEngine(
         }
     }
 
-    private val mutex = Mutex()
+    // Lock order (ADR 0001): persistenceMutex (either mode) -> mutex. Never call the database while holding mutex.
+    private val mutex = TimedMutex(LockTimer("engine"))
     private val backgroundScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
     private val restorationMutex = Mutex()
     private val persistenceMutex = PersistenceLock()
@@ -583,7 +584,9 @@ class GameEngine(
                 persistRoom(start.roomId)
                 return quotaRejectedDeliveries(start.playerIds, consumption) + listOfNotNull(rejected)
             }
-            val deliveries = persistenceMutex.withLock {
+            // ADR 0001 step 1: a start writes only its own room. Maintenance and tournaments, which write many
+            // rooms, still take the exclusive lock and so still wait for this section to finish.
+            val deliveries = persistenceMutex.withRoom(start.roomId) {
                 if (start.candidate == null) {
                     // Freeze clan eligibility during start admission before the event catalog read.
                     // Later roster/level changes and retries use the durable candidate unchanged.
@@ -593,29 +596,28 @@ class GameEngine(
                         .casualRewardedToday(start.playerIds, nowMillis())
                     val rewardCapped = casualRewarded.filterValues { it >= PlayQuotaRules.CASUAL_REWARDED_MATCHES }.keys
                     val lastReward = casualRewarded.filterValues { it == PlayQuotaRules.CASUAL_REWARDED_MATCHES - 1 }.keys
-                    var candidate: StoredActiveRoom? = null
-                    repeat(20) {
-                        if (candidate == null) {
-                            candidate = eventRewardSource.withStartCatalog { catalog ->
-                                if (!mutex.tryLock()) return@withStartCatalog null
-                                try {
-                                    val room = rooms[start.roomId] ?: error("Start room disappeared")
-                                    check(preparedStarts[room.id] === start && room.matchId == start.previousMatchId &&
-                                        room.sequence == start.sequence && room.activePlayerIds() == start.playerIds &&
-                                        start.playerIds.all { sessionsByPlayerId[it]?.isConnected == true }) { "Start admission changed" }
-                                    check(!maintenancePolicy.blocksNewIntent) { "Maintenance admission closed" }
-                                    val detached = room.toStoredRoom().toRoom()
-                                    detached.matchId = start.matchId
-                                    val actualStart = nowMillis()
-                                    detached.startMatch(actualStart, timeAttackMillis, catalog.snapshot(actualStart, room.matchType))
-                                    detached.clanLevels = clanLevels
-                                    detached.rewardCappedPlayerIds = rewardCapped
-                                    detached.lastRewardPlayerIds = lastReward
-                                    detached.toStoredRoom()
-                                } finally { mutex.unlock() }
-                            }
-                            if (candidate == null) delay(10) // event transaction and pooled connection have already closed
-                        }
+                    // #225: copy the room under the engine lock *before* opening the event catalog. The catalog
+                    // transaction then never waits for the engine lock; the old tryLock loop gave up after 20 tries
+                    // under load and failed 15-30% of match starts with MATCH_START_UNAVAILABLE. The admission
+                    // check below (sequence, players, connection, maintenance) brackets the catalog read, so the
+                    // candidate is still built from the exact room state that is published.
+                    val base = mutex.withLock {
+                        val room = rooms[start.roomId] ?: error("Start room disappeared")
+                        check(preparedStarts[room.id] === start && room.matchId == start.previousMatchId &&
+                            room.sequence == start.sequence && room.activePlayerIds() == start.playerIds &&
+                            start.playerIds.all { sessionsByPlayerId[it]?.isConnected == true }) { "Start admission changed" }
+                        check(!maintenancePolicy.blocksNewIntent) { "Maintenance admission closed" }
+                        room.toStoredRoom()
+                    }
+                    val candidate = eventRewardSource.withStartCatalog { catalog ->
+                        val detached = base.toRoom()
+                        detached.matchId = start.matchId
+                        val actualStart = nowMillis()
+                        detached.startMatch(actualStart, timeAttackMillis, catalog.snapshot(actualStart, detached.matchType))
+                        detached.clanLevels = clanLevels
+                        detached.rewardCappedPlayerIds = rewardCapped
+                        detached.lastRewardPlayerIds = lastReward
+                        detached.toStoredRoom()
                     }
                     currentCoroutineContext().ensureActive()
                     mutex.withLock {
@@ -626,7 +628,7 @@ class GameEngine(
                             room.sequence == start.sequence && room.activePlayerIds() == start.playerIds &&
                             start.playerIds.all { sessionsByPlayerId[it]?.isConnected == true } &&
                             !maintenancePolicy.blocksNewIntent) { "Start admission changed" }
-                        start.candidate = candidate ?: error("Engine remained busy")
+                        start.candidate = candidate
                     }
                 }
                 val frozen = checkNotNull(start.candidate)
@@ -2790,7 +2792,9 @@ class GameEngine(
             roomId?.let { persistRoom(it) }
             if (!persistCompletedMatch(completed)) return@withTimeout emptyList()
             val deliveries = advanceTournamentAfterMatch(completed.matchId)
-            persistenceMutex.withLock {
+            // ADR 0001 step 1: only this room's writes are ordered against the final save; multi-room work
+            // (maintenance, tournaments) still takes the exclusive lock, which waits for this section.
+            persistenceMutex.withRoom(roomId ?: completed.matchId) {
                 val remaining = mutex.withLock {
                     rooms.values.firstOrNull { it.matchId == completed.matchId }?.let {
                         it.id to if (it.id in pendingRoomRemovals || it.activePlayerIds().isEmpty()) null else it.toStoredRoom().copy(pendingCompletedMatch = null)
@@ -4277,7 +4281,15 @@ class GameEngine(
     private fun supportsTournamentReward(playerId: String): Boolean =
         (sessionsByPlayerId[playerId]?.protocolVersion ?: 0) >= TOURNAMENT_REWARD_PROTOCOL_VERSION
 
-    private suspend fun advanceTournamentAfterMatch(matchId: String): List<Delivery> = persistenceMutex.withLock {
+    private suspend fun advanceTournamentAfterMatch(matchId: String): List<Delivery> {
+        // ADR 0001 step 1: an ordinary match never touches tournament state, so it must not stall every room
+        // write behind the exclusive lock. A room's tournament id is fixed when the room is created.
+        val ordinaryMatch = mutex.withLock { rooms.values.firstOrNull { it.matchId == matchId }?.let { it.tournamentId == null } == true }
+        if (ordinaryMatch) return emptyList()
+        return advanceTournamentAfterMatchLocked(matchId)
+    }
+
+    private suspend fun advanceTournamentAfterMatchLocked(matchId: String): List<Delivery> = persistenceMutex.withLock {
         val stage = mutex.withLock {
             val room = rooms.values.firstOrNull { it.matchId == matchId }
                 ?: error("Accepted result room missing before progression acknowledgment")
@@ -4566,6 +4578,8 @@ class GameEngine(
     data class ResumeIdentity(val playerId: String, val holdsRoom: Boolean)
 
     /** Match settlement health for alerts (#220). Counters reset when the server restarts. */
+    internal val lockTimers: List<LockTimer> get() = listOf(mutex.timer) + persistenceMutex.timers
+
     fun renderSettlementMetrics(): String = buildString {
         append("# HELP fasttowin_match_settlement_failures_total Match results that could not be saved (retried later).\n")
         append("# TYPE fasttowin_match_settlement_failures_total counter\n")
@@ -4573,6 +4587,7 @@ class GameEngine(
         append("# HELP fasttowin_match_settlement_timeouts_total Match settlements that exceeded their time limit (retried later).\n")
         append("# TYPE fasttowin_match_settlement_timeouts_total counter\n")
         append("fasttowin_match_settlement_timeouts_total ").append(settlementTimeouts.get()).append('\n')
+        append(renderLockMetrics(lockTimers))
     }
 
     /** Whether [playerId] hosts a room that the public lobby lists while that host is connected. */
