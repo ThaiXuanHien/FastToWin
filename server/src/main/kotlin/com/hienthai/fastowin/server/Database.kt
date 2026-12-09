@@ -116,7 +116,7 @@ class DatabaseRuntime private constructor(
                     connection.autoCommit = false
                     try {
                         val missions = com.hienthai.fastowin.server.missions.JdbcMissionStore(connection)
-                        missions.lock(); missions.migrateLegacy(); connection.commit()
+                        missions.lock(exclusive = true); missions.migrateLegacy(); connection.commit()
                     } catch (error: Throwable) { connection.rollback(); throw error }
                 }
                 return DatabaseRuntime(

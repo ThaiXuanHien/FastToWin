@@ -34,7 +34,7 @@ class PostgresClanRepository(
 
             try {
                 connection.autoCommit = false
-                JdbcClanRaceStore(connection).apply { lock(); setTime(nowMillis()) }
+                JdbcClanRaceStore(connection).apply { lock(exclusive = true); setTime(nowMillis()) } // membership change (ADR 0002)
                 connection.prepareStatement("SELECT 1 FROM users WHERE id = ? FOR UPDATE").use {
                     it.setObject(1, ownerUuid)
                     it.executeQuery().use { result ->
@@ -220,7 +220,7 @@ class PostgresClanRepository(
         dataSource.connection.use { connection ->
             try {
                 connection.autoCommit = false
-                JdbcClanRaceStore(connection).apply { lock(); setTime(nowMillis()) }
+                JdbcClanRaceStore(connection).apply { lock(exclusive = true); setTime(nowMillis()) } // membership change (ADR 0002)
                 val clanUuid = UUID.fromString(clanId)
                 val ownerUuid = UUID.fromString(ownerId)
                 val userUuid = UUID.fromString(userId)
@@ -336,7 +336,7 @@ class PostgresClanRepository(
         dataSource.connection.use { connection ->
             try {
                 connection.autoCommit = false
-                JdbcClanRaceStore(connection).apply { lock(); setTime(nowMillis()) }
+                JdbcClanRaceStore(connection).apply { lock(exclusive = true); setTime(nowMillis()) } // membership change (ADR 0002)
                 val userUuid = UUID.fromString(userId)
 
                 // Discover the clan first, then lock every departure in the same
@@ -626,7 +626,7 @@ class PostgresClanRepository(
     }
 
     override suspend fun kickMember(clanId: String, currentUserId: String, targetUserId: String): Boolean = try {
-        PostgresClanRaceRepository(dataSource).transaction {
+        PostgresClanRaceRepository(dataSource).transaction(exclusive = true) { // membership change (ADR 0002)
             setTime(nowMillis())
             update("DELETE FROM clan_members WHERE clan_id=? AND user_id=?",uuid(clanId),uuid(targetUserId))>0
         }

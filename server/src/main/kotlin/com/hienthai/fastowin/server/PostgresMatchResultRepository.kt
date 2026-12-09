@@ -18,11 +18,19 @@ import kotlin.math.pow
 class PostgresMatchResultRepository(
     private val dataSource: DataSource
 ) : MatchResultRepository {
+    /**
+     * One transaction per match. The race/mission gate is shared (ADR 0002), so results of different matches are
+     * saved in parallel; a rare deadlock between them is retried in full (`insertMatch` keeps a retry idempotent).
+     */
     override suspend fun save(match: CompletedMatch): Unit = withContext(Dispatchers.IO) {
+        RaceMissionGate.retryOnConflict { saveOnce(match) }
+    }
+
+    private fun saveOnce(match: CompletedMatch) {
         dataSource.connection.use { connection ->
             connection.autoCommit = false
-            JdbcMissionStore(connection).lock()
             try {
+                JdbcMissionStore(connection).lock()
                 if (insertMatch(connection, match)) {
                     insertPlayers(connection, match)
                     insertEvents(connection, match)
@@ -431,7 +439,8 @@ class PostgresMatchResultRepository(
     private fun updateMissions(connection: Connection, match: CompletedMatch) {
         val metricsByPlayer = calculateSelectionMetrics(match)
         val store = JdbcMissionStore(connection)
-        for (player in match.players) {
+        // Clan mission rows are locked in clan_id order in every match, so two matches cannot wait on each other.
+        for (player in playersByClan(connection, match)) {
             val metrics = metricsByPlayer[player.playerId] ?: SelectionMetrics()
             store.record(MissionProgressEvent("match:${match.matchId}",player.playerId,match.endedAtMillis,
                 matchType=match.matchType,played=true,won=player.outcome==MatchOutcome.WIN,
@@ -462,8 +471,9 @@ class PostgresMatchResultRepository(
 
     private fun updateClanTrophies(connection: Connection, match: CompletedMatch) {
         if (match.matchType != MatchType.RANKED) return
-        
-        for (player in match.players) {
+
+        // Same clan_id order as updateMissions; within one clan the original player order is kept.
+        for (player in playersByClan(connection, match)) {
             val isWinner = player.outcome == MatchOutcome.WIN
             val isDraw = player.outcome == MatchOutcome.DRAW
             
@@ -494,6 +504,15 @@ class PostgresMatchResultRepository(
 
             }
         }
+    }
+
+    /** Players sorted by their clan id (no clan first); stable, so a clan's own players keep match order. */
+    private fun playersByClan(connection: Connection, match: CompletedMatch): List<CompletedMatchPlayer> {
+        val clans = connection.prepareStatement("SELECT user_id, clan_id FROM clan_members WHERE user_id = ANY(?)").use { statement ->
+            statement.setArray(1, connection.createArrayOf("uuid", match.players.map { UUID.fromString(it.playerId) }.toTypedArray()))
+            statement.executeQuery().use { rows -> buildMap { while (rows.next()) put(rows.getString(1), rows.getString(2)) } }
+        }
+        return match.players.sortedBy { clans[it.playerId] ?: "" }
     }
 
     private companion object {

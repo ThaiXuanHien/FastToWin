@@ -1,6 +1,6 @@
 # ADR 0002: Cổng nhiệm vụ và đua clan dùng chung, chỉ độc quyền khi cần
 
-- **Trạng thái:** Đề xuất, chờ chủ dự án duyệt.
+- **Trạng thái:** Đã duyệt 09/12/2026 (chủ dự án).
 - **Ngày:** 09/12/2026
 - **Issue:** #225 (thuộc #15). Thay cho "Bước tiếp theo" (hướng A–D) ở cuối ADR 0001.
 - **Liên quan:** ADR 0001, #219 (chốt trận đúng một lần), #221 (trần tiếp nhận)
@@ -68,7 +68,9 @@ Mình lấy mẫu `pg_stat_activity` ở 1.000 người: **965/1.123** mẫu là
    - `plan()` chèn `mission_periods` không có `ON CONFLICT`. Hai người mở nhiệm vụ đầu kỳ cùng lúc thì một
      giao dịch lỗi khóa chính.
    - `projectPersonal()` ghi `user_missions.progress` bằng giá trị đọc từ trước. Nếu trận, quảng cáo và điểm
-     danh của cùng một người chạy song song, tiến độ có thể bị ghi lùi.
+     danh của cùng một người chạy song song, tiến độ có thể bị ghi lùi. (Khi làm, test cho thấy đường `record()`
+     hiện tại vẫn an toàn: `ensure()` chèn bản nhiệm vụ bằng `ON CONFLICT` trước khi đọc, nên giao dịch sau
+     phải chờ giao dịch trước. Vẫn sửa để không phụ thuộc vào thứ tự ngầm này.)
    - `migrateClan()` ghi đè tiến độ nhiệm vụ clan cũ bằng `quest_progress` đã đọc trước. Nếu có người cộng
      tiến độ xen giữa thì mất phần cộng đó (chỉ với dữ liệu clan quest cũ).
    - `legacyDefinition()` tạo định nghĩa nhiệm vụ cũ khi chưa có. Hai giao dịch cùng lúc có thể tạo trùng.

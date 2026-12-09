@@ -4588,6 +4588,7 @@ class GameEngine(
         append("# TYPE fasttowin_match_settlement_timeouts_total counter\n")
         append("fasttowin_match_settlement_timeouts_total ").append(settlementTimeouts.get()).append('\n')
         append(renderLockMetrics(lockTimers))
+        append(RaceMissionGate.renderMetrics())
     }
 
     /** Whether [playerId] hosts a room that the public lobby lists while that host is connected. */

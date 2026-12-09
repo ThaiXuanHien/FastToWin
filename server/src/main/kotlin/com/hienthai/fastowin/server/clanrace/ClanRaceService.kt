@@ -13,7 +13,7 @@ import java.util.UUID
 
 data class ClanRaceAdminContext(val token:String?,val csrfToken:String?,val origin:String?)
 class ClanRaceService(private val repository:PostgresClanRaceRepository?,private val admins:AdminService?=null,private val nowMillis:()->Long=System::currentTimeMillis) {
-    private suspend fun <T> storage(admin:Boolean=false,block:JdbcClanRaceStore.()->T):T=try { (repository?:unavailable()).transaction(admin,block) } catch(e:CancellationException) { throw e } catch(_:SQLException) { unavailable() }
+    private suspend fun <T> storage(admin:Boolean=false,block:JdbcClanRaceStore.()->T):T=try { (repository?:unavailable()).transaction(admin,block=block) } catch(e:CancellationException) { throw e } catch(_:SQLException) { unavailable() }
     private fun JdbcClanRaceStore.authorize(ctx:ClanRaceAdminContext,mutation:Boolean=false,owner:Boolean=false):AdminIdentity {
         val service=admins?:unavailable()
         if(mutation) service.requireOrigin(ctx.origin) else ctx.origin?.let(service::requireOrigin)

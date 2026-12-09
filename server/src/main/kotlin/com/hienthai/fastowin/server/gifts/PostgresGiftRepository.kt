@@ -21,8 +21,8 @@ class PostgresGiftRepository(private val source: DataSource) : GiftRepository {
                 connection.autoCommit = false
                 try {
                     if (admin) connection.createStatement().use { it.execute("SELECT pg_advisory_xact_lock(7421092187349)") }
-                    // Shared race/mission gate precedes campaign, recipient, user and wallet row locks.
-                    connection.createStatement().use { it.execute("SELECT pg_advisory_xact_lock(7421092187355)") }
+                    // Race/mission gate precedes campaign, recipient, user and wallet row locks (ADR 0002).
+                    com.hienthai.fastowin.server.RaceMissionGate.take(connection, exclusive = admin)
                     val result = JdbcGiftTransaction(connection).block()
                     connection.commit(); result
                 } catch (error: Throwable) { connection.rollback(); throw error }
