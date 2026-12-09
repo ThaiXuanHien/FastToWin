@@ -122,6 +122,7 @@ fun Application.gameModule(
     humanVerifier: TurnstileVerifier = DisabledTurnstileVerifier,
     trustProxyHeaders: Boolean = false,
     connectionLimiter: WebSocketConnectionLimiter = WebSocketConnectionLimiter(),
+    admissionLimiter: PlayerAdmissionLimiter = PlayerAdmissionLimiter(),
     serverDrain: ServerDrain = ServerDrain(),
     extraMetrics: () -> String = { "" },
     seasonLifecycleRepository: SeasonLifecycleRepository = NoOpSeasonLifecycleRepository,
@@ -486,7 +487,7 @@ fun Application.gameModule(
                 metrics.render() + ((rateLimiter as? com.hienthai.fastowin.server.ratelimit.RateLimitRuntime)?.renderMetrics() ?: "") +
                     presenceStore?.renderMetrics().orEmpty() +
                     (authEmailSender as? MeteredAuthEmailSender)?.renderMetrics().orEmpty() +
-                    connectionLimiter.renderMetrics() + extraMetrics(),
+                    connectionLimiter.renderMetrics() + admissionLimiter.renderMetrics(connections.size) + extraMetrics(),
                 ContentType.parse("text/plain; version=0.0.4; charset=utf-8")
             )
         }
@@ -890,6 +891,24 @@ fun Application.gameModule(
                                 structuredServerError("PROTOCOL_MISMATCH", legacyFallback("Phiên bản ứng dụng không tương thích."))
                             ))
                             continue
+                        }
+
+                        // #221: a full server asks newcomers to wait; players returning to a room always get in.
+                        val resumeToken = when (message) {
+                            is ClientMessage.ConnectGuest -> message.resumeToken
+                            is ClientMessage.ConnectAccount -> message.resumeToken
+                        }
+                        if (admissionLimiter.maxPlayers > 0 && !admissionLimiter.admits(
+                                connections.size,
+                                returningPlayer = connections.size >= admissionLimiter.maxPlayers &&
+                                    engine.resumeIdentity(resumeToken)?.let { it.holdsRoom || connections.containsKey(it.playerId) } == true
+                            )
+                        ) {
+                            send(ProtocolJson.encodeToString<ServerMessage>(
+                                structuredServerError("SERVER_BUSY", legacyFallback("Máy chủ đang đông người. Ứng dụng sẽ tự thử lại."))
+                            ))
+                            close(CloseReason(CloseReason.Codes.TRY_AGAIN_LATER, SERVER_BUSY_CLOSE_REASON))
+                            break
                         }
 
                         val connectLimit = try {

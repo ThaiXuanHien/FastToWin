@@ -501,12 +501,17 @@ private fun GameContent(
     val currentOnHomeReady by rememberUpdatedState(onHomeReady)
     LaunchedEffect(controller) {
         // Home sẵn sàng khi đã có hồ sơ (hoặc kết nối dừng hẳn), rồi chờ thêm hai khung để Home vẽ xong dưới splash.
-        controller.uiState.first { it.profile != null || it.connectionStatus == com.hienthai.fastowin.state.ConnectionStatus.TERMINAL }
+        // A full server (#221) also ends the wait: the busy banner then explains the empty Home.
+        kotlinx.coroutines.flow.combine(controller.uiState, controller.serverBusyRetryAtMillis) { state, busyRetryAt ->
+            state.profile != null || state.connectionStatus == com.hienthai.fastowin.state.ConnectionStatus.TERMINAL || busyRetryAt != null
+        }.first { it }
         androidx.compose.runtime.withFrameNanos { }
         androidx.compose.runtime.withFrameNanos { }
         currentOnHomeReady()
     }
     val updateRequired by controller.updateRequired.collectAsState()
+    // #221: when the server is full, the connection notice says so and counts down to the next retry.
+    val serverBusyRetryAt by controller.serverBusyRetryAtMillis.collectAsState()
     if (updateRequired) {
         // APP-02: blocks the online UI until the player installs a compatible build.
         val updateUriHandler = androidx.compose.ui.platform.LocalUriHandler.current
@@ -2898,6 +2903,7 @@ private fun GameContent(
                             connectionStatus = state.connectionStatus,
                             serviceRecoveryAvailable = state.serviceRecoveryAvailable,
                             serviceReachable = serviceReachable,
+                            serverBusyRetryAtMillis = serverBusyRetryAt,
                             onReconnect = { controller.retryConnection(); onRetryService() },
                             onReload = controller::retryServiceReads,
                             onDismiss = controller::dismissServiceRecovery,

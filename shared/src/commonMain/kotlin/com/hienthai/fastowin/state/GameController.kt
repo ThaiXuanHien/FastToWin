@@ -114,6 +114,8 @@ class GameController private constructor(
     private val scope = controllerScope ?: CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     /** APP-02: the server no longer accepts this app version. */
     val updateRequired: StateFlow<Boolean> get() = socket.updateRequired
+    /** #221: epoch time of the next automatic retry while the server is full, else null. */
+    val serverBusyRetryAtMillis: StateFlow<Long?> get() = socket.serverBusyRetryAtMillis
 
     val ugc = UgcController { socket.sendMessage(it) }
     private val termsApi = com.hienthai.fastowin.data.network.ContentTermsApiClient(serverUrl)

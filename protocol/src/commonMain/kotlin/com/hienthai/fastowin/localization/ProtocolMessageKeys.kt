@@ -11,6 +11,7 @@ fun protocolTextKeyForCode(code: String): TextKey? = when (code) {
     "INVALID_ACCESS_TOKEN", "INVALID_REFRESH_TOKEN", "INVALID_RESET_TOKEN", "INVALID_RESUME_TOKEN", "INVALID_SESSION_ID",
     "SESSION_NOT_FOUND", "SESSION_EXPIRED", "SESSION_REPLACED" -> TextKey.ServerSessionExpired
     "PROTOCOL_MISMATCH" -> TextKey.ServerProtocolMismatch
+    "SERVER_BUSY" -> TextKey.ServerBusy
     "HUMAN_VERIFICATION_REQUIRED" -> TextKey.HumanVerificationRequired
     "HUMAN_VERIFICATION_FAILED" -> TextKey.HumanVerificationFailed
     "HUMAN_VERIFICATION_UNAVAILABLE" -> TextKey.HumanVerificationUnavailable

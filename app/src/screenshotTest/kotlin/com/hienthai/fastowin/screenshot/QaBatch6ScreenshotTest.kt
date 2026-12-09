@@ -69,3 +69,18 @@ fun connectionStatusA1() = ArcadeScreenshotFrame {
         }
     }
 }
+
+/** #221: máy chủ đang đông người — thẻ tím đếm ngược tới lần tự thử lại, nút "Thử ngay". */
+@PreviewTest
+@Preview(name = "vi_phone", widthDp = 375, heightDp = 812)
+@Preview(name = "vi_small_large_text", widthDp = 360, heightDp = 900, fontScale = 1.6f)
+@Composable
+fun connectionServerBusyA1() = ArcadeScreenshotFrame {
+    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+        ConnectionRecoveryCard(
+            RecoveryNoticeKind.SERVER_BUSY, onReconnect = {}, onReload = {}, onDismiss = {}, onPractice = null,
+            modifier = androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(14.dp),
+            serverBusyRetryAtMillis = 28_000L, nowMillis = 0L
+        )
+    }
+}

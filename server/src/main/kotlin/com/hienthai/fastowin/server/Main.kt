@@ -152,6 +152,7 @@ fun main() {
                 environment = environment,
                 trustProxyHeaders = trustProxyHeaders,
                 connectionLimiter = WebSocketConnectionLimiter.fromEnvironment(),
+                admissionLimiter = PlayerAdmissionLimiter.fromEnvironment(),
                 socketAuthRecheckMillis = if (database == null) 0L else HOT_READ_CACHE_MILLIS,
                 serverDrain = ServerDrain.fromEnvironment(),
                 extraMetrics = { database?.renderPoolMetrics().orEmpty() },
