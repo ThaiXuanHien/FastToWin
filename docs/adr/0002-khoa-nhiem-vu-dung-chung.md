@@ -1,6 +1,6 @@
 # ADR 0002: Cổng nhiệm vụ và đua clan dùng chung, chỉ độc quyền khi cần
 
-- **Trạng thái:** Đã duyệt 09/12/2026 (chủ dự án).
+- **Trạng thái:** Đã duyệt 09/12/2026 (chủ dự án). Đã làm (nhánh `perf/225-shared-gate`), xem "Kết quả" cuối trang.
 - **Ngày:** 09/12/2026
 - **Issue:** #225 (thuộc #15). Thay cho "Bước tiếp theo" (hướng A–D) ở cuối ADR 0001.
 - **Liên quan:** ADR 0001, #219 (chốt trận đúng một lần), #221 (trần tiếp nhận)
@@ -183,3 +183,16 @@ dòng điểm là một dòng riêng, không cộng dồn vào một ô chung.
   lần thử lại được đưa lên `/internal/metrics`.
 - **Rollback:** deploy lại server cũ. Hàm trigger dùng chung vẫn tương thích với code cũ, vì code cũ lấy bản
   độc quyền và hai chế độ vẫn chặn nhau đúng cách. Không cần đảo migration.
+
+## Kết quả (09/12/2026 tối)
+
+Số đo đầy đủ ở `docs/load-testing.md`, mục "cổng nhiệm vụ/đua clan dùng chung".
+
+- **4 vCPU:** ngưỡng khỏe **1.000 người** (p95 28 ms; trước đây 978 ms). Ở 1.500 người, p95 275 ms, sát ngưỡng
+  250 ms. Số trận xong mỗi phút ở 1.000 người tăng gấp đôi (300 → 600).
+- **2 vCPU giống prod:** lần đầu khỏe ở 500 người (p95 52 ms; trước đây 378 ms). Giới hạn tiếp theo là pool 4 kết nối.
+- Không lỗi chọn số hay bắt đầu trận tới 2.000 người.
+- `:server:test` xanh. Có 5 test Postgres chạy song song mới (`RaceMissionGatePostgresTest`). Một test cũ đổi
+  blocker sang khóa độc quyền, vì tình huống nó mô phỏng là việc chốt tuần.
+- Phát hiện khi làm: đường `record()` vốn không bị "ghi lùi tiến độ", vì `ensure()` chèn bằng `ON CONFLICT` trước khi
+  đọc. Bản sửa `RETURNING` vẫn giữ để không phụ thuộc vào điều này.
