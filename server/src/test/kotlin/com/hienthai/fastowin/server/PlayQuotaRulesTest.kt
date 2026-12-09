@@ -97,7 +97,9 @@ class PlayQuotaRulesTest {
     @Test
     fun `in memory casual rewards count per Bangkok day`() = runTest {
         val repository = InMemoryPlayQuotaRepository()
-        repeat(3) { repository.recordCasualRewards(setOf(USER_ID), NOW) }
+        repeat(3) { repository.recordCasualRewards(setOf(USER_ID), "match-$it", NOW) }
+        // #219: settling the same match again does not count it twice.
+        repository.recordCasualRewards(setOf(USER_ID), "match-0", NOW)
 
         assertEquals(mapOf(USER_ID to 3), repository.casualRewardedToday(setOf(USER_ID), NOW))
         assertEquals(3, repository.getSnapshot(USER_ID, NOW).casualRewardedMatches)

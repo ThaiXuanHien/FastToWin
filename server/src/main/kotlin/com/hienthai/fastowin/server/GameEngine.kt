@@ -2830,7 +2830,7 @@ class GameEngine(
         if (!saved) return false
         if (completed.matchType == MatchType.CASUAL) {
             val paid = completed.players.filterNot { it.rewardCapped || it.intentionalLeave }.mapTo(mutableSetOf()) { it.playerId }
-            if (paid.isNotEmpty()) runCatching { playQuotaRepository.recordCasualRewards(paid, completed.endedAtMillis) }
+            if (paid.isNotEmpty()) runCatching { playQuotaRepository.recordCasualRewards(paid, completed.matchId, completed.endedAtMillis) }
         }
 
         completed.players.forEach { player ->
