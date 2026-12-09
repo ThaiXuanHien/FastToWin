@@ -20,7 +20,10 @@ Lập ngày 18/11/2026. Dùng sau khi Android lên Production trên Google Play 
 
 ## 2. Tuần đầu
 
-- [ ] **Báo lỗi crash** (ưu tiên cao): app chưa có công cụ thu thập crash. Thêm Firebase Crashlytics cho Android và iOS.
+- [x] **Báo lỗi crash**: Firebase Crashlytics có từ 24/11 (Android và iOS).
+  - iOS chạy được ngay: Firebase báo "App detected".
+  - Android bản phát hành chưa bao giờ gửi được báo cáo, vì R8 xoá hàm khởi tạo của `CrashlyticsRegistrar` và bước thu gọn tài nguyên xoá mã build Crashlytics. Đã sửa ngày 09/12 (`app/proguard-rules.pro`, `app/src/main/res/raw/crashlytics_keep.xml`); có hiệu lực từ bản 1.0.34.
+  - Đã khai "Nhật ký sự cố" trong mục An toàn dữ liệu của Play Console ngày 09/12 (có thu thập, không chia sẻ, bắt buộc, mục đích Phân tích).
 - [ ] **Bật quảng cáo có thưởng (#51) cho Android và iOS cùng lúc** (ưu tiên cao):
   - Liên kết app AdMob với trang store để AdMob chuyển sang trạng thái **Ready**.
   - Đặt file `app-ads.txt` trên web.

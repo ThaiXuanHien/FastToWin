@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The Crashlytics Gradle plugin generates these strings and the SDK reads them by name at runtime,
+  so the resource shrinker sees no reference and removed them: release builds then failed with
+  "The Crashlytics build ID is missing" and sent no crash reports.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@string/com_google_firebase_crashlytics_mapping_file_id,@string/com_google_firebase_crashlytics_version_control_info" />
