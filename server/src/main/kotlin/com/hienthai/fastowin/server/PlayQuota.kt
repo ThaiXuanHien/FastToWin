@@ -87,7 +87,11 @@ interface PlayQuotaRepository {
     suspend fun casualRewardedToday(userIds: Set<String>, nowMillis: Long): Map<String, Int>
 
     /** Stores without a durable count (in-memory) learn of a paid casual match here; Postgres counts wallet rows. */
-    suspend fun recordCasualRewards(userIds: Set<String>, nowMillis: Long) {}
+    /**
+     * Counts a paid casual match toward today's reward cap. Settling the same [matchId] again (#219)
+     * must not count it twice. Postgres needs nothing here: it counts the match's MATCH wallet rows.
+     */
+    suspend fun recordCasualRewards(userIds: Set<String>, matchId: String, nowMillis: Long) {}
 }
 
 class InMemoryPlayQuotaRepository : PlayQuotaRepository {
@@ -97,15 +101,16 @@ class InMemoryPlayQuotaRepository : PlayQuotaRepository {
     private val reservations = mutableMapOf<String, Set<String>>()
     private val rewardedAdTransactions = mutableSetOf<RewardedAdTransactionKey>()
     private val casualRewards = mutableMapOf<DailyQuotaKey, Int>()
+    private val casualRewardedMatches = mutableSetOf<Pair<String, String>>()
 
     override suspend fun casualRewardedToday(userIds: Set<String>, nowMillis: Long): Map<String, Int> = mutex.withLock {
         val date = PlayQuotaRules.quotaDate(nowMillis)
         userIds.associateWith { casualRewards[DailyQuotaKey(it, date)] ?: 0 }
     }
 
-    override suspend fun recordCasualRewards(userIds: Set<String>, nowMillis: Long) = mutex.withLock {
+    override suspend fun recordCasualRewards(userIds: Set<String>, matchId: String, nowMillis: Long) = mutex.withLock {
         val date = PlayQuotaRules.quotaDate(nowMillis)
-        userIds.forEach { casualRewards.merge(DailyQuotaKey(it, date), 1, Int::plus) }
+        userIds.filter { casualRewardedMatches.add(it to matchId) }.forEach { casualRewards.merge(DailyQuotaKey(it, date), 1, Int::plus) }
     }
 
     override suspend fun getSnapshot(userId: String, nowMillis: Long): PlayQuotaSnapshot = mutex.withLock {

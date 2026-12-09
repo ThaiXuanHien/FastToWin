@@ -465,8 +465,8 @@ class GameEngineTest {
         val guestId = UUID.randomUUID()
         engine.connectAccount(AuthenticatedAccount(hostId, "Host"))
         engine.connectAccount(AuthenticatedAccount(guestId, "Guest"))
-        repeat(PlayQuotaRules.CASUAL_REWARDED_MATCHES) { quota.recordCasualRewards(setOf(hostId.toString()), System.currentTimeMillis()) }
-        repeat(PlayQuotaRules.CASUAL_REWARDED_MATCHES - 1) { quota.recordCasualRewards(setOf(guestId.toString()), System.currentTimeMillis()) }
+        repeat(PlayQuotaRules.CASUAL_REWARDED_MATCHES) { quota.recordCasualRewards(setOf(hostId.toString()), "host-$it", System.currentTimeMillis()) }
+        repeat(PlayQuotaRules.CASUAL_REWARDED_MATCHES - 1) { quota.recordCasualRewards(setOf(guestId.toString()), "guest-$it", System.currentTimeMillis()) }
         val room = engine.handle(hostId.toString(), ClientMessage.CreateRoom("Capped", "", ProtocolGameMode.ORDER))
             .map(Delivery::message).filterIsInstance<ServerMessage.RoomCreated>().single().game
         startRoom(engine, hostId.toString(), guestId.toString(), room.roomId, "")
@@ -4167,7 +4167,7 @@ class GameEngineTest {
     ) : PlayQuotaRepository {
         private val repository = InMemoryPlayQuotaRepository()
         override suspend fun casualRewardedToday(userIds: Set<String>, nowMillis: Long) = repository.casualRewardedToday(userIds, nowMillis)
-        override suspend fun recordCasualRewards(userIds: Set<String>, nowMillis: Long) = repository.recordCasualRewards(userIds, nowMillis)
+        override suspend fun recordCasualRewards(userIds: Set<String>, matchId: String, nowMillis: Long) = repository.recordCasualRewards(userIds, matchId, nowMillis)
         val consumedMatchIds = mutableListOf<String>()
         val consumedUserIds = mutableListOf<Set<String>>()
         val attemptedMatchIds = mutableListOf<String>()
