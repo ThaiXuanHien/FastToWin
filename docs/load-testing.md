@@ -296,3 +296,66 @@ CPU server tính theo % một lõi (100% = 1 lõi bận hết).
   Trước mắt, trần tiếp nhận (#221) là lớp bảo vệ chính.
 - Báo cáo đầy đủ: `.artifacts/load-tests/scale-2026-12-09T01-15-42-101Z-cap-2vcpu`, `...01-21-05-996Z-cap-4vcpu`,
   `...01-27-33-158Z-cap-8vcpu` (máy local, không commit).
+
+## #225: tách khóa GameEngine (ADR 0001) — 09/12/2026 chiều
+
+Cùng máy và kịch bản như #221. Mỗi cấu hình đo **cùng buổi chiều** cho bản trước và sau, vì buổi chiều máy
+chậm hơn buổi sáng: bậc 500 người có p95 khoảng 370–390 ms ở mọi bản, kể cả bản trước khi sửa (sáng: 245 ms).
+Vì vậy so sánh trong bảng dưới đây là công bằng, nhưng "ngưỡng khỏe" tuyệt đối thì không so được với bảng #221.
+
+Các bản (`--server-dist`):
+- **s0** = `master` + bộ đếm khóa (bước 0, chưa đổi hành vi).
+- **s1** = s0 + bước 1: bắt đầu/chốt trận thường dùng khóa ghi theo phòng, không dùng khóa độc quyền.
+- **s2** = s1 + bắt đầu trận không còn `tryLock` khóa engine 20 lần rồi bỏ cuộc.
+- **s3** = s2 + ghi snapshot phòng trên `Dispatchers.IO` (bản cuối của PR).
+
+**Cấu hình giống production (2 vCPU, heap 512 MB, pool 4):**
+
+| Bản | Người | Chọn số/giây | p95 / p99 chọn số (ms) | Lỗi | Trận lỗi khi bắt đầu |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| s0 | 500 | 204 | 371 / 1.397 | 0% | 0% |
+| | 1.000 | 255 | 1.844 / 5.700 | 0,08% | 4,7% |
+| | 1.500 | 202 | 1.317 / 5.163 | 1,2% | **46,5%** |
+| s3 | 500 | 206 | 378 / 886 | 0% | 0% |
+| | 1.000 | 330 | 1.370 / 4.865 | 0% | 0% |
+| | 1.500 | 288 | 2.581 / 5.371 | 0% | 0% |
+
+**4 vCPU (heap 1,5 GB, pool 10):**
+
+| Bản | Người | Chọn số/giây | p95 / p99 chọn số (ms) | Lỗi | Trận lỗi khi bắt đầu |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| s0 | 1.000 | 288 | 1.703 / 6.049 | 0,06% | 3,2% |
+| | 2.000 | 224 | 1.844 / 5.700 | 1,02% | 38,3% |
+| s1 | 1.000 | 257 | 551 / 2.385 | 0,64% | 30,5% |
+| | 2.000 | 281 | 499 / 922 | 0,57% | 22,9% |
+| s2 | 1.000 | 300 | 1.772 / 5.588 | 0,01% | 0% |
+| | 2.000 | 353 | 2.076 / 7.087 | 0% | 0% |
+| s3 | 1.000 | 352 | 978 / 5.479 | 0% | 0% |
+| | 2.000 | **455** | 3.274 / 5.479 | 0% | 0% |
+
+s1 trông nhanh hơn s2 vì lúc đó 20–30% cặp không vào được trận, nên tải thật thấp hơn. Số trận chơi xong trong
+60 giây ở 2.000 người: s0 278, s1 388, s2 236, s3 471.
+
+**Đọc bộ đếm khóa (`fasttowin_lock_*`, trung bình số coroutine đang chờ):**
+
+| Khóa (4 vCPU, 2.000 người) | s0 | s1 | s2 | s3 |
+| --- | ---: | ---: | ---: | ---: |
+| `persistence_exclusive` (khóa ghi độc quyền) | 131 | 0,4 | 0,9 | 1,5 |
+| `engine` (khóa bộ nhớ chung) | 29 | 13 | 88 | **8** |
+| `persistence_room` (ghi theo phòng) | 45 | 9 | 338 | 272 |
+
+**Kết luận:**
+- **Bước 1 đúng như giả thuyết:** khóa ghi độc quyền khi bắt đầu/chốt trận làm hàng trăm coroutine đứng chờ;
+  sau bước 1 gần như không còn ai chờ.
+- **Lỗi có sẵn trên production:** khi đông người, tới **46%** lượt bắt đầu trận thất bại (`MATCH_START_UNAVAILABLE`
+  hoặc treo 15 giây), vì đoạn đọc catalog sự kiện chỉ `tryLock` khóa engine 20 lần rồi bỏ cuộc. Đã sửa (s2).
+- **Khóa engine không phải nút thắt:** nó chỉ bận 2–22% thời gian. Hàng đợi dài ở s2 là do luồng xử lý bị
+  chặn khi JDBC ghi snapshot chạy thẳng trên luồng request (pool DB đầy). Chuyển sang `Dispatchers.IO` (s3)
+  thì số chờ khóa engine về gần 0. **Không cần bước 3 (khóa từng phòng).**
+- **Nút thắt mới là Postgres:** mỗi lượt chọn số ghi lại cả snapshot phòng (`jsonb`). Ở s3, Postgres dùng
+  96–138% CPU, pool luôn đầy (54–60 chờ), và hàng đợi ghi theo phòng dài 100–270. Thông lượng tăng
+  ~60–100% nhưng p95 vẫn chưa xuống dưới 250 ms ở 1.000 người. Muốn đạt mục tiêu ADR (≥ 1.000 người khỏe ở
+  4 vCPU) cần giảm chi phí ghi mỗi lượt chọn; đây là quyết định riêng (xem ADR 0001, mục "Kết quả bước 0–1").
+- Ở 3.000 người (4 vCPU) server vẫn quá tải (ping timeout, socket bị đóng), giống trước.
+- Báo cáo: `.artifacts/load-tests/scale-2026-12-09T10-26-55-279Z-4vcpu-lock-s0`, `...10-32-44-918Z-4vcpu-lock-s1`,
+  các thư mục `*-4vcpu-lock-s2`, `*-4vcpu-lock-s3`, `*-2vcpu-lock-s0`, `*-2vcpu-lock-s3` (máy local, không commit).
