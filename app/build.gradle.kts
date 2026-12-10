@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.compose.screenshot)
+    alias(libs.plugins.androidx.baselineprofile)
     id("com.google.gms.google-services")
     id("com.google.firebase.crashlytics")
 }
@@ -129,6 +130,17 @@ android {
     }
 }
 
+baselineProfile {
+    // #215 B: one profile for every flavor and build type; the app code paths are the same.
+    mergeIntoMain = true
+    // Generated on demand (see baselineprofile/README.md), never as part of a normal release build.
+    automaticGenerationDuringBuild = false
+    // Generated from the dev flavor only (local dev server, never production); merged into src/main for all builds.
+    variants {
+        create("devRelease") { from(project(":baselineprofile")) }
+    }
+}
+
 screenshotTests {
     // Permit 0.00005% differing pixels: one pixel in a 984 x 2132 phone image.
     // Linux renders have alternated by one color level at one antialiased edge;
@@ -151,6 +163,8 @@ dependencies {
     implementation(project(":shared"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)
+    // #215 B: installs the bundled Baseline Profile on devices where Play does not (sideloads, old Play).
+    implementation(libs.androidx.profileinstaller)
     implementation(libs.material)
     implementation(libs.android.installreferrer)
     
