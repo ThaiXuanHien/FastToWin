@@ -60,8 +60,8 @@ Thay phần `Changes in this version (1.0.33)` … (đến trước dòng `- Rew
 
 ```
 Changes in this version (1.0.35)
-- Clan perks: clans now level up from their members' matches (clan XP, shown as "KN" in Vietnamese; capped at 100 per member per day). Each clan level unlocks fixed perks shown in the clan screen ("Phúc lợi bang" card and "Tất cả" list): bonus match XP, bonus Gold on wins, extra free Lucky Wheel spins and a higher event-card chance. No purchase is involved.
-- Daily clan chest (clan level 7+): when enough members have played that day, each of them can open the chest once for Gold and a random chance of a few Gems. It is free, cannot be bought, and the prizes are virtual only with no real-money value.
+- Clan perks: clans level up from members' matches (clan XP, "KN" in Vietnamese, max 100 per member per day). Clan levels unlock fixed perks shown on the Clan screen: bonus XP, bonus Gold on wins, extra free wheel spins, higher event-card chance. No purchase involved.
+- Daily clan chest (clan level 7+): once enough members played that day, each opens it once for Gold and a chance of a few Gems. Free, cannot be bought, virtual prizes only.
 - Bot matches: if no human opponent is found within about 15 seconds, the player is matched with a bot that is clearly labelled as a bot ("Đấu với bot"). Bot matches give no Elo and pay half the reward of a casual match.
 
 Unchanged since 1.0.32
