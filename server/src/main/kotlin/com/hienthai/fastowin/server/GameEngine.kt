@@ -2535,6 +2535,8 @@ class GameEngine(
         // Read outside the engine lock; an unreadable count pays nothing rather than risk paying past the cap.
         val rewardedToday = runCatching { playQuotaRepository.casualRewardedToday(setOf(entry.playerId), nowMillis())[entry.playerId] ?: 0 }
             .getOrDefault(PlayQuotaRules.CASUAL_REWARDED_MATCHES)
+        // ADR 0004: the clan level (XP perk, clan experience) is frozen at start, like human matches.
+        val clanLevel = runCatching { clanRepository.getClanByUserId(entry.playerId)?.level ?: 0 }.getOrDefault(0)
         val started = mutex.withLock {
             val now = nowMillis()
             if (!isQueuedForMatchmaking(entry) || now - entry.joinedAtMillis < botMatchWaitMillis) return emptyList()
@@ -2562,6 +2564,7 @@ class GameEngine(
             room.startMatch(startsAt, timeAttackMillis)
             if (rewardedToday >= PlayQuotaRules.CASUAL_REWARDED_MATCHES) room.rewardCappedPlayerIds = setOf(entry.playerId)
             else if (rewardedToday == PlayQuotaRules.CASUAL_REWARDED_MATCHES - 1) room.lastRewardPlayerIds = setOf(entry.playerId)
+            if (clanLevel > 0) room.clanLevels = mapOf(entry.playerId to clanLevel)
             room.activationPending = true
             room.scheduleBotAction(startsAt)
             matchmakingEntries.remove(entry.playerId)
@@ -4675,7 +4678,8 @@ class GameEngine(
                     else -> MatchOutcome.LOSS
                 }
                 RewardEconomy.matchRewardBreakdown(matchType, outcome, id in intentionalLeavePlayerIds, eventRewards, clanLevels[id] ?: 0,
-                    capped = id in rewardCappedPlayerIds, lastDailyReward = id in lastRewardPlayerIds, botMatch = botPlayerIds.isNotEmpty())
+                    capped = id in rewardCappedPlayerIds, lastDailyReward = id in lastRewardPlayerIds, botMatch = botPlayerIds.isNotEmpty(),
+                    tournamentMatch = tournamentId != null)
             } else emptyMap(),
             phase = phase,
             players = playerIds().mapNotNull { id ->

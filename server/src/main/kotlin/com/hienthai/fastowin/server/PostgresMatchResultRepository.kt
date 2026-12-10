@@ -5,6 +5,7 @@ import com.hienthai.fastowin.server.referrals.JdbcReferralStore
 import com.hienthai.fastowin.server.missions.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.hienthai.fastowin.protocol.ClanPerks
 import com.hienthai.fastowin.protocol.MatchType
 import com.hienthai.fastowin.protocol.ProtocolJson
 import kotlinx.serialization.encodeToString
@@ -45,6 +46,7 @@ class PostgresMatchResultRepository(
                         JdbcCardEventStore(connection).isolated("match ${match.matchId}") { recordMatch(match, match.tournamentMatch) }
                         recordReferralMatch(connection, match)
                     }
+                    creditClanExperience(connection, match)
                 }
                 connection.commit()
             } catch (error: Throwable) {
@@ -103,7 +105,7 @@ class PostgresMatchResultRepository(
                 statement.setString(5, player.outcome.name)
                 statement.setString(6, ProtocolJson.encodeToString(RewardEconomy.matchRewardBreakdown(
                     match.matchType, player.outcome, player.intentionalLeave, match.eventRewards, match.clanLevels[player.playerId] ?: 0,
-                    player.rewardCapped)))
+                    player.rewardCapped, tournamentMatch = match.tournamentMatch)))
                 statement.addBatch()
             }
             statement.executeBatch()
@@ -143,7 +145,8 @@ class PostgresMatchResultRepository(
                 intentionalLeave = player.intentionalLeave,
                 eventRewards = match.eventRewards,
                 clanLevel = match.clanLevels[player.playerId] ?: 0,
-                capped = player.rewardCapped
+                capped = player.rewardCapped,
+                tournamentMatch = match.tournamentMatch
             )
         }
         connection.prepareStatement(
@@ -458,7 +461,8 @@ class PostgresMatchResultRepository(
         }
         val rewarded = match.players.mapNotNull { player ->
             val reward = RewardEconomy.matchReward(MatchType.CASUAL, player.outcome, player.intentionalLeave,
-                com.hienthai.fastowin.protocol.MatchRewardEventSnapshot(), capped = player.rewardCapped, botMatch = true)
+                com.hienthai.fastowin.protocol.MatchRewardEventSnapshot(), clanLevel = match.clanLevels[player.playerId] ?: 0,
+                capped = player.rewardCapped, botMatch = true)
             if (reward.gold == 0 && reward.xp == 0) null else player to reward
         }
         rewarded.forEach { (player, reward) ->
@@ -566,6 +570,70 @@ class PostgresMatchResultRepository(
                 }
                 
 
+            }
+        }
+    }
+
+    /**
+     * ADR 0004: each rewarded match adds clan experience to the player's clan, up to
+     * [ClanPerks.MATCH_EXPERIENCE_DAILY_CAP] a player and Vietnam day. Only a clan the player was already in when the
+     * match started (its level was frozen then) gets it; test accounts never add any. Runs once per match because
+     * `insertMatch` only lets a match through once. Clans are locked in clan_id order, like missions and trophies.
+     */
+    private fun creditClanExperience(connection: Connection, match: CompletedMatch) {
+        val day = java.sql.Date.valueOf(dailyCheckInDate(Instant.ofEpochMilli(match.endedAtMillis)))
+        val now = match.endedAtMillis.toTimestamp()
+        playersByClan(connection, match).forEach { player ->
+            if ((match.clanLevels[player.playerId] ?: 0) <= 0 || player.rewardCapped) return@forEach
+            val amount = RewardEconomy.clanMatchExperience(player.outcome, player.intentionalLeave, match.botMatch, match.tournamentMatch)
+            if (amount <= 0) return@forEach
+            val userId = UUID.fromString(player.playerId)
+            val clanId = connection.prepareStatement(
+                """
+                SELECT m.clan_id FROM clan_members m JOIN users u ON u.id = m.user_id
+                WHERE m.user_id = ? AND m.joined_at <= ? AND NOT u.is_test_account
+                """.trimIndent()
+            ).use { statement ->
+                statement.setObject(1, userId)
+                statement.setTimestamp(2, match.startedAtMillis.toTimestamp())
+                statement.executeQuery().use { if (it.next()) it.getObject(1, UUID::class.java) else null }
+            } ?: return@forEach
+            val experience = connection.prepareStatement("SELECT experience_points FROM clans WHERE id = ? FOR UPDATE").use { statement ->
+                statement.setObject(1, clanId)
+                statement.executeQuery().use { if (it.next()) it.getLong(1) else null }
+            } ?: return@forEach
+            val earnedToday = connection.prepareStatement(
+                "SELECT COALESCE(SUM(amount), 0) FROM clan_match_experience WHERE user_id = ? AND day = ?"
+            ).use { statement ->
+                statement.setObject(1, userId); statement.setDate(2, day)
+                statement.executeQuery().use { it.next(); it.getInt(1) }
+            }
+            val added = amount.coerceAtMost((ClanPerks.MATCH_EXPERIENCE_DAILY_CAP - earnedToday).coerceAtLeast(0))
+            // The row is written even at the cap: it also records "played a rewarded match for this clan today".
+            connection.prepareStatement(
+                """
+                INSERT INTO clan_match_experience (clan_id, user_id, day, amount, updated_at) VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT (clan_id, day, user_id) DO UPDATE SET
+                    amount = clan_match_experience.amount + EXCLUDED.amount, updated_at = EXCLUDED.updated_at
+                """.trimIndent()
+            ).use { statement ->
+                statement.setObject(1, clanId); statement.setObject(2, userId); statement.setDate(3, day)
+                statement.setInt(4, added); statement.setTimestamp(5, now)
+                statement.executeUpdate()
+            }
+            if (added == 0) return@forEach
+            val newExperience = experience + added
+            val newLevel = ClanProgression.levelForExperience(newExperience)
+            connection.prepareStatement(
+                """
+                UPDATE clans SET experience_points = ?, level = ?,
+                    level_reached_at = CASE WHEN level < ? THEN CURRENT_TIMESTAMP ELSE level_reached_at END
+                WHERE id = ?
+                """.trimIndent()
+            ).use { statement ->
+                statement.setLong(1, newExperience); statement.setInt(2, newLevel); statement.setInt(3, newLevel)
+                statement.setObject(4, clanId)
+                check(statement.executeUpdate() == 1)
             }
         }
     }

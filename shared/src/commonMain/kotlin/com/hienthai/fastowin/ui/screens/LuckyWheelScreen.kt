@@ -521,6 +521,8 @@ private fun SpinCard(
 ) {
     val view = state.view ?: return
     val free = state.freeSpinsLeft
+    // ADR 0004: 1 free spin a day, more from the clan level (the server counts it when spinning).
+    val freePerDay = view.freeSpinsPerDay.coerceAtLeast(1)
     val bought = state.boughtSpins
     val canWatch = ad.supported && state.adSpinsLeft > 0 && state.adCredits == 0
     val buyable = onBuy != null && state.spinPriceGems > 0
@@ -528,7 +530,7 @@ private fun SpinCard(
         if (state.spinPriceGems > 0) {
             // Three equal counters (design quota-shop ô 8–9): free, ad, bought.
             Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SpinCounter(Icons.Rounded.Redeem, "$free/1", localized(TextKey.LuckyWheelFreeLabel), on = free > 0, yellow = true,
+                SpinCounter(Icons.Rounded.Redeem, "$free/$freePerDay", localized(TextKey.LuckyWheelFreeLabel), on = free > 0, yellow = true,
                     Modifier.weight(1f).fillMaxHeight(), compact = true)
                 SpinCounter(Icons.Rounded.SmartDisplay, if (ad.supported) "${state.adSpinsLeft}/${view.adSpinsPerDay}" else "–",
                     localized(TextKey.QsAdLabelShort), on = ad.supported && (state.adSpinsLeft > 0 || state.adCredits > 0), yellow = false,
@@ -537,16 +539,18 @@ private fun SpinCard(
                     Modifier.weight(1f).fillMaxHeight().testTag("lucky_wheel_bought"), compact = true)
             }
         } else SpinCounters(
-            free = { SpinCounter(Icons.Rounded.Redeem, "$free/1", localized(TextKey.LuckyWheelFreeLabel), on = free > 0, yellow = true, Modifier.fillMaxHeight()) },
+            free = { SpinCounter(Icons.Rounded.Redeem, "$free/$freePerDay", localized(TextKey.LuckyWheelFreeLabel), on = free > 0, yellow = true, Modifier.fillMaxHeight()) },
             ad = {
                 SpinCounter(Icons.Rounded.SmartDisplay, if (ad.supported) "${state.adSpinsLeft}/${view.adSpinsPerDay}" else "–",
                     localized(TextKey.LuckyWheelAdLabel), on = ad.supported && (state.adSpinsLeft > 0 || state.adCredits > 0), yellow = false, Modifier.fillMaxHeight())
             }
         )
+        if (freePerDay > 1 && view.clanLevel > 0) LuckyWheelClanExtraNote(freePerDay - 1, view.clanLevel)
         val adTag = "${state.adSpinsLeft}/${view.adSpinsPerDay}"
         when {
             state.isSpinning -> WheelGoldButton(localized(TextKey.LuckyWheelSpinning), onClick = {}, enabled = false, tag = "lucky_wheel_spin")
-            free > 0 -> WheelGoldButton(localized(TextKey.LuckyWheelSpinFree), onClick = onSpin, tag = "lucky_wheel_spin")
+            free > 0 -> WheelGoldButton(localized(TextKey.LuckyWheelSpinFree), onClick = onSpin, tag = "lucky_wheel_spin",
+                trailing = if (free > 1) ({ Tag(localized(TextKey.LuckyWheelFreeLeftTag, "count" to free), A1Palette.YellowDeep) }) else null)
             state.adCredits > 0 -> WheelGoldButton(localized(TextKey.LuckyWheelSpin), onClick = onSpin, tag = "lucky_wheel_spin",
                 trailing = { Tag(localized(TextKey.LuckyWheelAdCreditTag, "count" to state.adCredits), A1Palette.YellowDeep) })
             bought > 0 -> WheelGoldButton(localized(TextKey.LuckyWheelSpin), onClick = onSpin, tag = "lucky_wheel_spin",

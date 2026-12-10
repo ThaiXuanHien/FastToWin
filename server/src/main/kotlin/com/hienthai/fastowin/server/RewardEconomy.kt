@@ -1,5 +1,6 @@
 package com.hienthai.fastowin.server
 
+import com.hienthai.fastowin.protocol.ClanPerks
 import com.hienthai.fastowin.protocol.GOLD_EXCHANGE_OFFERS
 import com.hienthai.fastowin.protocol.GoldExchangeOffer
 import com.hienthai.fastowin.protocol.MatchType
@@ -18,36 +19,48 @@ internal object RewardEconomy {
 
     fun matchRewardBreakdown(matchType: MatchType, outcome: MatchOutcome, intentionalLeave: Boolean,
         eventRewards: MatchRewardEventSnapshot, clanLevel: Int = 0, capped: Boolean = false,
-        lastDailyReward: Boolean = false, botMatch: Boolean = false): MatchRewardBreakdown {
+        lastDailyReward: Boolean = false, botMatch: Boolean = false, tournamentMatch: Boolean = false): MatchRewardBreakdown {
         // Past today's rewarded casual matches the match still counts, but pays no Gold/XP.
         if (capped && matchType == MatchType.CASUAL && !intentionalLeave) return MatchRewardBreakdown(dailyCapReached = true)
+        val perks = ClanPerks.forLevel(clanLevel)
+        val clanExperience = clanMatchExperience(outcome, intentionalLeave, botMatch, tournamentMatch).takeIf { clanLevel > 0 } ?: 0
         if (botMatch) {
             require(matchType == MatchType.CASUAL) { "Bot matches are casual" }
             val full = matchReward(MatchType.CASUAL, outcome, intentionalLeave)
             val gold = full.gold * BOT_MATCH_REWARD_PERCENT / 100
             val xp = full.xp * BOT_MATCH_REWARD_PERCENT / 100
-            return MatchRewardBreakdown(gold, 0, gold, xp, 0, xp, emptyList(), 0,
-                lastDailyReward = lastDailyReward && !intentionalLeave)
+            // ADR 0004: a bot match keeps the clan XP perk, never the clan Gold bonus.
+            val clanXp = xp * perks.xpBonusPercent / 100
+            return MatchRewardBreakdown(gold, 0, gold, xp, 0, xp + clanXp, emptyList(), 0,
+                lastDailyReward = lastDailyReward && !intentionalLeave, clanBonusXp = clanXp,
+                clanExperience = clanExperience, clanLevel = clanLevel)
         }
         val base = matchReward(matchType, outcome, intentionalLeave)
         require(eventRewards.goldMultiplier in 1..2 && eventRewards.xpMultiplier in 1..2)
-        val clanBonus = if (outcome == MatchOutcome.WIN) {
-            val percent = when {
-                clanLevel >= 10 -> 10
-                clanLevel >= 5 -> 5
-                else -> 0
-            }
-            base.gold * percent / 100
-        } else 0
+        val clanBonus = if (outcome == MatchOutcome.WIN) base.gold * perks.winGoldBonusPercent / 100 else 0
+        val clanXp = base.xp * perks.xpBonusPercent / 100
         return MatchRewardBreakdown(base.gold, base.gold * (eventRewards.goldMultiplier - 1),
             base.gold * eventRewards.goldMultiplier + clanBonus, base.xp, base.xp * (eventRewards.xpMultiplier - 1),
-            base.xp * eventRewards.xpMultiplier, if (intentionalLeave) emptyList() else eventRewards.sources, clanBonus,
-            lastDailyReward = lastDailyReward && matchType == MatchType.CASUAL && !intentionalLeave)
+            base.xp * eventRewards.xpMultiplier + clanXp, if (intentionalLeave) emptyList() else eventRewards.sources, clanBonus,
+            lastDailyReward = lastDailyReward && matchType == MatchType.CASUAL && !intentionalLeave,
+            clanBonusXp = clanXp, clanExperience = clanExperience, clanLevel = clanLevel)
+    }
+
+    /**
+     * ADR 0004: clan experience one rewarded match adds (before the member's daily cap): win 10, draw/loss 5,
+     * half against the bot; nothing for a leave or a tournament match. Callers handle the daily reward cap.
+     */
+    fun clanMatchExperience(outcome: MatchOutcome, intentionalLeave: Boolean, botMatch: Boolean, tournamentMatch: Boolean): Int {
+        if (intentionalLeave || tournamentMatch) return 0
+        val base = if (outcome == MatchOutcome.WIN) 10 else 5
+        return if (botMatch) base / 2 else base
     }
 
     fun matchReward(matchType: MatchType, outcome: MatchOutcome, intentionalLeave: Boolean,
-        eventRewards: MatchRewardEventSnapshot, clanLevel: Int = 0, capped: Boolean = false, botMatch: Boolean = false): RewardGrant =
-        matchRewardBreakdown(matchType, outcome, intentionalLeave, eventRewards, clanLevel, capped, botMatch = botMatch).let { RewardGrant(gold = it.totalGold, xp = it.totalXp) }
+        eventRewards: MatchRewardEventSnapshot, clanLevel: Int = 0, capped: Boolean = false, botMatch: Boolean = false,
+        tournamentMatch: Boolean = false): RewardGrant =
+        matchRewardBreakdown(matchType, outcome, intentionalLeave, eventRewards, clanLevel, capped, botMatch = botMatch,
+            tournamentMatch = tournamentMatch).let { RewardGrant(gold = it.totalGold, xp = it.totalXp) }
 
     fun matchReward(
         matchType: MatchType,

@@ -156,7 +156,8 @@ fun RewardBreakdownCard(breakdown: MatchRewardBreakdown?, persisted: Boolean = f
         ) {
             RewardBreakdownLine(TextKey.RewardResultBase, breakdown.baseGold, breakdown.baseXp)
             RewardBreakdownLine(TextKey.RewardResultBonus, breakdown.bonusGold, breakdown.bonusXp)
-            if (breakdown.clanBonusGold > 0) RewardBreakdownLine(TextKey.RewardResultClanBonus, breakdown.clanBonusGold, null)
+            if (breakdown.clanBonusGold > 0 || breakdown.clanBonusXp > 0) RewardBreakdownLine(TextKey.RewardResultClanBonus,
+                breakdown.clanBonusGold, breakdown.clanBonusXp.takeIf { it > 0 })
         }
         Text(localized(TextKey.RewardResultSources), style = MaterialTheme.typography.titleSmall, color = A1Palette.Ink)
         if (breakdown.sources.isEmpty()) {

@@ -75,11 +75,13 @@ internal class JdbcLuckyWheelStore(private val c: Connection) {
             user, Date.valueOf(day)
         ) { it.getInt(1) to it.getInt(2) }.single()
         val cap = config.definition.adSpinsPerDay
+        val clanLevel = clanLevel(user)
+        val freePerDay = freeSpinsPerDay(clanLevel)
         return LuckyWheelStateResponse(
             available = true,
             configVersion = config.version,
             slots = config.definition.slots,
-            freeSpinsLeft = (LUCKY_WHEEL_FREE_SPINS_PER_DAY - freeUsed).coerceAtLeast(0),
+            freeSpinsLeft = (freePerDay - freeUsed).coerceAtLeast(0),
             adSpinsLeft = (cap - earned).coerceAtLeast(0),
             adSpinsPerDay = cap,
             adCredits = unused,
@@ -90,9 +92,19 @@ internal class JdbcLuckyWheelStore(private val c: Connection) {
             ) { it.spin() },
             serverNowEpochMillis = now,
             boughtSpins = boughtSpins(user),
-            spinPriceGems = LUCKY_WHEEL_SPIN_PRICE_GEMS
+            spinPriceGems = LUCKY_WHEEL_SPIN_PRICE_GEMS,
+            freeSpinsPerDay = freePerDay,
+            clanLevel = clanLevel
         )
     }
+
+    /** The level of the player's clan now (0 without one): ADR 0004 counts wheel perks when the player spins. */
+    private fun clanLevel(user: UUID): Int = rows(
+        "SELECT c.level FROM clan_members m JOIN clans c ON c.id = m.clan_id WHERE m.user_id=?", user
+    ) { it.getInt(1) }.singleOrNull() ?: 0
+
+    private fun freeSpinsPerDay(clanLevel: Int): Int =
+        maxOf(LUCKY_WHEEL_FREE_SPINS_PER_DAY, com.hienthai.fastowin.protocol.ClanPerks.forLevel(clanLevel).freeWheelSpins)
 
     private fun boughtSpins(user: UUID, lock: Boolean = false): Int = rows(
         "SELECT bought_spins FROM lucky_wheel_spin_balances WHERE user_id=?" + if (lock) " FOR UPDATE" else "", user
@@ -162,7 +174,7 @@ internal class JdbcLuckyWheelStore(private val c: Connection) {
         } else when (source) {
             LuckyWheelSpinSource.FREE -> {
                 val used = rows("SELECT count(*) FROM lucky_wheel_spins WHERE user_id=? AND spin_day=? AND source='FREE'", user, Date.valueOf(day)) { it.getInt(1) }.single()
-                if (used >= LUCKY_WHEEL_FREE_SPINS_PER_DAY) throw AdminException(409, "LUCKY_WHEEL_NO_FREE_SPIN", "Today's free spin is used.")
+                if (used >= freeSpinsPerDay(clanLevel(user))) throw AdminException(409, "LUCKY_WHEEL_NO_FREE_SPIN", "Today's free spin is used.")
                 null
             }
             LuckyWheelSpinSource.AD -> rows(

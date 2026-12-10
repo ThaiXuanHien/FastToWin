@@ -38,12 +38,13 @@ class RewardEconomyTest {
         intentionalLeave: Boolean = false
     ): RewardGrant = RewardEconomy.matchReward(matchType, outcome, intentionalLeave)
     @Test
-    fun `bot matches pay half the casual reward without event or clan bonus (ADR 0003)`() {
+    fun `bot matches pay half the casual reward without event or clan Gold bonus (ADR 0003, clan XP perk ADR 0004)`() {
         val events = com.hienthai.fastowin.protocol.MatchRewardEventSnapshot(goldMultiplier = 2, xpMultiplier = 2)
         fun bot(outcome: MatchOutcome, leave: Boolean = false, capped: Boolean = false) = RewardEconomy.matchRewardBreakdown(
             MatchType.CASUAL, outcome, leave, events, clanLevel = 10, capped = capped, botMatch = true)
-        assertEquals(40 to 12, bot(MatchOutcome.WIN).let { it.totalGold to it.totalXp })
-        assertEquals(20 to 8, bot(MatchOutcome.DRAW).let { it.totalGold to it.totalXp })
+        // Clan level 10: +15% XP on the bot XP (rounded down), never the clan Gold bonus.
+        assertEquals(40 to 13, bot(MatchOutcome.WIN).let { it.totalGold to it.totalXp })
+        assertEquals(20 to 9, bot(MatchOutcome.DRAW).let { it.totalGold to it.totalXp })
         assertEquals(10 to 4, bot(MatchOutcome.LOSS).let { it.totalGold to it.totalXp })
         assertEquals(0, bot(MatchOutcome.WIN).clanBonusGold)
         assertEquals(0 to 0, bot(MatchOutcome.WIN, leave = true).let { it.totalGold to it.totalXp })

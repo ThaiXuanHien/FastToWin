@@ -19,6 +19,7 @@ import com.hienthai.fastowin.server.titles.titleRoutes
 import com.hienthai.fastowin.server.cardevents.cardEventRoutes
 import com.hienthai.fastowin.server.luckywheel.luckyWheelAdminRoutes
 import com.hienthai.fastowin.server.luckywheel.luckyWheelRoutes
+import com.hienthai.fastowin.server.clanperks.clanPerksRoutes
 import com.hienthai.fastowin.server.referrals.referralAdminRoutes
 import com.hienthai.fastowin.server.referrals.referralRoutes
 import com.hienthai.fastowin.server.announcements.AnnouncementService
@@ -156,6 +157,7 @@ fun Application.gameModule(
     cardEventAdminService: com.hienthai.fastowin.server.cardevents.CardEventAdminService =
         com.hienthai.fastowin.server.cardevents.CardEventAdminService(null, adminService),
     luckyWheelService: com.hienthai.fastowin.server.luckywheel.LuckyWheelService = com.hienthai.fastowin.server.luckywheel.LuckyWheelService(null),
+    clanPerksService: com.hienthai.fastowin.server.clanperks.ClanPerksService = com.hienthai.fastowin.server.clanperks.ClanPerksService(null),
     luckyWheelAdminService: com.hienthai.fastowin.server.luckywheel.LuckyWheelAdminService =
         com.hienthai.fastowin.server.luckywheel.LuckyWheelAdminService(null, adminService),
     clanRaceService: ClanRaceService = ClanRaceService(null, adminService),
@@ -279,6 +281,7 @@ fun Application.gameModule(
     routing { cardEventRoutes(cardEventService, authService) }
     if (adminService != null) routing { cardEventAdminRoutes(cardEventAdminService) }
     routing { luckyWheelRoutes(luckyWheelService, authService) }
+    routing { clanPerksRoutes(clanPerksService, authService) }
     if (adminService != null) routing { luckyWheelAdminRoutes(luckyWheelAdminService) }
     routing { referralRoutes(referralService, authService, rateLimiter) }
     if (adminService != null) routing { referralAdminRoutes(referralService) }

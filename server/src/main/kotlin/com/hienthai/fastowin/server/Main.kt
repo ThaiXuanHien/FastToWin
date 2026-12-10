@@ -183,6 +183,7 @@ fun main() {
                 cardEventService = com.hienthai.fastowin.server.cardevents.CardEventService(database?.cardEventRepository),
                 cardEventAdminService = com.hienthai.fastowin.server.cardevents.CardEventAdminService(database?.cardEventRepository, adminService),
                 luckyWheelService = com.hienthai.fastowin.server.luckywheel.LuckyWheelService(database?.luckyWheelRepository, newIntentAllowed = engine::newIntentAllowed),
+                clanPerksService = com.hienthai.fastowin.server.clanperks.ClanPerksService(database?.clanPerksRepository, newIntentAllowed = engine::newIntentAllowed),
                 luckyWheelAdminService = com.hienthai.fastowin.server.luckywheel.LuckyWheelAdminService(database?.luckyWheelRepository, adminService),
                 referralService = com.hienthai.fastowin.server.referrals.ReferralService(database?.referralRepository, adminService),
                 clanRaceService = com.hienthai.fastowin.server.clanrace.ClanRaceService(database?.clanRaceRepository, adminService),
