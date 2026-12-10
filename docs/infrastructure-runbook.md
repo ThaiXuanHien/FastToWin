@@ -218,7 +218,7 @@ Server có hai lớp giới hạn, đều đặt bằng biến môi trường tr
 
 Vì sao 800: đo ngày 09/12/2026 (`docs/load-testing.md`, mục #221), cấu hình giống prod khỏe ở 500 người (p95 chọn số 245 ms), tới 1.000 người p95 lên khoảng 1 giây nhưng chưa lỗi, 1.500 người bắt đầu lỗi 1,3%. Heap không phải nút thắt (1.500 người chỉ dùng 238 MB). Trần 800 giữ trận còn chơi được mà vẫn nhận nhiều người nhất có thể.
 
-**Nâng vCPU/RAM không tăng sức chịu**: cùng phép đo ở 4 và 8 vCPU, thông lượng vẫn dừng ở khoảng 260–300 lượt chọn/giây, vì xử lý trận bị xếp hàng qua khóa toàn cục trong `GameEngine`. Muốn vượt ngưỡng này phải sửa code hoặc chạy nhiều máy (#222).
+**Nâng vCPU/RAM (cập nhật sau #225, 10/12/2026):** số đo ngày 09/12 buổi sáng cho thấy nâng máy không giúp, vì mọi trận xếp hàng qua khóa chung. Sau ADR 0001 và 0002 (#232, #234, đã lên prod 10/12) điều đó không còn đúng. Ở 2 vCPU như prod: khỏe tới 500 người (p95 52 ms), giới hạn kế tiếp là pool 4 kết nối DB. Ở 4 vCPU, heap 1,5 GB, pool 10: khỏe tới 1.000 người (p95 28 ms), 1.500 người sát ngưỡng (p95 275 ms). Chi tiết: `docs/load-testing.md`, mục "#225: cổng nhiệm vụ/đua clan dùng chung". Trần 800 vẫn hợp lý cho cấu hình hiện tại.
 
 Khi bị chặn:
 - **App từ bản có #221:** thẻ tím "Máy chủ đang đông người", đếm ngược và tự thử lại sau 20–40 giây (ngẫu nhiên để không dồn cùng lúc), có nút "Thử ngay".
@@ -227,7 +227,7 @@ Khi bị chặn:
 Khi cảnh báo "Server đầy" bắn:
 1. Xem `fasttowin_connected_players`, p95 chọn số và CPU trên Railway.
 2. Nếu trận vẫn mượt (p95 dưới khoảng 300 ms): có thể tăng dần `FASTTOWIN_ADMISSION_MAX_PLAYERS` (và `FASTTOWIN_WS_MAX_TOTAL`), mỗi lần khoảng 100–200.
-3. **Không** nâng vCPU với hy vọng chịu thêm người: số đo cho thấy không có tác dụng. Nếu server đầy thường xuyên, đó là lúc làm việc tách khóa toàn cục của `GameEngine` hoặc #222.
+3. Nếu trận đã chậm (p95 trên khoảng 300 ms) mà server đầy thường xuyên: nâng service `server` lên **4 vCPU, heap 1,5 GB, pool 10** rồi tăng trần dần lên khoảng **1.000** (`FASTTOWIN_WS_MAX_TOTAL` khoảng 1.800). Từ khi #225 lên prod (10/12/2026), nâng máy đã có tác dụng: cấu hình này khỏe tới 1.000 người (p95 chọn số 28 ms), giới hạn kế tiếp là CPU của Postgres. Cần hơn nữa thì làm #222.
 4. Mọi thay đổi trên prod cần chủ dự án duyệt.
 
 Chỉ số: `fasttowin_connected_players`, `fasttowin_admission_max_players`, `fasttowin_admission_busy_rejected_total`.
