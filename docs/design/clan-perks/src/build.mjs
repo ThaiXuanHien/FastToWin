@@ -61,6 +61,9 @@ const STYLE = `<style>body{margin:0}.cap{font:800 15px var(--f-display);color:va
 .wheelbtn .sub{font:800 14px var(--f-display);background:#fff;border-radius:10px;padding:3px 9px;text-shadow:none;color:#7a3d00;border:2px solid #7a3d00}
 .clanchip{display:flex;align-items:center;gap:10px;border-radius:16px;background:#f3eeff;border:2px solid #a98af0;padding:9px 12px}
 .clanchip b{font:800 14px var(--f-display);color:#3a1a8a}.clanchip span:not(.ms){font:600 12.5px var(--f-body);color:#4b2fa0}
+.gain{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.gain>span{display:inline-flex;align-items:center;gap:5px;font:800 15px/1 var(--f-display);color:var(--ink)}
+.gain.sm>span{font-size:14px;color:#3a1a8a}.gain.sm{gap:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .link{display:inline-flex;align-items:center;gap:2px;font:800 14px var(--f-display);color:#1f5fb0;text-decoration:none}.link u{text-underline-offset:3px}
 </style>`;
 
@@ -130,7 +133,7 @@ const chestCard = (state) => {
 <div class="note">${ms('info', 'font-size:18px;color:#2a7de0')}<span>Bạn chưa chơi hôm nay. Chơi 1 trận có thưởng để nhận phần rương của bạn.</span></div>
 <div class="btn b lg full" style="height:52px;font-size:19px">${ms('play_arrow', 'font-size:26px')}<span class="lbl">CHƠI NGAY</span></div></section>`;
   return `<section class="card sec"><div class="h"><b>Rương bang</b><span class="tag g">${ms('check', 'font-size:14px')}Đã nhận</span></div>
-<div class="chestbox">${chest('gray')}<div style="flex:1"><div style="font:800 15px var(--f-display)">Bạn đã nhận ${coin(18)} 150 và ${gem(17)} 1</div><div class="note" style="margin-top:4px">Rương mới lúc 00:00.</div></div></div></section>`;
+<div class="chestbox">${chest('gray')}<div style="flex:1"><div style="font:800 15px var(--f-display)">Bạn đã nhận</div><div class="gain" style="margin-top:6px"><span>${coin(20)}+150</span><span>${gem(19)}+1</span></div><div class="note" style="margin-top:6px">Rương mới lúc 00:00.</div></div></div></section>`;
 };
 
 const membersStub = `<section class="card sec"><div class="h"><b>Thành viên</b><span>12/50</span></div>
@@ -176,13 +179,13 @@ const p5 = screen(5, 'Bảng phúc lợi đầy đủ (bấm "Tất cả")', `${
 
 // ---------- 6. Tìm bang ----------
 const crow = (bg, icon, name, meta, perk, btn) => `<section class="card crow"><span class="shield sh" style="background:${bg}">${ms(icon, 'font-size:30px;color:#fff')}</span>
-<div style="flex:1;min-width:0"><div class="t">${name}</div><div class="s">${meta}</div><div style="margin-top:6px">${perk}</div></div>${btn}</section>`;
+<div style="flex:1;min-width:0"><div class="t">${name}</div><div class="s">${meta}</div><div class="chips">${perk}</div></div>${btn}</section>`;
 const xin = `<div class="btn g sm" style="height:44px;font-size:16px;padding:0 12px"><span class="lbl">Xin vào</span></div>`;
 const p6 = screen(6, 'Tìm bang – thẻ bang hiện phúc lợi chính', `${header('Bang hội')}${body(`
-${crow('linear-gradient(#ffe066,#e0a100)', 'military_tech', 'Thần Tốc Việt', 'Cấp 8 · 12/50 · 6.449 điểm', '<span class="tag p">+10% XP</span> <span class="tag y">Rương mỗi ngày</span>', xin)}
-${crow('linear-gradient(#b48cff,#7a4dff)', 'pets', 'Sói Đêm', 'Cấp 3 · 5/50 · 1.102 điểm', '<span class="tag p">+5% XP</span> <span class="tag b">2 lượt quay</span>', xin)}
+${crow('linear-gradient(#ffe066,#e0a100)', 'military_tech', 'Thần Tốc Việt', 'Cấp 8 · 12/50 · 6.449 điểm', `<span class="tag p">+10% XP</span><span class="tag y">${ms('redeem', 'font-size:15px')}Mỗi ngày</span>`, xin)}
+${crow('linear-gradient(#b48cff,#7a4dff)', 'pets', 'Sói Đêm', 'Cấp 3 · 5/50 · 1.102 điểm', `<span class="tag p">+5% XP</span><span class="tag b" aria-label="2 lượt quay miễn phí mỗi ngày">${ms('cyclone', 'font-size:15px')}×2</span>`, xin)}
 ${crow('linear-gradient(#ff8a7a,#ff4f5a)', 'workspace_premium', 'Vương Miện 50', 'Cấp 1 · 2/50 · 120 điểm', '<span class="tag" style="background:#eef3fa;color:#4f6f96;border:2px solid #b9c9de">Bang mới</span>', xin)}`)}`, {
-  note: 'Tối đa 2 nhãn phúc lợi nổi bật nhất theo cấp (XP cao nhất, rồi Rương/lượt quay). Bang cấp 1 ghi "Bang mới". Giúp người chưa có bang thấy lý do để xin vào.'
+  note: 'Tối đa 2 nhãn phúc lợi nổi bật nhất theo cấp (XP cao nhất, rồi Rương/lượt quay); rương và lượt quay hiện bằng icon (rương = Rương bang mỗi ngày, vòng quay ×2 = 2 lượt quay miễn phí). Bang cấp 1 ghi "Bang mới". Giúp người chưa có bang thấy lý do để xin vào.'
 });
 
 // ---------- 7. Màn kết quả ----------
@@ -193,9 +196,9 @@ const p7 = screen(7, 'Kết quả trận – dòng thưởng bang', `<div class=
 <div style="font:800 40px var(--f-display)">50 <span style="font-size:18px;color:var(--muted)">vs</span> <span style="color:#c0202e">43</span></div>
 <div style="display:flex;flex-direction:column;align-items:center;gap:4px">${avatar(AV2, 60)}<b style="font:800 15px var(--f-display)">Minh Anh</b></div></div></section>
 <div class="row" style="gap:10px;align-items:stretch"><div class="rtile">${coin(26)}<b>+84</b><span>Vàng</span></div><div class="rtile">${ms('star', 'font-size:28px;color:#2a7de0')}<b>+26</b><span>XP</span></div><div class="rtile">${ms('check_circle', 'font-size:28px;color:#2fb344')}<b>1/2</b><span>Nhiệm vụ</span></div></div>
-<div class="clanchip">${ms('shield', 'font-size:24px;color:#7a4dff')}<div style="flex:1"><b>Thưởng bang cấp 8</b><br><span>+4 Vàng · +2 XP · bang +10 KN</span></div></div>
+<div class="clanchip">${ms('shield', 'font-size:24px;color:#7a4dff')}<div style="flex:1"><b>Thưởng bang cấp 8</b><div class="gain sm" style="margin-top:6px" aria-label="Thêm 4 Vàng, 2 XP; bang thêm 10 kinh nghiệm"><span>${coin(18)}+4</span><span>${ms('star', 'font-size:19px;color:#2a7de0')}+2</span><span>${ms('shield', 'font-size:18px;color:#7a4dff')}+10 KN</span></div></div></div>
 <div class="btn y lg full"><span class="lbl">CHƠI TIẾP</span></div>`, 30)}`, {
-  note: 'Đấu thường thắng 80 Vàng/24 XP: bang cấp 8 cộng +5% Vàng (4) và +10% XP (2,4 → làm tròn xuống 2), đã gộp vào ô Vàng/XP. Dòng tím tách riêng phần của bang + kinh nghiệm góp cho bang. Hết 100 KN/ngày: "bang +0 KN (đã góp đủ hôm nay)". Không có bang: không hiện dòng này.'
+  note: 'Đấu thường thắng 80 Vàng/24 XP: bang cấp 8 cộng +5% Vàng (4) và +10% XP (2,4 → làm tròn xuống 2), đã gộp vào ô Vàng/XP. Dòng tím tách riêng phần của bang (icon Vàng, XP, khiên = kinh nghiệm góp cho bang). Hết 100 KN/ngày: "bang +0 KN (đã góp đủ hôm nay)". Không có bang: không hiện dòng này.'
 });
 
 // ---------- 8. Vòng quay ----------
