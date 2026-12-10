@@ -148,22 +148,97 @@ Quay màn hình điện thoại bằng tính năng quay màn hình có sẵn. Ch
 
 ---
 
-## 5. Bài đăng Noel (Facebook, Zalo, ngày 20/12)
+## 5. Bài đăng Noel (Facebook, Zalo, Instagram, TikTok; ngày 20/12)
+
+Viết lại ngày 10/12/2026, theo đúng cấu hình sự kiện "Noel 2026" trên production: 20/12 00:00 → 04/01 00:00
+(giờ Việt Nam), nhận thưởng đến 07/01. Gồm 8 thẻ (5 thường, 2 hiếm, 1 cực hiếm). Thắng trận chắc chắn có thẻ;
+hoà hoặc thua có 50% cơ hội; điểm danh được 1 thẻ; 3 thẻ trùng đổi 1 thẻ. Phần thưởng: mốc 3 thẻ 500 Vàng + 2 Gem
++ 50 XP; mốc 6 thẻ 500 Vàng + 10 Gem + 100 XP; đủ 8 thẻ 1.000 Vàng + 20 Gem + khung và danh hiệu "Noel 2026".
+Bài đăng bỏ phần XP cho gọn.
+
+Lưu ý khi đăng:
+- Sáng 20/12, mở app kiểm tra sự kiện đã hiện rồi mới đăng. Thông báo đẩy đến lúc 08:00.
+- Không tặng quà để đổi lấy đánh giá hay sao trên store (chính sách Google Play và App Store).
+- Khi Android lên chính thức, thay dòng "sắp có trên Google Play" bằng link Play.
+- Bài tiếng Anh dùng tên thẻ tiếng Anh đang cấu hình trên production. Nếu người xem ở nước ngoài, ghi thêm
+  "(Vietnam time, GMT+7)" sau ngày.
+
+### Tiếng Việt: bài chính
 
 ```
-🎄 FAST TO WIN – SỰ KIỆN THẺ NOEL ĐÃ MỞ! 🎄
+🎄 FAST TO WIN – SỰ KIỆN THẺ NOEL 2026 ĐÃ MỞ! 🎄
 
-Từ hôm nay đến hết mùa Noel, mỗi ngày điểm danh và chơi game để lật thẻ Noel. Sưu tầm đủ bộ để nhận khung avatar NOEL 2026 độc quyền ✨
+Từ 20/12 đến hết 03/01, chơi game và điểm danh mỗi ngày để sưu tầm bộ 8 thẻ Noel:
+⛄ Người tuyết, kẹo gậy, chuông leng keng, bánh gừng, tất quà...
+🦌 Thẻ hiếm Tuần lộc Tia Chớp và Cây thông lấp lánh
+⚡ Thẻ cực hiếm TIA CHỚP NOEL – ai săn được đầu tiên? 👀
 
-🔢 Game tìm số 1→50 nhanh nhất, đấu online 1-1 với người thật
-🎡 Quay thưởng miễn phí mỗi ngày
-👫 Mời bạn bè cùng chơi, cả hai cùng nhận quà
+🃏 Cách nhận thẻ:
+• Thắng trận (thường hoặc xếp hạng): chắc chắn có thẻ
+• Hoà hay thua vẫn có cơ hội nhận thẻ
+• Điểm danh mỗi ngày: +1 thẻ
+• Thẻ trùng? Gom 3 thẻ trùng đổi lấy 1 thẻ mới
 
-📱 iPhone: tải trên App Store, tìm "Fast To Win"
+🎁 Phần thưởng sưu tầm:
+• Đủ 3 thẻ: 500 Vàng + 2 Gem
+• Đủ 6 thẻ: 500 Vàng + 10 Gem
+• Đủ cả 8 thẻ: 1.000 Vàng + 20 Gem + KHUNG AVATAR "NOEL 2026" và danh hiệu độc quyền ✨
+
+Ngoài ra mỗi ngày đều có vòng quay may mắn miễn phí, và mời bạn bè cùng chơi thì cả hai đều nhận quà 👫
+
+📱 iPhone: tìm "Fast To Win" trên App Store
+👉 https://apps.apple.com/app/fast-to-win/id6835730095
 💻 Chơi ngay trên web: https://fasttowin.xyz
 🤖 Android: sắp có trên Google Play!
 
-Bạn tìm được 50 số trong bao nhiêu giây? Bình luận kỷ lục của bạn nhé 👇
+Bạn tìm đủ 50 số trong bao nhiêu giây? Bình luận kỷ lục của bạn nhé 👇
+#fasttowin #gametimso #noel2026 #gamemobile #thuthach
+```
+
+### Tiếng Việt: bản ngắn (caption TikTok / Reels, tin nhắn Zalo)
+
+```
+🎄 Noel này sưu tầm đủ 8 thẻ chưa? Thắng trận là có thẻ, điểm danh mỗi ngày +1 thẻ – đủ bộ nhận khung avatar NOEL 2026 độc quyền ✨ Sự kiện 20/12 → 03/01. Tải Fast To Win trên App Store hoặc chơi ngay tại fasttowin.xyz 🔢⚡
+#fasttowin #noel2026 #gamemobile
+```
+
+### English: main post
+
+```
+🎄 FAST TO WIN – CHRISTMAS 2026 CARD EVENT IS LIVE! 🎄
+
+From Dec 20 to Jan 3, play matches and check in every day to collect all 8 Christmas cards:
+⛄ Tiny Snowman, Candy Cane, Jingle Bell, Gingerbread Pal, Gift Stocking...
+🦌 Rare cards: Lightning Reindeer and Twinkle Tree
+⚡ Ultra-rare: SANTA LIGHTNING – who will find it first? 👀
+
+🃏 How to get cards:
+• Win a match (casual or ranked): a guaranteed card
+• Draw or lose: still a chance to get one
+• Daily check-in: +1 card
+• Got duplicates? Trade 3 duplicates for a new card
+
+🎁 Collection rewards:
+• 3 cards: 500 Gold + 2 Gems
+• 6 cards: 500 Gold + 10 Gems
+• All 8 cards: 1,000 Gold + 20 Gems + the exclusive "NOEL 2026" AVATAR FRAME and title ✨
+
+Plus a free Lucky Wheel spin every day, and when you invite a friend, you both get rewards 👫
+
+📱 iPhone: search "Fast To Win" on the App Store
+👉 https://apps.apple.com/app/fast-to-win/id6835730095
+💻 Play now in your browser: https://fasttowin.xyz
+🤖 Android: coming soon to Google Play!
+
+How fast can you find all 50 numbers? Drop your best time in the comments 👇
+#fasttowin #numbergame #christmas2026 #mobilegame #challenge
+```
+
+### English: short version (TikTok / Reels caption)
+
+```
+🎄 Can you collect all 8 Christmas cards? Win a match for a guaranteed card, check in daily for +1 – complete the set to unlock the exclusive NOEL 2026 avatar frame ✨ Event runs Dec 20 → Jan 3. Get Fast To Win on the App Store or play now at fasttowin.xyz 🔢⚡
+#fasttowin #christmas2026 #mobilegame
 ```
 
 ---
