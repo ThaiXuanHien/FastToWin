@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -354,21 +357,24 @@ fun ClanPerksCard(level: Int, onOpenAll: () -> Unit, modifier: Modifier = Modifi
                 Icon(Icons.Rounded.LockOpen, null, tint = A1Palette.Purple2, modifier = Modifier.size(22.dp))
                 Text(buildAnnotatedString {
                     withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold, color = PurpleInk)) { append(localized(TextKey.ClanPerkLevel, "level" to goal.level) + ": ") }
-                    withStyle(SpanStyle(color = PurpleText)) { append(clanTierSummary(goal, tier)) }
+                    withStyle(SpanStyle(color = PurpleText)) { append(clanTierSummary(goal, tier, includeChest = false)) }
                 }, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 18.sp), fontWeight = FontWeight.SemiBold)
             }
         }
     }
 }
 
-/** Những gì [tier] thêm so với [previous], nối bằng " · " (dùng ở thẻ "Cấp 10" và bảng phúc lợi). */
+/**
+ * Những gì [tier] thêm so với [previous], nối bằng " · " (dùng ở thẻ "Cấp 10" và bảng phúc lợi).
+ * Thẻ "Phúc lợi bang" đã có dòng "Rương bang mỗi ngày · Mở ở cấp 7" nên bỏ rương khỏi thẻ mốc ([includeChest] = false).
+ */
 @Composable
-fun clanTierSummary(tier: ClanPerkTier, previous: ClanPerkTier?): String {
+fun clanTierSummary(tier: ClanPerkTier, previous: ClanPerkTier?, includeChest: Boolean = true): String {
     val parts = buildList {
         if (tier.xpBonusPercent > (previous?.xpBonusPercent ?: 0)) add(localized(TextKey.ClanPerkTierXp, "percent" to tier.xpBonusPercent))
         if (tier.winGoldBonusPercent > (previous?.winGoldBonusPercent ?: 0)) add(localized(TextKey.ClanPerkWinGold, "percent" to tier.winGoldBonusPercent))
         if (tier.freeWheelSpins > (previous?.freeWheelSpins ?: 1)) add(localized(TextKey.ClanPerkTierSpins, "count" to tier.freeWheelSpins))
-        if (tier.chestUnlocked && previous?.chestUnlocked != true) add(localized(TextKey.ClanPerkTierChest))
+        if (tier.chestUnlocked && previous?.chestUnlocked != true) { if (includeChest) add(localized(TextKey.ClanPerkTierChest)) }
         else if (tier.chestGold > (previous?.chestGold ?: 0)) add(localized(TextKey.ClanPerkTierBiggerChest, "gold" to tier.chestGold))
         if (tier.eventCardChancePercent > (previous?.eventCardChancePercent ?: 0)) add(localized(TextKey.ClanPerkTierCards, "percent" to tier.eventCardChancePercent))
     }
@@ -388,7 +394,7 @@ fun ClanPerkTiersScreen(clanName: String, level: Int, currentExperience: Int, ne
             A1ProgressBar(if (max) 1f else currentExperience.toFloat() / nextLevelExperience, listOf(A1Palette.Purple1, A1Palette.Purple2))
             Text(
                 if (max) localized(TextKey.MaximumLevel)
-                else localized(TextKey.ClanPerkTiersProgress, "current" to currentExperience, "need" to nextLevelExperience, "next" to level + 1),
+                else localized(TextKey.ClanPerkTiersProgress, "current" to formatNumber(currentExperience), "need" to formatNumber(nextLevelExperience), "next" to level + 1),
                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 18.sp), fontWeight = FontWeight.SemiBold, color = A1Palette.Muted
             )
         }
@@ -440,7 +446,7 @@ fun ClanChestRewardDialog(reward: ClanChestReward, onDismiss: () -> Unit) {
         heroContent = { ClanChestArt(scale = 1.1f, lidOpen = true, modifier = Modifier.padding(top = 18.dp)) },
         heroOverlap = 60.dp
     ) {
-        Row(Modifier.fillMaxWidth().testTag("clan_chest_reward"), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).testTag("clan_chest_reward"), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
             RewardTile(Modifier.widthIn(max = 160.dp).weight(1f), { A1CoinIcon(size = 30.dp) }, "+${reward.gold}", localized(TextKey.Gold))
             if (reward.gems > 0) RewardTile(Modifier.widthIn(max = 160.dp).weight(1f), { A1GemIcon(size = 28.dp) }, "+${reward.gems}", localized(TextKey.Gems))
         }
@@ -452,10 +458,11 @@ fun ClanChestRewardDialog(reward: ClanChestReward, onDismiss: () -> Unit) {
 @Composable
 private fun RewardTile(modifier: Modifier, icon: @Composable () -> Unit, value: String, label: String) {
     Column(
-        modifier.a1Card(radius = 18.dp, depth = 4.dp).padding(horizontal = 4.dp, vertical = 10.dp),
+        modifier.fillMaxHeight().a1Card(radius = 18.dp, depth = 4.dp).padding(horizontal = 4.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        icon()
+        // Khung icon cố định để số và nhãn của ô Vàng/Gem thẳng hàng dù icon khác cỡ.
+        Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) { icon() }
         Text(value, style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp), color = A1Palette.Ink)
         Text(label, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp), fontWeight = FontWeight.SemiBold, color = A1Palette.Muted)
     }
@@ -477,7 +484,7 @@ fun ClanPerkChips(level: Int, modifier: Modifier = Modifier) {
         when {
             tier.chestUnlocked -> A1Tag(localized(TextKey.ClanPerkChipDaily), A1TagTone.YELLOW, icon = Icons.Rounded.Redeem,
                 modifier = Modifier.semantics { contentDescription = chestLabel })
-            tier.freeWheelSpins > 1 -> A1Tag("×${tier.freeWheelSpins}", A1TagTone.BLUE, icon = Icons.Rounded.Cyclone,
+            tier.freeWheelSpins > 1 -> A1Tag(localized(TextKey.ClanPerkChipSpins, "count" to tier.freeWheelSpins), A1TagTone.BLUE, icon = Icons.Rounded.Cyclone,
                 modifier = Modifier.semantics { contentDescription = spinsLabel })
         }
     }

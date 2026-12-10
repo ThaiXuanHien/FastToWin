@@ -1052,7 +1052,7 @@ private fun ClanProgressCard(
             ClanSectionTitle(localized(TextKey.ClanProgressTitle), Modifier.weight(1f))
             Text(
                 if (isMaxLevel) localized(TextKey.MaximumLevel)
-                else "${formatNumber(clan.currentLevelExperience)}/${formatNumber(clan.nextLevelExperience)} XP",
+                else localized(TextKey.ClanProgressValue, "current" to formatNumber(clan.currentLevelExperience), "need" to formatNumber(clan.nextLevelExperience)),
                 style = MaterialTheme.typography.titleSmall,
                 color = A1Palette.Muted
             )
@@ -1480,7 +1480,7 @@ private fun String.clanLogoLabel(): String {
     return localized(key)
 }
 
-private fun formatNumber(value: Int): String {
+internal fun formatNumber(value: Int): String {
     val raw = value.toString()
     return raw.reversed().chunked(3).joinToString(".").reversed()
 }
