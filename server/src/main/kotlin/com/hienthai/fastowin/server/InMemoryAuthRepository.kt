@@ -264,7 +264,8 @@ class InMemoryAuthRepository : AuthRepository {
         true
     }
 
-    override suspend fun deleteAccount(userId: UUID): Boolean = mutex.withLock {
+    // Guests are not stored here (see the guest identity repository), so includeGuest changes nothing.
+    override suspend fun deleteAccount(userId: UUID, includeGuest: Boolean): Boolean = mutex.withLock {
         val removed = accounts.entries.removeAll { it.value.userId == userId }
         if (!removed) return@withLock false
         displayNamesByUserId.remove(userId)

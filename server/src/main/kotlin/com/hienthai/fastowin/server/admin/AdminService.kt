@@ -337,8 +337,8 @@ class AdminService(
     @Volatile var accountEraser: (suspend (UUID) -> Boolean)? = null
 
     /**
-     * Owner-only, CSRF-checked and irreversible: deletes an ACTIVE registered account and its personal
-     * data with the in-app deletion path. The typed player code must match, so a wrong row is refused.
+     * Owner-only, CSRF-checked and irreversible: deletes an ACTIVE registered or guest account and its
+     * personal data with the in-app deletion path. The typed player code must match, so a wrong row is refused.
      */
     suspend fun deletePlayer(token: String?, csrfToken: String?, origin: String?, id: String, request: DeletePlayerRequest): DeletePlayerResponse {
         requireOrigin(origin); uuid(id); val userId = UUID.fromString(id); validateMutation(request.reason, request.requestId)
@@ -347,8 +347,8 @@ class AdminService(
             val actor = principal(token, csrfToken, true, ownerOnly = true).second.identity
             val target = user(id) ?: missing()
             if (!target.playerCode.equals(request.playerCode.trim(), ignoreCase = true)) invalid()
-            if (target.accountType != "REGISTERED" || target.status != "ACTIVE")
-                throw AdminException(409, "NOT_DELETABLE", legacyFallback("Chỉ xoá được tài khoản đã đăng ký đang hoạt động."))
+            if (target.accountType !in DELETABLE_ACCOUNT_TYPES || target.status != "ACTIVE")
+                throw AdminException(409, "NOT_DELETABLE", legacyFallback("Chỉ xoá được tài khoản đang hoạt động (đã đăng ký hoặc khách)."))
             actor.id to target
         }
         if (!eraser(userId)) conflict()
@@ -529,6 +529,8 @@ class AdminService(
         const val SESSION_MILLIS = 8 * 60 * 60 * 1000L
         const val MFA_CHALLENGE_MILLIS = 5 * 60 * 1000L
         const val MFA_MAX_ATTEMPTS = 5
+        /** Owner deletion targets: registered players and leftover guests (guest sign-up closed 12/2026). */
+        val DELETABLE_ACCOUNT_TYPES = setOf("REGISTERED", "GUEST")
     }
 }
 internal fun maskEmail(email: String?): String? {

@@ -45,7 +45,7 @@ class PostgresAdminPlayerDeletionTest {
         }
     }
 
-    @Test fun `guest accounts and runtimes without an account store are refused`() = runTest {
+    @Test fun `owner deletes an active guest account but runtimes without an account store refuse`() = runTest {
         database { source ->
             val service = service(source); service.bootstrapOwner("owner@example.com", PASSWORD); val owner = login(service)
             val guest = UUID.randomUUID()
@@ -55,8 +55,21 @@ class PostgresAdminPlayerDeletionTest {
             assertEquals(503, assertFailsWith<AdminException> { service.deletePlayer(owner.token, owner.response.csrfToken, ORIGIN, guest.toString(), request) }.status)
             val auth = AuthenticationService(PostgresAuthRepository(source), PasswordHasher(1_000))
             service.accountEraser = auth::deleteAccountById
-            assertEquals(409, assertFailsWith<AdminException> { service.deletePlayer(owner.token, owner.response.csrfToken, ORIGIN, guest.toString(), request) }.status)
+            // The typed code still has to match the guest row.
+            assertEquals(400, assertFailsWith<AdminException> { service.deletePlayer(owner.token, owner.response.csrfToken, ORIGIN, guest.toString(), request.copy(playerCode = "OTHERCODE")) }.status)
             assertEquals(1L, count(source, "SELECT count(*) FROM users WHERE id='$guest'"))
+            val result = service.deletePlayer(owner.token, owner.response.csrfToken, ORIGIN, guest.toString(), request)
+            assertTrue(result.deleted); assertEquals("GUESTCODE1", result.playerCode)
+            assertEquals(0L, count(source, "SELECT count(*) FROM users WHERE id='$guest'"))
+            assertEquals(0L, count(source, "SELECT count(*) FROM profiles WHERE user_id='$guest'"))
+            assertEquals(1, service.audit(owner.token, PageRequest(pageSize = 100)).items.count { it.action == "PLAYER_DELETE" })
+            // A real guest (session, stats) is erased the same way; the in-app path still refuses guests.
+            val played = PostgresGuestIdentityRepository(source).resolveGuest("Played guest", null, 1_000).playerId
+            assertFalse(PostgresAuthRepository(source).deleteAccount(UUID.fromString(played)))
+            val playedCode = service.user(owner.token, played).playerCode
+            assertTrue(service.deletePlayer(owner.token, owner.response.csrfToken, ORIGIN, played, DeletePlayerRequest(playedCode, "cleanup", "delete-played")).deleted)
+            assertEquals(0L, count(source, "SELECT count(*) FROM users WHERE id='$played'"))
+            assertEquals(0L, count(source, "SELECT count(*) FROM sessions WHERE user_id='$played'"))
         }
     }
 

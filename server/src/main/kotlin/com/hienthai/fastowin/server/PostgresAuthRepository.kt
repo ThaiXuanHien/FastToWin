@@ -704,7 +704,7 @@ class PostgresAuthRepository(private val dataSource: DataSource) : AuthRepositor
         }
     }
 
-    override suspend fun deleteAccount(userId: UUID): Boolean = withContext(Dispatchers.IO) {
+    override suspend fun deleteAccount(userId: UUID, includeGuest: Boolean): Boolean = withContext(Dispatchers.IO) {
         dataSource.connection.use { connection ->
             connection.autoCommit = false
             try {
@@ -712,9 +712,10 @@ class PostgresAuthRepository(private val dataSource: DataSource) : AuthRepositor
                 com.hienthai.fastowin.server.clanrace.JdbcClanRaceStore(connection).lock()
                 val moderation = com.hienthai.fastowin.server.moderation.JdbcModerationTransaction(connection)
                 val eligible = connection.prepareStatement(
-                    "SELECT id FROM users WHERE id = ? AND account_type = 'REGISTERED' AND status = 'ACTIVE' FOR UPDATE"
+                    "SELECT id FROM users WHERE id = ? AND (account_type = 'REGISTERED' OR (? AND account_type = 'GUEST')) AND status = 'ACTIVE' FOR UPDATE"
                 ).use { statement ->
                     statement.setObject(1, userId)
+                    statement.setBoolean(2, includeGuest)
                     statement.executeQuery().use { it.next() }
                 }
                 if (!eligible) {
