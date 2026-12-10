@@ -47,7 +47,9 @@ class MainActivity : ComponentActivity() {
                 preferencesStore = preferencesStore,
                 devicePlatform = "android",
                 authDiagnosticSink = authDiagnostics,
-                pushBridge = pushBridge
+                pushBridge = pushBridge,
+                // #215: marks "fully drawn" for Play vitals and the startup Macrobenchmark.
+                onStartupComplete = { reportFullyDrawn() }
             )
             }
         }

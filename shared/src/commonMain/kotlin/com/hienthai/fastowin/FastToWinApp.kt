@@ -196,8 +196,11 @@ fun FastToWinApp(
     updateBridge: AppUpdateBridge = NoOpAppUpdateBridge,
     installBridge: AppInstallBridge = NoOpAppInstallBridge,
     pushBridge: AppPushBridge = NoOpAppPushBridge,
-    authDiagnosticSink: AuthDiagnosticSink = NoOpAuthDiagnosticSink
+    authDiagnosticSink: AuthDiagnosticSink = NoOpAuthDiagnosticSink,
+    /** #215: called once when the startup splash goes away (Home or the login screen is usable). */
+    onStartupComplete: () -> Unit = {}
 ) {
+    val currentOnStartupComplete by rememberUpdatedState(onStartupComplete)
     val serviceStatusClient = remember(serverUrl) { ServiceStatusClient(serverUrl) }
     var serviceObservation by remember(serverUrl) { mutableStateOf(com.hienthai.fastowin.data.network.ServiceStatusState()) }
     val serviceStatus = serviceObservation.status
@@ -323,7 +326,12 @@ fun FastToWinApp(
             val waitingForHome = serviceReachable == true && authState.stage == AuthStage.PLAYING &&
                 !serviceObservation.fullyClosed && !homeReady
             val showSplash = !startupSplashDone && (!startupResolved || waitingForHome)
-            LaunchedEffect(showSplash) { if (!showSplash) startupSplashDone = true }
+            LaunchedEffect(showSplash) {
+                if (!showSplash) {
+                    startupSplashDone = true
+                    currentOnStartupComplete()
+                }
+            }
             Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().then(if (showSplash) Modifier.clearAndSetSemantics {} else Modifier)) {
             androidx.compose.runtime.CompositionLocalProvider(
@@ -749,7 +757,6 @@ private fun GameContent(
     LaunchedEffect(luckyWheelController) {
         luckyWheelAdCredits.collect { luckyWheelController?.onAdCredited() }
     }
-    val wheelSounds = com.hienthai.fastowin.platform.rememberWheelSoundPlayer(appPreferences.soundEnabled)
     // #187 friend invites: the player's invite code, invitees and the new player's code field.
     val referralScope = rememberCoroutineScope()
     val currentReferralPreferences by rememberUpdatedState(appPreferences)
@@ -2234,7 +2241,9 @@ private fun GameContent(
                         avatarId = state.profile?.avatarId ?: state.player.avatarId,
                         avatarImageUrl = state.profile?.userId?.let { serverUrl.toAvatarImageUrl(it, state.avatarRevision) }.orEmpty()
                     ),
-                    sounds = wheelSounds,
+                    // #215 C: the wheel's sound player (Android SoundPool) is built only while the wheel is open,
+                    // not in the Home frame.
+                    sounds = com.hienthai.fastowin.platform.rememberWheelSoundPlayer(appPreferences.soundEnabled),
                     onBack = { navigateBack { showLuckyWheel = false } },
                     onRefresh = { luckyWheelScope.launch { luckyWheelController.refresh() } },
                     onSpin = { luckyWheelScope.launch { luckyWheelController.spin() } },

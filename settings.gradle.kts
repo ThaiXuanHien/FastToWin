@@ -29,6 +29,7 @@ dependencyResolutionManagement {
 // must follow npm naming rules (lowercase and no spaces).
 rootProject.name = "fast-to-win"
 include(":app")
+include(":baselineprofile")
 include(":shared")
 include(":protocol")
 include(":server")

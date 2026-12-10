@@ -1,4 +1,8 @@
 [versions]
+baselineProfile = "1.5.0"
+benchmarkMacro = "1.5.0"
+uiautomator = "2.4.1"
+profileInstaller = "1.4.1"
 installReferrer = "2.2"
 agp = "9.1.0"
 coreKtx = "1.19.0"
@@ -37,6 +41,9 @@ lettuce = "7.9.0.RELEASE"
 awsS3 = "2.55.14"
 
 [libraries]
+androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileInstaller" }
+androidx-benchmark-macro-junit4 = { group = "androidx.benchmark", name = "benchmark-macro-junit4", version.ref = "benchmarkMacro" }
+androidx-uiautomator = { group = "androidx.test.uiautomator", name = "uiautomator", version.ref = "uiautomator" }
 android-installreferrer = { group = "com.android.installreferrer", name = "installreferrer", version.ref = "installReferrer" }
 lettuce = { group = "io.lettuce", name = "lettuce-core", version.ref = "lettuce" }
 aws-s3 = { group = "software.amazon.awssdk", name = "s3", version.ref = "awsS3" }
@@ -88,6 +95,8 @@ ktor-server-test-host = { group = "io.ktor", name = "ktor-server-test-host", ver
 [plugins]
 kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
 android-application = { id = "com.android.application", version.ref = "agp" }
+android-test = { id = "com.android.test", version.ref = "agp" }
+androidx-baselineprofile = { id = "androidx.baselineprofile", version.ref = "baselineProfile" }
 android-kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
