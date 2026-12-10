@@ -53,7 +53,12 @@ data class CompletedMatch(
     val roomId: String? = null,
     val clanLevels: Map<String, Int> = emptyMap(),
     /** Tournament bracket matches never drop event cards (issue #173). */
-    val tournamentMatch: Boolean = false
+    val tournamentMatch: Boolean = false,
+    /**
+     * ADR 0003: a casual match against the server bot. Pays half the casual reward and counts for missions and
+     * event cards, but never touches Elo, win stats, match history, clans or referrals. Only humans are listed.
+     */
+    val botMatch: Boolean = false
 )
 
 fun interface MatchResultRepository {

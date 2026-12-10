@@ -118,6 +118,17 @@ class GuestSignupClosedException : RuntimeException()
  * `FASTTOWIN_GUEST_SIGNUP=true|false` wins; otherwise only non-production runtimes allow it, so
  * local development, tests and CI keep working while production refuses new guests.
  */
+/** ADR 0003: FASTTOWIN_BOT_MATCH_WAIT_SECONDS, 5–300 seconds; unset means the default. */
+internal fun botMatchWaitMillis(configured: String?): Long {
+    val text = configured?.trim()?.takeIf { it.isNotEmpty() } ?: return DEFAULT_BOT_MATCH_WAIT_MILLIS
+    val seconds = requireNotNull(text.toLongOrNull()) { "FASTTOWIN_BOT_MATCH_WAIT_SECONDS must be a whole number of seconds" }
+    require(seconds in 5..300) { "FASTTOWIN_BOT_MATCH_WAIT_SECONDS must be between 5 and 300" }
+    return seconds * 1_000
+}
+
+/** ADR 0003: 15 s while the game is quiet (was 120 s); raise it with FASTTOWIN_BOT_MATCH_WAIT_SECONDS. */
+internal const val DEFAULT_BOT_MATCH_WAIT_MILLIS = 15_000L
+
 internal fun guestSignupEnabled(environment: String, configured: String?): Boolean =
     configured?.trim()?.lowercase()?.toBooleanStrictOrNull() ?: (environment != "prod")
 
@@ -142,6 +153,8 @@ class GameEngine(
     private val rewardedAdAvailability: RewardedAdAvailability = RewardedAdAvailability.UNAVAILABLE,
     private val storeSandboxEnabled: Boolean = false,
     private val timeAttackMillis: Long = DEFAULT_TIME_ATTACK_MILLIS,
+    /** ADR 0003: how long a lone player waits in matchmaking before a bot opponent (FASTTOWIN_BOT_MATCH_WAIT_SECONDS). */
+    private val botMatchWaitMillis: Long = DEFAULT_BOT_MATCH_WAIT_MILLIS,
     private val rematchTimeoutMillis: Long = DEFAULT_REMATCH_TIMEOUT_MILLIS,
     /** SẴN SÀNG window before tournament matches after round 1; 0 starts them at once (engine tests of round flow). */
     private val tournamentReadyWindowMillis: Long = 0L,
@@ -2517,9 +2530,14 @@ class GameEngine(
     }
 
     private suspend fun startBotMatch(entry: MatchmakingEntry, checkedPairs: Set<Set<MatchmakingEntry>>): List<Delivery> {
+        if (nowMillis() - entry.joinedAtMillis < botMatchWaitMillis) return emptyList()
+        // ADR 0003: a bot match pays like a casual match against today's cap, decided at start like a human match.
+        // Read outside the engine lock; an unreadable count pays nothing rather than risk paying past the cap.
+        val rewardedToday = runCatching { playQuotaRepository.casualRewardedToday(setOf(entry.playerId), nowMillis())[entry.playerId] ?: 0 }
+            .getOrDefault(PlayQuotaRules.CASUAL_REWARDED_MATCHES)
         val started = mutex.withLock {
             val now = nowMillis()
-            if (!isQueuedForMatchmaking(entry) || now - entry.joinedAtMillis < BOT_MATCH_WAIT_MILLIS) return emptyList()
+            if (!isQueuedForMatchmaking(entry) || now - entry.joinedAtMillis < botMatchWaitMillis) return emptyList()
             // A player may have joined while the sweep checked the block list. Let PvP try that pair first.
             if (matchmakingEntries.values.any { candidate ->
                     compatibleForMatchmaking(entry, candidate, now) && setOf(entry, candidate) !in checkedPairs
@@ -2542,6 +2560,8 @@ class GameEngine(
             }
             val startsAt = now + MATCH_COUNTDOWN_MILLIS
             room.startMatch(startsAt, timeAttackMillis)
+            if (rewardedToday >= PlayQuotaRules.CASUAL_REWARDED_MATCHES) room.rewardCappedPlayerIds = setOf(entry.playerId)
+            else if (rewardedToday == PlayQuotaRules.CASUAL_REWARDED_MATCHES - 1) room.lastRewardPlayerIds = setOf(entry.playerId)
             room.activationPending = true
             room.scheduleBotAction(startsAt)
             matchmakingEntries.remove(entry.playerId)
@@ -2795,14 +2815,19 @@ class GameEngine(
             // ADR 0001 step 1: only this room's writes are ordered against the final save; multi-room work
             // (maintenance, tournaments) still takes the exclusive lock, which waits for this section.
             persistenceMutex.withRoom(roomId ?: completed.matchId) {
+                // Triple: room id, room is gone (no active player or pending removal), snapshot to keep.
                 val remaining = mutex.withLock {
                     rooms.values.firstOrNull { it.matchId == completed.matchId }?.let {
-                        it.id to if (it.id in pendingRoomRemovals || it.activePlayerIds().isEmpty()) null else it.toStoredRoom().copy(pendingCompletedMatch = null)
+                        val gone = it.id in pendingRoomRemovals || it.activePlayerIds().isEmpty()
+                        // Bot rooms live only in memory (persistRoom skips them): never snapshot or store them.
+                        Triple(it.id, gone, if (gone || completed.botMatch) null else it.toStoredRoom().copy(pendingCompletedMatch = null))
                     }
                 }
-                remaining?.let { (id, snapshot) -> if (snapshot == null) activeRoomRepository.delete(id) else activeRoomRepository.save(snapshot) }
+                remaining?.takeUnless { completed.botMatch }?.let { (id, gone, snapshot) ->
+                    if (gone) activeRoomRepository.delete(id) else activeRoomRepository.save(requireNotNull(snapshot))
+                }
                 mutex.withLock {
-                    if (remaining != null && remaining.second == null) {
+                    if (remaining != null && remaining.second) {
                         rooms.remove(remaining.first); pendingRoomRemovals.remove(remaining.first)
                     }
                     pendingCompletedMatches.remove(completed.matchId)
@@ -4638,7 +4663,7 @@ class GameEngine(
             gameMode = gameMode,
             matchType = matchType,
             eventRewards = eventRewards.takeIf { startedAtEpochMillis != null && botPlayerIds.isEmpty() },
-            rewardBreakdowns = if (phase == RoomPhase.FINISHED && !maintenanceAborted && botPlayerIds.isEmpty()) playerIds().associateWith { id ->
+            rewardBreakdowns = if (phase == RoomPhase.FINISHED && !maintenanceAborted) (playerIds() - botPlayerIds.toSet()).associateWith { id ->
                 val outcome = when {
                     gameMode == ProtocolGameMode.TEAM_2V2 -> when {
                         winnerTeamId() == null -> MatchOutcome.DRAW
@@ -4650,7 +4675,7 @@ class GameEngine(
                     else -> MatchOutcome.LOSS
                 }
                 RewardEconomy.matchRewardBreakdown(matchType, outcome, id in intentionalLeavePlayerIds, eventRewards, clanLevels[id] ?: 0,
-                    capped = id in rewardCappedPlayerIds, lastDailyReward = id in lastRewardPlayerIds)
+                    capped = id in rewardCappedPlayerIds, lastDailyReward = id in lastRewardPlayerIds, botMatch = botPlayerIds.isNotEmpty())
             } else emptyMap(),
             phase = phase,
             players = playerIds().mapNotNull { id ->
@@ -4790,7 +4815,8 @@ class GameEngine(
     }
 
     private fun Room.takeCompletedMatch(): CompletedMatch? {
-        if (botPlayerIds.isNotEmpty() || maintenanceAborted || phase != RoomPhase.FINISHED || resultQueued) return null
+        // ADR 0003: bot matches settle too (humans only: bots have no session, so the player list skips them).
+        if (maintenanceAborted || phase != RoomPhase.FINISHED || resultQueued) return null
         val startedAt = startedAtEpochMillis ?: return null
         val winnerId = winnerId()
         resultQueued = true
@@ -4835,7 +4861,8 @@ class GameEngine(
             events = selectionEvents.toList(),
             eventRewards = eventRewards,
             clanLevels = clanLevels,
-            tournamentMatch = tournamentId != null
+            tournamentMatch = tournamentId != null,
+            botMatch = botPlayerIds.isNotEmpty()
         ).also { pendingCompletedMatches[it.matchId] = it }
     }
 
@@ -5959,7 +5986,6 @@ class GameEngine(
         const val MATCHMAKING_EXPAND_STEP = 50
         const val MATCHMAKING_MAX_RANGE = 300
         const val MATCHMAKING_EXPAND_INTERVAL_MILLIS = 10_000L
-        const val BOT_MATCH_WAIT_MILLIS = 120_000L
         const val BOT_MIN_REACTION_MILLIS = 1_200L
         const val BOT_MAX_REACTION_MILLIS = 2_000L
         const val BOT_ROOM_ID_PREFIX = "bot-room-"

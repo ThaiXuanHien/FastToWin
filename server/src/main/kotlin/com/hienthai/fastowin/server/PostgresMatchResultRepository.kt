@@ -32,15 +32,19 @@ class PostgresMatchResultRepository(
             try {
                 JdbcMissionStore(connection).lock()
                 if (insertMatch(connection, match)) {
-                    insertPlayers(connection, match)
-                    insertEvents(connection, match)
-                    if (match.matchType == MatchType.RANKED) updateEloRatings(connection, match)
-                    updateStats(connection, match)
-                    unlockAchievements(connection, match)
-                    updateMissions(connection, match)
-                    if (match.matchType == MatchType.RANKED) updateClanTrophies(connection, match)
-                    JdbcCardEventStore(connection).isolated("match ${match.matchId}") { recordMatch(match, match.tournamentMatch) }
-                    recordReferralMatch(connection, match)
+                    if (match.botMatch) {
+                        settleBotMatch(connection, match)
+                    } else {
+                        insertPlayers(connection, match)
+                        insertEvents(connection, match)
+                        if (match.matchType == MatchType.RANKED) updateEloRatings(connection, match)
+                        updateStats(connection, match)
+                        unlockAchievements(connection, match)
+                        updateMissions(connection, match)
+                        if (match.matchType == MatchType.RANKED) updateClanTrophies(connection, match)
+                        JdbcCardEventStore(connection).isolated("match ${match.matchId}") { recordMatch(match, match.tournamentMatch) }
+                        recordReferralMatch(connection, match)
+                    }
                 }
                 connection.commit()
             } catch (error: Throwable) {
@@ -65,8 +69,8 @@ class PostgresMatchResultRepository(
     private fun insertMatch(connection: Connection, match: CompletedMatch): Boolean =
         connection.prepareStatement(
             """
-            INSERT INTO matches (id, room_name, game_mode, started_at, ended_at, winner_user_id, match_type, event_rewards, room_id)
-            VALUES (?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?)
+            INSERT INTO matches (id, room_name, game_mode, started_at, ended_at, winner_user_id, match_type, event_rewards, room_id, bot_match)
+            VALUES (?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?)
             ON CONFLICT (id) DO NOTHING
             """.trimIndent()
         ).use { statement ->
@@ -75,10 +79,12 @@ class PostgresMatchResultRepository(
             statement.setString(3, match.gameMode.name)
             statement.setTimestamp(4, match.startedAtMillis.toTimestamp())
             statement.setTimestamp(5, match.endedAtMillis.toTimestamp())
-            statement.setObject(6, match.winnerPlayerId?.let(UUID::fromString))
+            // A bot winner is not a user; bot rooms have no room row either (they live only in memory).
+            statement.setObject(6, match.winnerPlayerId?.takeIf { winner -> match.players.any { it.playerId == winner } }?.let(UUID::fromString))
             statement.setString(7, match.matchType.name)
             statement.setString(8, ProtocolJson.encodeToString(match.eventRewards))
-            statement.setObject(9, match.roomId?.let(UUID::fromString))
+            statement.setObject(9, match.roomId?.takeUnless { match.botMatch }?.let(UUID::fromString))
+            statement.setBoolean(10, match.botMatch)
             statement.executeUpdate() == 1
         }
 
@@ -434,6 +440,64 @@ class PostgresMatchResultRepository(
                 matchId = matchId
             )
         }
+    }
+
+    /**
+     * ADR 0003: a bot match pays half the casual reward (counted against today's casual cap through its MATCH wallet
+     * row), unlocks level/gold achievements, advances missions and may drop an event card at the loss chance. It never
+     * writes match_players/match_events, win/loss stats, Elo, clan trophies or referral progress.
+     */
+    private fun settleBotMatch(connection: Connection, match: CompletedMatch) {
+        check(match.matchType == MatchType.CASUAL) { "Bot matches are casual" }
+        val occurredAt = Instant.ofEpochMilli(match.endedAtMillis)
+        // Missions read player_stats (win streak); a capped first match must still find the row.
+        match.players.forEach { player ->
+            connection.prepareStatement("INSERT INTO player_stats (user_id, updated_at) VALUES (?, ?) ON CONFLICT (user_id) DO NOTHING").use {
+                it.setObject(1, UUID.fromString(player.playerId)); it.setTimestamp(2, match.endedAtMillis.toTimestamp()); it.executeUpdate()
+            }
+        }
+        val rewarded = match.players.mapNotNull { player ->
+            val reward = RewardEconomy.matchReward(MatchType.CASUAL, player.outcome, player.intentionalLeave,
+                com.hienthai.fastowin.protocol.MatchRewardEventSnapshot(), capped = player.rewardCapped, botMatch = true)
+            if (reward.gold == 0 && reward.xp == 0) null else player to reward
+        }
+        rewarded.forEach { (player, reward) ->
+            val userId = UUID.fromString(player.playerId)
+            connection.prepareStatement(
+                """
+                INSERT INTO player_stats (user_id, experience_points, gold, updated_at) VALUES (?, ?, ?, ?)
+                ON CONFLICT (user_id) DO UPDATE SET
+                    experience_points = player_stats.experience_points + EXCLUDED.experience_points,
+                    gold = player_stats.gold + EXCLUDED.gold,
+                    updated_at = EXCLUDED.updated_at
+                """.trimIndent()
+            ).use { statement ->
+                statement.setObject(1, userId)
+                statement.setInt(2, reward.xp)
+                statement.setInt(3, reward.gold)
+                statement.setTimestamp(4, match.endedAtMillis.toTimestamp())
+                statement.executeUpdate()
+            }
+            connection.prepareStatement(
+                """
+                INSERT INTO wallet_transactions (id, user_id, source_type, source_id, gold_delta, gems_delta, xp_delta, created_at)
+                VALUES (?, ?, 'MATCH', ?, ?, 0, ?, ?)
+                ON CONFLICT (user_id, source_type, source_id) DO NOTHING
+                """.trimIndent()
+            ).use { statement ->
+                statement.setObject(1, UUID.randomUUID())
+                statement.setObject(2, userId)
+                statement.setString(3, match.matchId)
+                statement.setInt(4, reward.gold)
+                statement.setInt(5, reward.xp)
+                statement.setTimestamp(6, match.endedAtMillis.toTimestamp())
+                statement.executeUpdate()
+            }
+            grantNewAchievements(connection, userId,
+                completedAchievementCodes(achievementProgress(connection, userId), PROGRESSION_ACHIEVEMENT_CODES), occurredAt, null)
+        }
+        updateMissions(connection, match)
+        JdbcCardEventStore(connection).isolated("bot match ${match.matchId}") { recordMatch(match, tournamentMatch = false) }
     }
 
     private fun updateMissions(connection: Connection, match: CompletedMatch) {
