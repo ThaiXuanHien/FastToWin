@@ -80,7 +80,10 @@ const val LUCKY_WHEEL_MAX_AD_SPINS_PER_DAY = 10
     val serverNowEpochMillis: Long,
     /** Bought spins not yet used; [spinPriceGems] 0 means this server does not sell spins. */
     val boughtSpins: Int = 0,
-    val spinPriceGems: Int = 0
+    val spinPriceGems: Int = 0,
+    /** ADR 0004: free spins a day for this player (1 + clan perk) and the clan level that gives the extra. */
+    val freeSpinsPerDay: Int = LUCKY_WHEEL_FREE_SPINS_PER_DAY,
+    val clanLevel: Int = 0
 )
 
 /** [purchased] spends one bought spin; [source] is then ignored. */

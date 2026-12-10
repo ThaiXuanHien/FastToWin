@@ -52,10 +52,11 @@ private val history = listOf(
     spin(1, LuckyWheelSpinSource.FREE, 4, LuckyWheelGrant(xp = 50), 60)
 )
 
-private fun wheelState(free: Int = 1, adLeft: Int = 3, credits: Int = 0, spinning: Boolean = false) = LuckyWheelUiState(
+private fun wheelState(free: Int = 1, adLeft: Int = 3, credits: Int = 0, spinning: Boolean = false, perDay: Int = 1, clanLevel: Int = 0) = LuckyWheelUiState(
     view = LuckyWheelStateResponse(
         available = true, configVersion = 1, slots = approvedSlots, freeSpinsLeft = free, adSpinsLeft = adLeft, adSpinsPerDay = 3,
-        adCredits = credits, nextResetEpochMillis = WHEEL_RESET, recentSpins = history, serverNowEpochMillis = WHEEL_NOW
+        adCredits = credits, nextResetEpochMillis = WHEEL_RESET, recentSpins = history, serverNowEpochMillis = WHEEL_NOW,
+        freeSpinsPerDay = perDay, clanLevel = clanLevel
     ),
     loaded = true, isSpinning = spinning
 )
@@ -93,6 +94,12 @@ fun luckyWheelFree() = WheelFrame { Wheel(wheelState()) }
 @Preview(name = "wheel_free_en_phone_360", widthDp = 360, heightDp = 740)
 @Composable
 fun luckyWheelFreeEnglish() = WheelFrame(AppLanguage.ENGLISH) { Wheel(wheelState()) }
+
+/** ADR 0004: a clan at level 3 gives a second free spin a day. */
+@PreviewTest
+@Preview(name = "wheel_clan_extra_vi_phone_360", widthDp = 360, heightDp = 800)
+@Composable
+fun luckyWheelClanExtra() = WheelFrame { Wheel(wheelState(free = 2, perDay = 2, clanLevel = 3)) }
 
 @PreviewTest
 @Preview(name = "wheel_ad_vi_phone_360", widthDp = 360, heightDp = 740)

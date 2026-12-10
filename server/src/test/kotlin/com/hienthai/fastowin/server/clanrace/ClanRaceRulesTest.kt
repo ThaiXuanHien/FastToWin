@@ -36,7 +36,9 @@ class ClanRaceRulesTest {
         assertEquals(5, ranked(5).clanBonusGold)
         assertEquals(205, ranked(9).totalGold)
         assertEquals(210, ranked(10).totalGold)
-        assertEquals(210, ranked(100).totalGold)
+        assertEquals(210, ranked(19).totalGold)
+        assertEquals(215, ranked(20).totalGold) // ADR 0004: +15% from clan level 20
+        assertEquals(215, ranked(100).totalGold)
         assertEquals(100, ranked(10, MatchOutcome.DRAW).totalGold)
         assertEquals(50, ranked(10, MatchOutcome.LOSS).totalGold)
         assertEquals(0, ranked(10, left = true).totalGold)

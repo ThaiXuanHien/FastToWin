@@ -89,7 +89,10 @@ internal class JdbcCardEventStore(private val c: Connection) {
             val outcome = if (match.botMatch) com.hienthai.fastowin.server.MatchOutcome.LOSS else player.outcome
             val cards = CardEventRules.matchDrop(
                 event.definition, event.id, match.matchId, player.playerId, match.matchType,
-                outcome, player.intentionalLeave, tournamentMatch, match.endedAtMillis
+                outcome, player.intentionalLeave, tournamentMatch, match.endedAtMillis,
+                // ADR 0004: the clan floor (level frozen at start) helps matches against people only.
+                clanDrawLossChancePercent = if (match.botMatch) 0 else
+                    com.hienthai.fastowin.protocol.ClanPerks.forLevel(match.clanLevels[player.playerId] ?: 0).eventCardChancePercent
             )
             grant(event.id, player.playerId, CardGrantSource.MATCH, match.matchId, cards, match.endedAtMillis)
         }

@@ -598,7 +598,7 @@ internal val vietnameseShellAuthTexts = mapOf(
     TextKey.DonateSheetTitle to "Quyên góp cho bang",
     TextKey.DonateSheetSubtitle to "Góp Vàng hoặc Gem để bang lên cấp.",
     TextKey.DonateAmountCta to "QUYÊN GÓP {amount}",
-    TextKey.DonationClanGetsXp to "Bang nhận +{xp} XP",
+    TextKey.DonationClanGetsXp to "Bang nhận +{xp} KN",
     TextKey.ClanJoinRequestsTitle to "Yêu cầu tham gia ({count})",
     TextKey.ClanJoinRequestsEntry to "Yêu cầu tham gia",
     TextKey.ClanJoinRequestsEntryHint to "{count} người đang chờ duyệt",

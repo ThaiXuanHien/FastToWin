@@ -182,7 +182,7 @@ class SocialScreenLocalizationTest {
     fun `clan donation summary resolves explicitly in Vietnamese and English`() {
         val expected = mapOf(
             AppLanguage.ENGLISH to listOf("CLAN PROGRESS", "DONATE", "Contribute Gold or Gems to grow your clan.", "Balance: {amount} {currency}", "Clan XP gained: {xp}", "Your contribution"),
-            AppLanguage.VIETNAMESE to listOf("TIẾN TRÌNH BANG", "QUYÊN GÓP", "Góp Vàng hoặc Gem để cùng phát triển bang hội.", "Số dư: {amount} {currency}", "Bang nhận {xp} XP", "Bạn đã góp"),
+            AppLanguage.VIETNAMESE to listOf("TIẾN TRÌNH BANG", "QUYÊN GÓP", "Góp Vàng hoặc Gem để cùng phát triển bang hội.", "Số dư: {amount} {currency}", "Bang nhận {xp} KN", "Bạn đã góp"),
         )
         val keys = listOf(
             TextKey.ClanProgress,

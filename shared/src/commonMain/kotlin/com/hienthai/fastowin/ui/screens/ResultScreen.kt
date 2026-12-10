@@ -380,6 +380,12 @@ fun ResultScreen(
                     CasualRewardCapNotice(state.playQuota?.casualRewardLimit?.takeIf { it > 0 } ?: 20)
                 }
                 ResultRewardRow(state = state, outcome = outcome)
+                // ADR 0004: phần của bang (đã gộp trong ô Vàng/XP) và kinh nghiệm góp cho bang.
+                state.rewardBreakdowns[state.player.id]?.takeIf {
+                    state.profile != null && it.clanLevel > 0 &&
+                        (it.clanBonusGold > 0 || it.clanBonusXp > 0 || it.clanExperience > 0 || it.clanExperienceCapReached)
+                }?.let { ClanResultBonusRow(it.clanLevel, it.clanBonusGold, it.clanBonusXp, it.clanExperience,
+                    clanExperienceCapped = it.clanExperienceCapReached) }
                 if (state.profile != null && state.rewardBreakdowns[state.player.id]?.lastDailyReward == true) {
                     LastRewardedMatchNote()
                 }
@@ -409,7 +415,7 @@ fun ResultScreen(
                 PaceAnalysisCard(state.player)
                 val breakdown = state.rewardBreakdowns[state.player.id]
                 if (!state.isBotMatch && state.currentMatchId != null && breakdown != null &&
-                    (breakdown.sources.isNotEmpty() || breakdown.bonusGold > 0 || breakdown.bonusXp > 0 || breakdown.clanBonusGold > 0)
+                    (breakdown.sources.isNotEmpty() || breakdown.bonusGold > 0 || breakdown.bonusXp > 0 || breakdown.clanBonusGold > 0 || breakdown.clanBonusXp > 0)
                 ) {
                     RewardBreakdownCard(breakdown, onOpenEvent = onOpenRewardEvent)
                 }

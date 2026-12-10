@@ -596,6 +596,7 @@ private fun GameContent(
     // Offline practice from the connection notice or the offline screen opens the A1 mode select
     // on its Practice tab (same as Home), not the older launcher dialog and mode picker.
     var openPracticeModeSelect by rememberSaveable { mutableStateOf(false) }
+    var openPlayModeSelect by rememberSaveable { mutableStateOf(false) }
     var lobbyModeSelectVisible by remember { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showSeasonHistory by rememberSaveable { mutableStateOf(false) }
@@ -757,6 +758,24 @@ private fun GameContent(
     LaunchedEffect(luckyWheelController) {
         luckyWheelAdCredits.collect { luckyWheelController?.onAdCredited() }
     }
+    // ADR 0004 clan perks: the player's own clan perks and daily chest, read when the clan page opens.
+    val clanPerksScope = rememberCoroutineScope()
+    val clanPerksController = remember(serverUrl, accountUserId, isGuest, authRequestConfigurator) {
+        if (isGuest || accountUserId == null || accessTokenProvider == null) null else
+            com.hienthai.fastowin.state.ClanPerksController(
+                com.hienthai.fastowin.data.network.ClanPerksApiClient(serverUrl,
+                    { force -> if (currentMissionOwner == accountUserId) currentRaceTokenProvider?.invoke(force) else null }, authRequestConfigurator))
+    }
+    val clanPerksState by key(clanPerksController) {
+        clanPerksController?.state?.collectAsState() ?: remember { mutableStateOf(com.hienthai.fastowin.state.ClanPerksUiState()) }
+    }
+    androidx.compose.runtime.SideEffect { clanPerksController?.setContext(accountUserId, state.profile?.clanId) }
+    val clanPerksOpen = state.isClanOpen && !state.isMatchStarted && state.viewedLeaderboardClanId == null
+    LaunchedEffect(clanPerksController, clanPerksOpen, state.profile?.clanId) {
+        clanPerksController?.setContext(accountUserId, state.profile?.clanId)
+        if (clanPerksOpen) clanPerksController?.refresh()
+    }
+    DisposableEffect(clanPerksController) { onDispose { clanPerksController?.close() } }
     // #187 friend invites: the player's invite code, invitees and the new player's code field.
     val referralScope = rememberCoroutineScope()
     val currentReferralPreferences by rememberUpdatedState(appPreferences)
@@ -2790,7 +2809,18 @@ private fun GameContent(
                     onUploadLogo = controller::uploadClanLogo,
                     onRemoveLogo = controller::removeClanLogo,
                     onSetMemberRole = controller::setClanMemberRole,
-                    isLogoUploading = state.isClanLogoUploading
+                    isLogoUploading = state.isClanLogoUploading,
+                    clanPerks = clanPerksState.takeIf { clanPerksController != null },
+                    onClaimClanChest = {
+                        clanPerksScope.launch {
+                            if (clanPerksController?.claimChest() != null) controller.refreshProfileAfterGiftClaim()
+                        }
+                    },
+                    onDismissClanChestReward = { clanPerksController?.dismissReward() },
+                    onClanChestPlayNow = {
+                        navigateToAppRoute("/") { closeLocalScreens(); controller.backToModeSelection(); controller.openHome() }
+                        openPlayModeSelect = true
+                    }
                 ) }
 
                 state.isGameOver -> ResultScreen(
@@ -2846,6 +2876,8 @@ private fun GameContent(
                     state = state,
                     openPracticeModeSelect = openPracticeModeSelect,
                     onPracticeModeSelectOpened = { openPracticeModeSelect = false },
+                    openPlayModeSelect = openPlayModeSelect,
+                    onPlayModeSelectOpened = { openPlayModeSelect = false },
                     onModeSelectVisibleChange = { lobbyModeSelectVisible = it },
                     serverUrl = serverUrl,
                     onModeSelected = controller::selectMode,

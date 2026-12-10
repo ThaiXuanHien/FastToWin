@@ -68,6 +68,8 @@ data class StoredActiveRoom(
     val eventRewards: com.hienthai.fastowin.protocol.MatchRewardEventSnapshot = com.hienthai.fastowin.protocol.MatchRewardEventSnapshot(),
     val intentionalLeavePlayerIds: Set<String> = emptySet(),
     val clanLevels: Map<String, Int> = emptyMap(),
+    /** ADR 0004: clan experience each player had given today when the match started; display only. */
+    val clanExperienceToday: Map<String, Int> = emptyMap(),
     /** Casual-match players past today's rewarded casual matches, frozen at start: they earn no Gold/XP. */
     val rewardCappedPlayerIds: Set<String> = emptySet(),
     /** Casual-match players on their last rewarded casual match of the day (frozen at start); display only. */

@@ -52,6 +52,8 @@ enum class A1TagTone(val background: Color, val content: Color, val border: Colo
     GREEN(Color(0xFFDFF8D0), Color(0xFF1F5A10), Color(0xFF6CC24A)),
     RED(Color(0xFFFFE0E0), Color(0xFF8A1A22), Color(0xFFF08A8A)),
     PURPLE(Color(0xFFECE3FF), Color(0xFF3A1A8A), Color(0xFFA98AF0)),
+    /** Xám xanh cho trạng thái khoá / mới (vd. "Cấp 7" ở Rương bang, "Bang mới"). */
+    SLATE(Color(0xFFEEF3FA), Color(0xFF4F6F96), Color(0xFFB9C9DE)),
     INK(A1Palette.Ink, Color.White, A1Palette.Ink)
 }
 

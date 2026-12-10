@@ -604,6 +604,9 @@ class GameEngine(
                     // Freeze clan eligibility during start admission before the event catalog read.
                     // Later roster/level changes and retries use the durable candidate unchanged.
                     val clanLevels = start.playerIds.associateWith { clanRepository.getClanByUserId(it)?.level ?: 0 }
+                    val clanExperienceToday = runCatching {
+                        clanRepository.clanMatchExperienceToday(clanLevels.filterValues { it > 0 }.keys, nowMillis())
+                    }.getOrDefault(emptyMap())
                     // Casual matches pay Gold/XP only for the first CASUAL_REWARDED_MATCHES of the day (decided at start).
                     val casualRewarded = if (start.chargesQuota) emptyMap() else playQuotaRepository
                         .casualRewardedToday(start.playerIds, nowMillis())
@@ -628,6 +631,7 @@ class GameEngine(
                         val actualStart = nowMillis()
                         detached.startMatch(actualStart, timeAttackMillis, catalog.snapshot(actualStart, detached.matchType))
                         detached.clanLevels = clanLevels
+                        detached.clanExperienceToday = clanExperienceToday
                         detached.rewardCappedPlayerIds = rewardCapped
                         detached.lastRewardPlayerIds = lastReward
                         detached.toStoredRoom()
@@ -2535,6 +2539,11 @@ class GameEngine(
         // Read outside the engine lock; an unreadable count pays nothing rather than risk paying past the cap.
         val rewardedToday = runCatching { playQuotaRepository.casualRewardedToday(setOf(entry.playerId), nowMillis())[entry.playerId] ?: 0 }
             .getOrDefault(PlayQuotaRules.CASUAL_REWARDED_MATCHES)
+        // ADR 0004: the clan level (XP perk, clan experience) is frozen at start, like human matches.
+        val clanLevel = runCatching { clanRepository.getClanByUserId(entry.playerId)?.level ?: 0 }.getOrDefault(0)
+        val clanExperienceToday = if (clanLevel <= 0) 0 else runCatching {
+            clanRepository.clanMatchExperienceToday(setOf(entry.playerId), nowMillis())[entry.playerId] ?: 0
+        }.getOrDefault(0)
         val started = mutex.withLock {
             val now = nowMillis()
             if (!isQueuedForMatchmaking(entry) || now - entry.joinedAtMillis < botMatchWaitMillis) return emptyList()
@@ -2562,6 +2571,8 @@ class GameEngine(
             room.startMatch(startsAt, timeAttackMillis)
             if (rewardedToday >= PlayQuotaRules.CASUAL_REWARDED_MATCHES) room.rewardCappedPlayerIds = setOf(entry.playerId)
             else if (rewardedToday == PlayQuotaRules.CASUAL_REWARDED_MATCHES - 1) room.lastRewardPlayerIds = setOf(entry.playerId)
+            if (clanLevel > 0) room.clanLevels = mapOf(entry.playerId to clanLevel)
+            if (clanExperienceToday > 0) room.clanExperienceToday = mapOf(entry.playerId to clanExperienceToday)
             room.activationPending = true
             room.scheduleBotAction(startsAt)
             matchmakingEntries.remove(entry.playerId)
@@ -2810,8 +2821,8 @@ class GameEngine(
             val roomId = mutex.withLock { rooms.values.firstOrNull { it.matchId == completed.matchId }?.id }
             // Save the exact accepted result before wallet/result work so restored rooms can retry.
             roomId?.let { persistRoom(it) }
-            if (!persistCompletedMatch(completed)) return@withTimeout emptyList()
-            val deliveries = advanceTournamentAfterMatch(completed.matchId)
+            val clanDeliveries = persistCompletedMatch(completed) ?: return@withTimeout emptyList()
+            val deliveries = advanceTournamentAfterMatch(completed.matchId) + clanDeliveries
             // ADR 0001 step 1: only this room's writes are ordered against the final save; multi-room work
             // (maintenance, tournaments) still takes the exclusive lock, which waits for this section.
             persistenceMutex.withRoom(roomId ?: completed.matchId) {
@@ -2844,19 +2855,19 @@ class GameEngine(
         }
     }
 
-    private suspend fun persistCompletedMatch(completed: CompletedMatch): Boolean {
+    /** Saves the result; null when it could not be saved, else the clan chat deliveries the match caused. */
+    private suspend fun persistCompletedMatch(completed: CompletedMatch): List<Delivery>? {
         val profilesBefore = completed.players.associate { player ->
             player.playerId to runCatching {
                 playerProfileRepository.findByPlayerId(player.playerId)
             }.getOrNull()
         }
-        val saved = runCatching { matchResultRepository.save(completed) }
+        val clanEvents = runCatching { matchResultRepository.saveReportingClanEvents(completed) }
             .onFailure { error ->
                 settlementFailures.incrementAndGet()
                 System.err.println("Could not persist match ${completed.matchId}: ${error.message}")
             }
-            .isSuccess
-        if (!saved) return false
+            .getOrNull() ?: return null
         if (completed.matchType == MatchType.CASUAL) {
             val paid = completed.players.filterNot { it.rewardCapped || it.intentionalLeave }.mapTo(mutableSetOf()) { it.playerId }
             if (paid.isNotEmpty()) runCatching { playQuotaRepository.recordCasualRewards(paid, completed.matchId, completed.endedAtMillis) }
@@ -2895,7 +2906,32 @@ class GameEngine(
                 )
             }
         }
-        return true
+        return announceClanMatchEvents(clanEvents)
+    }
+
+    /**
+     * ADR 0004: a clan that levelled up from matches gets the same chat notice as a donation level-up, and
+     * members who can now open today's chest get one push (never in the 22:00-08:00 quiet hours).
+     */
+    private suspend fun announceClanMatchEvents(events: ClanMatchEvents): List<Delivery> {
+        val deliveries = events.levelUps.flatMap { (clanId, level) ->
+            runCatching { postClanSystemMessage(clanId, ClanChatSystemEvent.LEVEL_UP, mapOf("level" to level.toString())) }
+                .getOrDefault(emptyList())
+        }
+        val hour = java.time.Instant.ofEpochMilli(nowMillis()).atZone(DAILY_CHECK_IN_ZONE).hour
+        if (events.chestsReady.isNotEmpty() && hour in CLAN_CHEST_PUSH_START_HOUR until CLAN_CHEST_PUSH_END_HOUR) {
+            events.chestsReady.values.flatten().toSet().forEach { playerId ->
+                runCatching {
+                    pushIfEnabled(
+                        playerId = playerId,
+                        category = PushNotificationCategory.CLAN_ACTIVITY,
+                        content = LocalizedPushContent(TextKey.PushClanChestReadyTitle, TextKey.PushClanChestReadyMessage),
+                        destinationPath = "/clan"
+                    )
+                }
+            }
+        }
+        return deliveries
     }
 
     /** Push text leaves the app, so moderated names are replaced exactly like in-app projections. */
@@ -4485,6 +4521,7 @@ class GameEngine(
             activationPending = activationPending,
             eventRewards = eventRewards,
             clanLevels = clanLevels,
+            clanExperienceToday = clanExperienceToday,
             rewardCappedPlayerIds = rewardCappedPlayerIds,
             lastRewardPlayerIds = lastRewardPlayerIds,
             pendingCompletedMatch = pendingCompletedMatches[matchId],
@@ -4521,6 +4558,7 @@ class GameEngine(
         matchType = matchType,
         eventRewards = eventRewards,
         clanLevels = clanLevels,
+        clanExperienceToday = clanExperienceToday,
         rewardCappedPlayerIds = rewardCappedPlayerIds,
         lastRewardPlayerIds = lastRewardPlayerIds,
         intentionalLeavePlayerIds = intentionalLeavePlayerIds.toMutableSet(),
@@ -4675,7 +4713,8 @@ class GameEngine(
                     else -> MatchOutcome.LOSS
                 }
                 RewardEconomy.matchRewardBreakdown(matchType, outcome, id in intentionalLeavePlayerIds, eventRewards, clanLevels[id] ?: 0,
-                    capped = id in rewardCappedPlayerIds, lastDailyReward = id in lastRewardPlayerIds, botMatch = botPlayerIds.isNotEmpty())
+                    capped = id in rewardCappedPlayerIds, lastDailyReward = id in lastRewardPlayerIds, botMatch = botPlayerIds.isNotEmpty(),
+                    tournamentMatch = tournamentId != null, clanExperienceToday = clanExperienceToday[id] ?: 0)
             } else emptyMap(),
             phase = phase,
             players = playerIds().mapNotNull { id ->
@@ -4999,6 +5038,7 @@ class GameEngine(
         var activationPending: Boolean = false,
         var eventRewards: MatchRewardEventSnapshot = MatchRewardEventSnapshot(),
         var clanLevels: Map<String, Int> = emptyMap(),
+        var clanExperienceToday: Map<String, Int> = emptyMap(),
         var rewardCappedPlayerIds: Set<String> = emptySet(),
         var lastRewardPlayerIds: Set<String> = emptySet(),
         val readyPlayerIds: MutableSet<String> = mutableSetOf(),
@@ -5977,6 +6017,9 @@ class GameEngine(
         const val SURVIVAL_STARTING_LIVES = 3
         const val REACTION_SEGMENT_SIZE = 10
         const val MATCH_COUNTDOWN_MILLIS = 3_000L
+        /** ADR 0004: chest-ready pushes go out from 08:00 until 22:00 Vietnam time only. */
+        const val CLAN_CHEST_PUSH_START_HOUR = 8
+        const val CLAN_CHEST_PUSH_END_HOUR = 22
         const val DEFAULT_REMATCH_TIMEOUT_MILLIS = 30_000L
         const val ROOM_RECONNECT_GRACE_MILLIS = 30_000L
         const val IDLE_SESSION_TTL_MILLIS = 5 * 60_000L

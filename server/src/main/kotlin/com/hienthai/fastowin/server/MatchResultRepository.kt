@@ -61,8 +61,23 @@ data class CompletedMatch(
     val botMatch: Boolean = false
 )
 
+/**
+ * ADR 0004: what a saved match changed in clans, for the engine to announce after the commit.
+ * [levelUps]: clan id -> the level it reached. [chestsReady]: clan id -> members who can now open today's chest.
+ */
+data class ClanMatchEvents(
+    val levelUps: Map<String, Int> = emptyMap(),
+    val chestsReady: Map<String, List<String>> = emptyMap()
+)
+
 fun interface MatchResultRepository {
     suspend fun save(match: CompletedMatch)
+
+    /** Saves like [save] and reports the clan changes; stores without clans report none. */
+    suspend fun saveReportingClanEvents(match: CompletedMatch): ClanMatchEvents {
+        save(match)
+        return ClanMatchEvents()
+    }
 }
 
 object NoOpMatchResultRepository : MatchResultRepository {

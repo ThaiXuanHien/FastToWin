@@ -78,15 +78,17 @@ internal object CardEventRules {
     /** Cards a finished match drops for one player; empty when the match is not eligible. */
     fun matchDrop(
         definition: CardEventDefinition, eventId: String, matchId: String, playerId: String,
-        matchType: MatchType, outcome: MatchOutcome, intentionalLeave: Boolean, tournamentMatch: Boolean, endedAt: Long
+        matchType: MatchType, outcome: MatchOutcome, intentionalLeave: Boolean, tournamentMatch: Boolean, endedAt: Long,
+        /** ADR 0004: the clan perk's floor for the draw/loss chance (0 = none). */
+        clanDrawLossChancePercent: Int = 0
     ): List<String> {
         if (tournamentMatch || intentionalLeave || matchType !in definition.drops.matchTypes) return emptyList()
         if (phase(definition, endedAt) != CardEventPhase.ACTIVE) return emptyList()
         val chance = when (outcome) {
             MatchOutcome.WIN -> definition.drops.winChancePercent
-            MatchOutcome.DRAW -> definition.drops.drawChancePercent
-            MatchOutcome.LOSS -> definition.drops.lossChancePercent
-        }
+            MatchOutcome.DRAW -> maxOf(definition.drops.drawChancePercent, clanDrawLossChancePercent)
+            MatchOutcome.LOSS -> maxOf(definition.drops.lossChancePercent, clanDrawLossChancePercent)
+        }.coerceAtMost(100)
         val seed = "match|$eventId|$matchId|$playerId"
         if (roll(seed, 0) % 100 >= chance) return emptyList()
         return (1..definition.drops.cardsPerMatchDrop).map { pick(definition.cards, roll(seed, it)).code }

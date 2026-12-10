@@ -1,6 +1,6 @@
 # ADR 0004: Phúc lợi bang: vào bang thì lên cấp nhanh hơn và may mắn hơn
 
-- **Trạng thái:** Cơ chế đã duyệt 10/12/2026 (chủ dự án) theo các đề xuất; buff "Ngày may mắn" để sau. Đang làm bảng thiết kế giao diện.
+- **Trạng thái:** Cơ chế đã duyệt 10/12/2026 (chủ dự án) theo các đề xuất; buff "Ngày may mắn" để sau. Thiết kế đã duyệt 10/12/2026; đã code (server, migration V104, app).
 - **Ngày:** 10/12/2026
 - **Liên quan:** ADR 0003 (trận máy có thưởng), #189 (vòng quay may mắn), #173 (sự kiện thẻ), #193–#198 (nhiệm vụ)
 

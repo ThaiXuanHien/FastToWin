@@ -55,6 +55,8 @@ enum class ClanLogoUpdateStatus {
 enum class ClanRoleUpdateStatus { UPDATED, UNCHANGED, NOT_OWNER, NOT_MEMBER, LIMIT_REACHED, FAILED }
 
 interface ClanRepository {
+    /** ADR 0004: clan experience each player gave from matches today (Vietnam day); display only. */
+    suspend fun clanMatchExperienceToday(userIds: Set<String>, nowMillis: Long): Map<String, Int> = emptyMap()
     suspend fun createClan(ownerId: String, name: String, description: String): ClanCreationResult
     suspend fun requestJoinClan(userId: String, clanId: String): ClanJoinRequestResult
     suspend fun respondJoinRequest(

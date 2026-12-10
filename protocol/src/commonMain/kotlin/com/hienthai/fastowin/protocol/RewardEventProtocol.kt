@@ -19,7 +19,15 @@ import kotlinx.serialization.Serializable
     /** A casual match after the day's rewarded casual matches: no Gold/XP was paid. */
     val dailyCapReached: Boolean = false,
     /** The day's last rewarded casual match: paid normally, the next casual matches pay nothing. */
-    val lastDailyReward: Boolean = false
+    val lastDailyReward: Boolean = false,
+    /** ADR 0004: the clan perk's extra XP (already inside [totalXp]). */
+    val clanBonusXp: Int = 0,
+    /** ADR 0004: clan experience this match adds, within the member's daily cap known at match start. */
+    val clanExperience: Int = 0,
+    /** ADR 0004: the member had already given the day's clan experience cap, so this match adds 0. */
+    val clanExperienceCapReached: Boolean = false,
+    /** The clan level frozen at match start; 0 without a clan. */
+    val clanLevel: Int = 0
 )
 /** Player-safe HTTP contract. Administrative identities, audit reasons and preview tokens stay server-side. */
 @Serializable data class RewardEventPublicView(

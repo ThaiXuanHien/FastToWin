@@ -196,6 +196,9 @@ fun LobbyScreen(
     /** True asks the lobby to open Mode select on its Practice tab once (offline practice entry). */
     openPracticeModeSelect: Boolean = false,
     onPracticeModeSelectOpened: () -> Unit = {},
+    /** True asks the lobby to open Mode select on its casual tab once (the clan chest's "Chơi ngay"). */
+    openPlayModeSelect: Boolean = false,
+    onPlayModeSelectOpened: () -> Unit = {},
     /** Tells the app while Mode select is open, so the floating connection notice stays off its Play button. */
     onModeSelectVisibleChange: (Boolean) -> Unit = {}
 ) {
@@ -218,6 +221,14 @@ fun LobbyScreen(
             practiceTabRequest++
             showModeSelect = true
             onPracticeModeSelectOpened()
+        }
+    }
+    LaunchedEffect(openPlayModeSelect, state.lobbyStage) {
+        if (openPlayModeSelect && state.lobbyStage == LobbyStage.SELECT_MODE) {
+            requestedPlayKind = PlayKind.CASUAL.name
+            practiceTabRequest++
+            showModeSelect = true
+            onPlayModeSelectOpened()
         }
     }
     val displayName = (state.profile?.displayName ?: state.player.name).ifBlank { localized(TextKey.Player) }

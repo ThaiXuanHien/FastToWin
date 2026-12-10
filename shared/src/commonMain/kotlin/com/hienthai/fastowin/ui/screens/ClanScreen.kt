@@ -20,6 +20,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -203,7 +204,12 @@ fun ClanScreen(
     /** Hạng của bang trên bảng xếp hạng bang (ô "Xếp hạng"), null khi chưa có. */
     clanRank: Int? = null,
     /** Tăng mỗi lần bấm nút bánh răng trên tiêu đề: mở cài đặt bang (biểu tượng bang). */
-    settingsRequest: Int = 0
+    settingsRequest: Int = 0,
+    /** ADR 0004: phúc lợi và rương bang của bang mình (null khi chưa tải hoặc không có bang). */
+    clanPerks: com.hienthai.fastowin.state.ClanPerksUiState? = null,
+    onClaimClanChest: () -> Unit = {},
+    onDismissClanChestReward: () -> Unit = {},
+    onClanChestPlayNow: () -> Unit = {}
 ) {
     var openLogoAfterCreate by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     SystemBackHandler(enabled = showBackButton, onBack = onBack)
@@ -299,7 +305,11 @@ fun ClanScreen(
                             onRequestJoin = { onJoinClan(currentClan.id) }.takeIf {
                                 myClanId == null && currentClan.members.none { member -> member.userId == currentUserId }
                             },
-                            isJoinPending = currentClan.id in pendingJoinClanIds
+                            isJoinPending = currentClan.id in pendingJoinClanIds,
+                            clanPerks = clanPerks.takeIf { viewedClanId == null && currentClan.id == myClanId },
+                            onClaimChest = onClaimClanChest,
+                            onDismissChestReward = onDismissClanChestReward,
+                            onChestPlayNow = onClanChestPlayNow
                         )
 
                         else -> {
@@ -518,6 +528,7 @@ private fun ClanSummaryCard(
                 fontWeight = FontWeight.SemiBold,
                 color = A1Palette.Muted
             )
+            ClanPerkChips(clan.level)
         }
         ClanJoinButton(isPending, onJoin)
         if (canReportUgcTarget(UgcTargetType.CLAN, clan.id)) {
@@ -613,8 +624,13 @@ fun ClanDetailView(
     initialChatTab: Boolean = false,
     /** Non-null when the viewer is not in any clan: shows "Xin vào" instead of member actions. */
     onRequestJoin: (() -> Unit)? = null,
-    isJoinPending: Boolean = false
+    isJoinPending: Boolean = false,
+    clanPerks: com.hienthai.fastowin.state.ClanPerksUiState? = null,
+    onClaimChest: () -> Unit = {},
+    onDismissChestReward: () -> Unit = {},
+    onChestPlayNow: () -> Unit = {}
 ) {
+    var showPerkTiers by remember(clan.id) { mutableStateOf(false) }
     var showLogoDialog by remember { mutableStateOf(false) }
     var showClanMenu by remember { mutableStateOf(false) }
     var handledSettingsRequest by remember { mutableStateOf(settingsRequest) }
@@ -719,10 +735,31 @@ fun ClanDetailView(
         item(key = "clan_stats") { ClanStats(clan, clanRank) }
         if (withTabs) item(key = "clan_tabs") { clanTabs(Modifier) }
 
+        // ADR 0004 – thứ tự: Rương bang → Phúc lợi bang → Tiến trình bang → Thành viên.
+        val perks = clanPerks?.perks?.takeIf { currentMember != null && it.clanId == clan.id }
+        if (perks != null) item(key = "clan_chest_and_perks") {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val chest: @Composable (Modifier) -> Unit = { m ->
+                    ClanChestCard(perks, clanPerks.isClaiming, onClaimChest, onChestPlayNow, m)
+                }
+                // Từ 600dp: Rương và Phúc lợi đặt cạnh nhau, hai cột bằng nhau.
+                if (maxWidth >= 600.dp) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    chest(Modifier.weight(1f).fillMaxHeight())
+                    ClanPerksCard(clan.level, { showPerkTiers = true }, Modifier.weight(1f).fillMaxHeight())
+                } else Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    chest(Modifier)
+                    ClanPerksCard(clan.level, { showPerkTiers = true })
+                }
+            }
+        } else if (currentMember != null) item(key = "clan_perks") {
+            ClanPerksCard(clan.level, { showPerkTiers = true })
+        }
+
         item(key = "clan_progress") {
             ClanProgressCard(
                 clan = clan,
                 currentMember = currentMember,
+                todayMatchExperience = perks?.let { it.todayMatchExperience to it.matchExperienceCap },
                 // Only members can donate; a visitor sees the progress without the button.
                 onDonate = if (currentMember != null) ({ showDonationDialog = true }) else null
             )
@@ -923,6 +960,10 @@ fun ClanDetailView(
         }
     }
 
+    if (showPerkTiers) {
+        ClanPerkTiersScreen(clan.name, clan.level, clan.currentLevelExperience, clan.nextLevelExperience, onBack = { showPerkTiers = false })
+    }
+    clanPerks?.openedReward?.let { reward -> ClanChestRewardDialog(reward, onDismissChestReward) }
     if (showJoinRequests && isOwner) {
         ClanJoinRequestsScreen(
             requests = clan.joinRequests,
@@ -995,7 +1036,9 @@ fun ClanDetailView(
 private fun ClanProgressCard(
     clan: ClanSnapshot,
     currentMember: ClanMemberSnapshot?,
-    onDonate: (() -> Unit)?
+    onDonate: (() -> Unit)?,
+    /** ADR 0004: (kinh nghiệm bang góp từ trận hôm nay, trần mỗi ngày); null với người xem bang khác. */
+    todayMatchExperience: Pair<Int, Int>? = null
 ) {
     val isMaxLevel = clan.level >= 50 || clan.nextLevelExperience <= 0
     val progress = if (isMaxLevel) 1f else {
@@ -1009,7 +1052,7 @@ private fun ClanProgressCard(
             ClanSectionTitle(localized(TextKey.ClanProgressTitle), Modifier.weight(1f))
             Text(
                 if (isMaxLevel) localized(TextKey.MaximumLevel)
-                else "${formatNumber(clan.currentLevelExperience)}/${formatNumber(clan.nextLevelExperience)} XP",
+                else localized(TextKey.ClanProgressValue, "current" to formatNumber(clan.currentLevelExperience), "need" to formatNumber(clan.nextLevelExperience)),
                 style = MaterialTheme.typography.titleSmall,
                 color = A1Palette.Muted
             )
@@ -1038,6 +1081,7 @@ private fun ClanProgressCard(
                 )
             }
         }
+        todayMatchExperience?.let { (today, cap) -> ClanMatchExperienceNote(today, cap) }
         if (onDonate != null) ArcadeActionButton(
             label = localized(TextKey.DonateToClan),
             onClick = onDonate,
@@ -1436,7 +1480,7 @@ private fun String.clanLogoLabel(): String {
     return localized(key)
 }
 
-private fun formatNumber(value: Int): String {
+internal fun formatNumber(value: Int): String {
     val raw = value.toString()
     return raw.reversed().chunked(3).joinToString(".").reversed()
 }
