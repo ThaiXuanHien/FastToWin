@@ -85,9 +85,11 @@ internal class JdbcCardEventStore(private val c: Connection) {
     fun recordMatch(match: CompletedMatch, tournamentMatch: Boolean) {
         val event = activeAt(match.endedAtMillis) ?: return
         match.players.forEach { player ->
+            // ADR 0003: a bot match always uses the loss chance, so matches against people stay the fastest way.
+            val outcome = if (match.botMatch) com.hienthai.fastowin.server.MatchOutcome.LOSS else player.outcome
             val cards = CardEventRules.matchDrop(
                 event.definition, event.id, match.matchId, player.playerId, match.matchType,
-                player.outcome, player.intentionalLeave, tournamentMatch, match.endedAtMillis
+                outcome, player.intentionalLeave, tournamentMatch, match.endedAtMillis
             )
             grant(event.id, player.playerId, CardGrantSource.MATCH, match.matchId, cards, match.endedAtMillis)
         }

@@ -376,11 +376,11 @@ fun ResultScreen(
                         }
                     }
                 )
-                if (!state.isBotMatch && state.rewardBreakdowns[state.player.id]?.dailyCapReached == true) {
+                if (state.rewardBreakdowns[state.player.id]?.dailyCapReached == true) {
                     CasualRewardCapNotice(state.playQuota?.casualRewardLimit?.takeIf { it > 0 } ?: 20)
                 }
                 ResultRewardRow(state = state, outcome = outcome)
-                if (!state.isBotMatch && state.profile != null && state.rewardBreakdowns[state.player.id]?.lastDailyReward == true) {
+                if (state.profile != null && state.rewardBreakdowns[state.player.id]?.lastDailyReward == true) {
                     LastRewardedMatchNote()
                 }
                 ResultCardEventRow(state.currentMatchId)
@@ -818,8 +818,10 @@ private fun ResultProgressBar(progress: Float) {
 /** Hàng ô thưởng: vàng, XP và nhiệm vụ ngày (thắng) hoặc mẹo chơi (thua). */
 @Composable
 private fun ResultRewardRow(state: GameState, outcome: ResultOutcome) {
-    val showRewards = !state.isBotMatch && state.profile != null
     val breakdown = state.rewardBreakdowns[state.player.id]
+    // ADR 0003: bot matches pay half the casual reward. Show it only when the server sent the breakdown; an older
+    // server pays nothing for a bot match, so the default win/draw/loss amounts would be wrong there.
+    val showRewards = state.profile != null && (!state.isBotMatch || breakdown != null)
     val gold = breakdown?.totalGold ?: when (outcome) {
         ResultOutcome.DRAW -> MATCH_DRAW_REWARD_GOLD
         ResultOutcome.WIN -> MATCH_WIN_REWARD_GOLD

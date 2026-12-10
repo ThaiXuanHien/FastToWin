@@ -13,11 +13,22 @@ internal data class RewardGrant(
 )
 
 internal object RewardEconomy {
+    /** ADR 0003: a bot match pays this share of the casual reward, without event multipliers or clan bonus. */
+    const val BOT_MATCH_REWARD_PERCENT = 50
+
     fun matchRewardBreakdown(matchType: MatchType, outcome: MatchOutcome, intentionalLeave: Boolean,
         eventRewards: MatchRewardEventSnapshot, clanLevel: Int = 0, capped: Boolean = false,
-        lastDailyReward: Boolean = false): MatchRewardBreakdown {
+        lastDailyReward: Boolean = false, botMatch: Boolean = false): MatchRewardBreakdown {
         // Past today's rewarded casual matches the match still counts, but pays no Gold/XP.
         if (capped && matchType == MatchType.CASUAL && !intentionalLeave) return MatchRewardBreakdown(dailyCapReached = true)
+        if (botMatch) {
+            require(matchType == MatchType.CASUAL) { "Bot matches are casual" }
+            val full = matchReward(MatchType.CASUAL, outcome, intentionalLeave)
+            val gold = full.gold * BOT_MATCH_REWARD_PERCENT / 100
+            val xp = full.xp * BOT_MATCH_REWARD_PERCENT / 100
+            return MatchRewardBreakdown(gold, 0, gold, xp, 0, xp, emptyList(), 0,
+                lastDailyReward = lastDailyReward && !intentionalLeave)
+        }
         val base = matchReward(matchType, outcome, intentionalLeave)
         require(eventRewards.goldMultiplier in 1..2 && eventRewards.xpMultiplier in 1..2)
         val clanBonus = if (outcome == MatchOutcome.WIN) {
@@ -35,8 +46,8 @@ internal object RewardEconomy {
     }
 
     fun matchReward(matchType: MatchType, outcome: MatchOutcome, intentionalLeave: Boolean,
-        eventRewards: MatchRewardEventSnapshot, clanLevel: Int = 0, capped: Boolean = false): RewardGrant =
-        matchRewardBreakdown(matchType, outcome, intentionalLeave, eventRewards, clanLevel, capped).let { RewardGrant(gold = it.totalGold, xp = it.totalXp) }
+        eventRewards: MatchRewardEventSnapshot, clanLevel: Int = 0, capped: Boolean = false, botMatch: Boolean = false): RewardGrant =
+        matchRewardBreakdown(matchType, outcome, intentionalLeave, eventRewards, clanLevel, capped, botMatch = botMatch).let { RewardGrant(gold = it.totalGold, xp = it.totalXp) }
 
     fun matchReward(
         matchType: MatchType,

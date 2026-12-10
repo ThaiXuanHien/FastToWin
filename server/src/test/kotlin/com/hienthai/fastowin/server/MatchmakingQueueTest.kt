@@ -15,7 +15,8 @@ class MatchmakingQueueTest {
         val quota = InMemoryPlayQuotaRepository()
         val profiles = mutableMapOf<String, PlayerProfileSnapshot>()
         val testAccounts = mutableSetOf<String>()
-        val engine = GameEngine(nowMillis = { now }, friendRepository = friends, playQuotaRepository = quota,
+        val engine = GameEngine(nowMillis = { now }, botMatchWaitMillis = 120_000L, // queue logic, not bot timing (ADR 0003)
+            friendRepository = friends, playQuotaRepository = quota,
             testAccountDirectory = { it in testAccounts },
             playerProfileRepository = object : PlayerProfileRepository {
                 override suspend fun findByPlayerId(playerId: String): PlayerProfileSnapshot? { profileReads++; return profiles[playerId] }

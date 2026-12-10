@@ -269,7 +269,7 @@ class GameEngineTest {
     }
 
     @Test
-    fun `a lone ranked player gets a bot after two minutes without spending quota or saving a result`() = runTest {
+    fun `a lone ranked player gets a paid casual bot match after the bot wait without spending ranked quota`() = runTest {
         val playerId = UUID.randomUUID()
         val account = AuthenticatedAccount(playerId, "One player")
         val quota = RecordingPlayQuotaRepository()
@@ -287,7 +287,8 @@ class GameEngineTest {
         engine.connectAccount(account)
         engine.handle(playerId.toString(), ClientMessage.JoinMatchmaking(ProtocolGameMode.SPEED_UP, MatchType.RANKED))
 
-        now += 119_999
+        // ADR 0003: the bot comes after 15 seconds by default (was 120).
+        now += DEFAULT_BOT_MATCH_WAIT_MILLIS - 1
         engine.advanceMatchmaking { assertTrue(it.isEmpty()) }
         now++
         val starts = mutableListOf<Delivery>()
@@ -318,9 +319,16 @@ class GameEngineTest {
         }
         assertEquals(com.hienthai.fastowin.protocol.RoomPhase.FINISHED, result.phase)
         assertEquals(playerId.toString(), result.winnerPlayerId)
-        assertTrue(result.rewardBreakdowns.isEmpty())
+        // ADR 0003: half the casual win reward, shown on the result screen; the bot itself gets nothing.
+        val reward = result.rewardBreakdowns.getValue(playerId.toString())
+        assertEquals(40, reward.totalGold); assertEquals(12, reward.totalXp)
+        assertEquals(setOf(playerId.toString()), result.rewardBreakdowns.keys)
+        // No ranked play credit is spent, and the bot room never reaches the active-room store.
         assertTrue(quota.attemptedMatchIds.isEmpty())
-        assertTrue(savedMatches.isEmpty())
+        val saved = savedMatches.single()
+        assertTrue(saved.botMatch); assertEquals(MatchType.CASUAL, saved.matchType)
+        assertEquals(listOf(playerId.toString()), saved.players.map { it.playerId })
+        assertEquals(MatchOutcome.WIN, saved.players.single().outcome)
         assertTrue(activeRooms.loadAll().isEmpty())
 
         engine.handle(playerId.toString(), ClientMessage.LeaveRoom(game.roomId))

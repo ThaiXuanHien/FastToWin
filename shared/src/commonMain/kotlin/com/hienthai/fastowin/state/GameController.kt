@@ -1957,14 +1957,15 @@ class GameController private constructor(
             is ServerMessage.GameStarted -> startMatchCountdown(message.game)
             is ServerMessage.GameStateUpdated -> {
                 applyGameSnapshot(message.game)
-                if (message.game.phase == RoomPhase.FINISHED && !message.game.isBotMatch && accountDisplayName != null) {
+                // ADR 0003: bot matches pay rewards too, so refresh the wallet after them as well.
+                if (message.game.phase == RoomPhase.FINISHED && accountDisplayName != null) {
                     requestProfileRefresh()
                     sendMessage(ClientMessage.GetFriends)
                 }
             }
             is ServerMessage.GameFinished -> {
                 applyGameSnapshot(message.game)
-                if (!message.game.isBotMatch && accountDisplayName != null) {
+                if (accountDisplayName != null) {
                     requestProfileRefresh()
                     sendMessage(ClientMessage.GetFriends)
                 }

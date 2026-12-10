@@ -1,6 +1,6 @@
 # ADR 0003: Gặp đối thủ máy sớm hơn và trận với máy có thưởng
 
-- **Trạng thái:** Đề xuất, chờ chủ dự án duyệt.
+- **Trạng thái:** Đã duyệt 10/12/2026 (chủ dự án): 15 giây, thưởng 50%, thẻ theo tỉ lệ trận thua.
 - **Ngày:** 10/12/2026
 - **Liên quan:** #221 (trần tiếp nhận), #173 (sự kiện thẻ Noel), #213/#214 (giới hạn 20 trận có thưởng mỗi ngày)
 
