@@ -29,5 +29,6 @@ private fun JdbcClanRaceStore.recordScore(kind:String,source:String,player:Strin
         val total=rows("SELECT coalesce(sum(score_units),0) FROM clan_race_events WHERE week_start=? AND clan_id=?",listOf(Date.valueOf(week),uuid(clan))) { it.getBigDecimal(1).toBigIntegerExact() }.single()
         checkedRaceUnits(total+units)
     } catch(_:IllegalArgumentException) { throw AdminException(409,"RACE_SCORE_OVERFLOW","Race score exceeds 38 decimal digits.") }
-    update("INSERT INTO clan_race_events(week_start,source_kind,source_id,user_id,clan_id,tenure_id,occurred_at,score_units) VALUES(?,?,?,?,?,?,?,?)",Date.valueOf(week),kind,source,uuid(player),uuid(clan),uuid(tenure),Timestamp(now),units.toBigDecimal())
+    // ADR 0002: a concurrent duplicate of the same source is ignored like the pre-check above.
+    update("INSERT INTO clan_race_events(week_start,source_kind,source_id,user_id,clan_id,tenure_id,occurred_at,score_units) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(source_kind,source_id,user_id) DO NOTHING",Date.valueOf(week),kind,source,uuid(player),uuid(clan),uuid(tenure),Timestamp(now),units.toBigDecimal())
 }

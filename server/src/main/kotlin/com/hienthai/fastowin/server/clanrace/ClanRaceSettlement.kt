@@ -23,7 +23,7 @@ class ClanRaceSettlement(private val repository:PostgresClanRaceRepository,priva
         var settled=0
         for(week in weeks) {
             try {
-                if(repository.transaction { settle(week,nowMillis()) }) settled++
+                if(repository.transaction(exclusive=true) { settle(week,nowMillis()) }) settled++
             } catch(error:CancellationException) { throw error }
             catch(_:Exception) {
                 repository.transaction {

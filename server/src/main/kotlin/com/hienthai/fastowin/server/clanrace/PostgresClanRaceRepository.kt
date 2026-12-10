@@ -9,21 +9,26 @@ import java.sql.*
 import java.time.*
 import java.util.UUID
 import javax.sql.DataSource
+import com.hienthai.fastowin.server.RaceMissionGate
 
 class PostgresClanRaceRepository(private val source:DataSource) {
-    suspend fun <T> transaction(admin:Boolean=false,block:JdbcClanRaceStore.()->T):T=withContext(Dispatchers.IO) {
-        source.connection.use { c ->
-            c.autoCommit=false
-            try {
-                if(admin) c.createStatement().use { it.execute("SELECT pg_advisory_xact_lock(7421092187349)") }
-                val store=JdbcClanRaceStore(c);store.lock();val value=store.block();c.commit();value
-            } catch(error:Throwable) { c.rollback();throw error }
+    /** [exclusive]: settling a week, membership changes and admin edits freeze every race writer (ADR 0002). */
+    suspend fun <T> transaction(admin:Boolean=false,exclusive:Boolean=admin,block:JdbcClanRaceStore.()->T):T=withContext(Dispatchers.IO) {
+        RaceMissionGate.retryOnConflict {
+            source.connection.use { c ->
+                c.autoCommit=false
+                try {
+                    if(admin) c.createStatement().use { it.execute("SELECT pg_advisory_xact_lock(7421092187349)") }
+                    val store=JdbcClanRaceStore(c);store.lock(exclusive);val value=store.block();c.commit();value
+                } catch(error:Throwable) { c.rollback();throw error }
+            }
         }
     }
 }
 class JdbcClanRaceStore(internal val c:Connection) {
     internal val admin:AdminTransaction=JdbcAdminTransaction(c)
-    fun lock() { c.createStatement().use { it.execute("SELECT pg_advisory_xact_lock(7421092187355)") } }
+    /** ADR 0002: shared for scoring and reads; exclusive for settlement, membership changes, admin, deletion. */
+    fun lock(exclusive:Boolean=false) { RaceMissionGate.take(c,exclusive) }
     /** Only server callers supply time, after acquiring the shared gate. Transaction-local, never an HTTP input. */
     fun setTime(now:Long) { rows("SELECT set_config('fasttowin.race_now',?,true)",listOf(Instant.ofEpochMilli(now).toString())) { it.getString(1) } }
     internal fun <T> rows(sql:String,values:List<Any?> = emptyList(),read:(ResultSet)->T):List<T> = c.prepareStatement(sql).use { s ->

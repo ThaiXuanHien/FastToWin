@@ -13,16 +13,22 @@ import java.sql.*
 import java.time.LocalDate
 import java.util.UUID
 import javax.sql.DataSource
+import com.hienthai.fastowin.server.RaceMissionGate
 
-/** Each transaction takes the catalog gate before player/clan wallet locks. External settlement callers use lock() first. */
+/**
+ * Each transaction takes the race/mission gate ([RaceMissionGate]) before player/clan wallet locks: shared for
+ * player work, exclusive for admin catalog changes. External callers use lock() first.
+ */
 class PostgresMissionRepository(private val source:DataSource) {
     suspend fun <T> transaction(admin:Boolean=false,block:JdbcMissionStore.()->T):T=withContext(Dispatchers.IO) {
-        source.connection.use { c ->
-            c.autoCommit=false
-            try {
-                if(admin) c.createStatement().use { it.execute("SELECT pg_advisory_xact_lock(7421092187349)") }
-                val store=JdbcMissionStore(c);store.lock();val value=store.block();c.commit();value
-            } catch(error:Throwable) { c.rollback();throw error }
+        RaceMissionGate.retryOnConflict {
+            source.connection.use { c ->
+                c.autoCommit=false
+                try {
+                    if(admin) c.createStatement().use { it.execute("SELECT pg_advisory_xact_lock(7421092187349)") }
+                    val store=JdbcMissionStore(c);store.lock(exclusive=admin);val value=store.block();c.commit();value
+                } catch(error:Throwable) { c.rollback();throw error }
+            }
         }
     }
 }
@@ -32,7 +38,8 @@ internal data class MissionInstance(val id:String,val owner:String,val start:Loc
 class JdbcMissionStore(private val c:Connection) {
     internal val connection:Connection get()=c
     internal val admin:AdminTransaction=JdbcAdminTransaction(c)
-    fun lock() { c.createStatement().use { it.execute("SELECT pg_advisory_xact_lock(7421092187355)") } }
+    /** ADR 0002: shared unless the caller must freeze all mission/race writers (admin, startup import). */
+    fun lock(exclusive:Boolean=false) { RaceMissionGate.take(c,exclusive) }
     internal fun <T> rows(sql:String,values:List<Any?> = emptyList(),read:(ResultSet)->T):List<T> = c.prepareStatement(sql).use { s ->
         values.forEachIndexed { index,value -> s.setObject(index+1,value) };s.executeQuery().use { r -> buildList { while(r.next()) add(read(r)) } }
     }
@@ -92,11 +99,13 @@ class JdbcMissionStore(private val c:Connection) {
         return definitions.associateWith { (completed[it]?:0L) to (claimed[it]?:0L) }
     }
     internal fun plan(scope:MissionScope,period:MissionCadence,start:LocalDate):List<MissionSelection> {
-        rows("SELECT selection FROM mission_periods WHERE scope=? AND cadence=? AND period_start=?",listOf(scope.name,period.name,Date.valueOf(start))) { Json.decodeFromString<List<MissionSelection>>(it.getString(1)) }.singleOrNull()?.let { return it }
+        fun stored()=rows("SELECT selection FROM mission_periods WHERE scope=? AND cadence=? AND period_start=?",listOf(scope.name,period.name,Date.valueOf(start))) { Json.decodeFromString<List<MissionSelection>>(it.getString(1)) }.singleOrNull()
+        stored()?.let { return it }
         val pool=selections(scope,period,start)
         val selected=if(scope==MissionScope.CLAN) pool else planPersonal(period,start,pool)
-        update("INSERT INTO mission_periods(scope,cadence,period_start,selection) VALUES (?,?,?,?)",scope.name,period.name,Date.valueOf(start),Json.encodeToString(selected))
-        return selected
+        // ADR 0002: players open a new period concurrently under the shared gate; the first stored plan wins.
+        if(update("INSERT INTO mission_periods(scope,cadence,period_start,selection) VALUES (?,?,?,?) ON CONFLICT DO NOTHING",scope.name,period.name,Date.valueOf(start),Json.encodeToString(selected))==1) return selected
+        return stored()?:error("Mission period plan vanished")
     }
     private fun create(owner:String,start:LocalDate,selection:MissionSelection,progress:Int=0,legacy:String?=null):String {
         val instanceId=UUID.nameUUIDFromBytes("$owner:${selection.definitionId}:$start".toByteArray()).toString()
@@ -159,12 +168,13 @@ class JdbcMissionStore(private val c:Connection) {
         val config=instance.selection.config
         val tenure=if(config.scope==MissionScope.CLAN && instance.progress<config.target) JdbcClanRaceStore(c).currentTenure(player,instance.owner) else null
         if(update("INSERT INTO mission_progress_events(instance_id,user_id,source_id,amount,occurred_at,race_tenure_id) VALUES (?,?,?,?,?,?) ON CONFLICT DO NOTHING",id(instance.id),id(player),source,increment,Timestamp(now),tenure?.let(::id))==0) return
-        update("UPDATE mission_instances SET progress=LEAST(?,progress::bigint+?) WHERE id=?",config.target,increment,id(instance.id))
+        // ADR 0002: concurrent writers for one owner (match, ad, check-in) each add atomically; mirror the stored total.
+        val progress=rows("UPDATE mission_instances SET progress=LEAST(?,progress::bigint+?) WHERE id=? RETURNING progress",listOf(config.target,increment,id(instance.id))) { it.getInt(1) }.single()
         if(instance.legacySource=="CLAN_QUEST") {
             update("UPDATE clans SET quest_progress=quest_progress+? WHERE id=?",increment,id(instance.owner))
             update("UPDATE clan_members SET quest_contribution=quest_contribution+? WHERE clan_id=? AND user_id=?",increment,id(instance.owner),id(player))
         }
-        if(config.scope==MissionScope.PERSONAL) projectPersonal(instance.copy(progress=minOf(config.target.toLong(),instance.progress.toLong()+increment).toInt()),player)
+        if(config.scope==MissionScope.PERSONAL) projectPersonal(instance.copy(progress=progress),player)
     }
     fun addLegacyQuestProgress(clan:String,player:String,amount:Int):Boolean {
         if(amount<=0 || !member(player,clan)) return false
@@ -175,7 +185,7 @@ class JdbcMissionStore(private val c:Connection) {
         val config=instance.selection.config
         update("""INSERT INTO user_missions(user_id,mission_code,period_start,progress,target,reward_xp,reward_gold,reward_gems,completed_at)
             VALUES (?,?,?,?,?,?,?,?,CASE WHEN ?>=? THEN CURRENT_TIMESTAMP ELSE NULL END)
-            ON CONFLICT(user_id,mission_code,period_start) DO UPDATE SET progress=excluded.progress,completed_at=COALESCE(user_missions.completed_at,excluded.completed_at)""",
+            ON CONFLICT(user_id,mission_code,period_start) DO UPDATE SET progress=GREATEST(user_missions.progress,excluded.progress),completed_at=COALESCE(user_missions.completed_at,excluded.completed_at)""",
             id(player),config.code,Date.valueOf(instance.start),instance.progress,config.target,config.reward.xp,config.reward.gold,config.reward.gems,instance.progress,config.target)
     }
     internal fun claim(player:String,instanceId:String,requestId:String,now:Long=System.currentTimeMillis()):MissionClaimResponse {
@@ -238,6 +248,8 @@ class JdbcMissionStore(private val c:Connection) {
         com.hienthai.fastowin.server.MissionDefinition(config.code,title,key,config.target,config.reward.xp,config.reward.gold,config.reward.gems,com.hienthai.fastowin.server.MissionPeriod.valueOf(config.period.name),config.difficulty)
     }
     private fun legacyDefinition(config:MissionConfig):MissionSelection {
+        // ADR 0002: two shared-gate transactions may import the same legacy code; serialize per code, then re-read.
+        rows("SELECT pg_advisory_xact_lock(hashtext(?))",listOf("mission-legacy:${config.code}")) { }
         val existing=catalog().firstOrNull { it.draft.code==config.code }
         if(existing!=null) {
             val revision=rows("SELECT revision FROM mission_revisions WHERE definition_id=? ORDER BY revision LIMIT 1",listOf(id(existing.id))) { it.getLong(1) }.single()
@@ -261,10 +273,11 @@ class JdbcMissionStore(private val c:Connection) {
             if(claimedAt!=null) update("INSERT INTO mission_claims(instance_id,user_id,request_id,claimed_at) VALUES (?,?,?,?) ON CONFLICT DO NOTHING",id(instance),id(player),"migration:$instance",claimedAt)
         }
     }
-    fun migrateClan(clan:String) {
+    /** [resync]: only the exclusive startup import may overwrite progress; runtime callers hold the shared gate. */
+    fun migrateClan(clan:String,resync:Boolean=false) {
         val value=rows("SELECT m.target,c.quest_progress,m.reward_xp,m.reward_gold,m.reward_gems FROM mission_legacy_clans m JOIN clans c ON c.id=m.clan_id WHERE c.id=?",listOf(id(clan))) { MissionConfig("LEGACY_CLAN_QUEST",MissionScope.CLAN,MissionAction.WIN,MissionCadence.WEEKLY,MissionDifficulty.NORMAL,it.getInt(1),MissionReward(it.getInt(3),it.getInt(4),it.getInt(5))) to it.getInt(2) }.singleOrNull()?:return
         val instance=create(clan,LocalDate.of(1970,1,1),legacyDefinition(value.first),value.second,"CLAN_QUEST")
-        update("UPDATE mission_instances SET progress=? WHERE id=?",value.second,id(instance))
+        if(resync) update("UPDATE mission_instances SET progress=? WHERE id=?",value.second,id(instance))
         rows("SELECT user_id,max(contribution) AS contribution,bool_or(claimed) AS claimed FROM (SELECT user_id,contribution,claimed FROM mission_legacy_clan_members WHERE clan_id=? UNION ALL SELECT user_id,quest_contribution,quest_reward_claimed FROM clan_members WHERE clan_id=?) m GROUP BY user_id",listOf(id(clan),id(clan))) { Triple(it.getString(1),it.getInt(2),it.getBoolean(3)) }.forEach { (player,progress,wasClaimed) ->
             update("INSERT INTO mission_progress_events(instance_id,user_id,source_id,amount,occurred_at) VALUES (?,?,'legacy-contribution',?,CURRENT_TIMESTAMP) ON CONFLICT DO NOTHING",id(instance),id(player),progress)
             if(wasClaimed) update("INSERT INTO mission_claims(instance_id,user_id,request_id) VALUES (?,?,?) ON CONFLICT DO NOTHING",id(instance),id(player),"migration:$instance")
@@ -273,6 +286,6 @@ class JdbcMissionStore(private val c:Connection) {
     /** One-time/idempotent compatibility import, also safe to run after restoring a legacy fixture. */
     fun migrateLegacy() {
         rows("SELECT DISTINCT user_id FROM user_missions") { it.getString(1) }.forEach(::migratePersonal)
-        rows("SELECT id FROM clans") { it.getString(1) }.forEach(::migrateClan)
+        rows("SELECT id FROM clans") { it.getString(1) }.forEach { migrateClan(it,resync=true) }
     }
 }

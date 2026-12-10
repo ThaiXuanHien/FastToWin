@@ -359,3 +359,38 @@ s1 trông nhanh hơn s2 vì lúc đó 20–30% cặp không vào được trận
 - Ở 3.000 người (4 vCPU) server vẫn quá tải (ping timeout, socket bị đóng), giống trước.
 - Báo cáo: `.artifacts/load-tests/scale-2026-12-09T10-26-55-279Z-4vcpu-lock-s0`, `...10-32-44-918Z-4vcpu-lock-s1`,
   các thư mục `*-4vcpu-lock-s2`, `*-4vcpu-lock-s3`, `*-2vcpu-lock-s0`, `*-2vcpu-lock-s3` (máy local, không commit).
+
+## #225: cổng nhiệm vụ/đua clan dùng chung (ADR 0002) — 09/12/2026 tối
+
+Bản `gate-v2` (nhánh `perf/225-shared-gate`), so với `lock-s3` (đang chạy trên prod). Cùng máy, cùng cách đo với mục
+trên: giữ 60 giây mỗi mức, tăng 50 người/giây.
+
+**Vì sao:** lấy mẫu `pg_stat_activity` ở 1.000 người cho thấy 965/1.123 kết nối đang chờ
+`pg_advisory_xact_lock(7421092187355)`. Bản tắt hẳn việc ghi snapshot phòng (`no-room-db`) thì độ trễ không đổi
+(1.000 người: p95 998 ms), nên nút thắt là khóa chứ không phải dung lượng ghi.
+
+4 vCPU (`--server-cpus 8 --server-heap-mb 1536 --pool-size 10`):
+
+| Người | `lock-s3` p95 | `gate-v2` p95 | Lượt chọn/giây | Trận xong/phút | CPU Postgres | Khỏe |
+| ---: | ---: | ---: | ---: | ---: | ---: | :---: |
+| 500 | 393 ms | **10 ms** | 206 → 219 | 257 → 300 | 58 → 82% | ✅ |
+| 1.000 | 978 ms | **28 ms** | 352 → 430 | 300 → 600 | 96 → 154% | ✅ |
+| 1.500 | 2.160 ms | 275 ms | 358 → 606 | 453 → 826 | 113 → 220% | ❌ (sát ngưỡng) |
+| 2.000 | 3.274 ms | 2.035 ms | 455 → 519 | 471 → 607 | 138 → 196% | ❌ |
+
+2 vCPU giống prod (`--server-cpus 4 --server-heap-mb 512 --pool-size 4`):
+
+| Người | `lock-s3` p95 | `gate-v2` p95 | Lượt chọn/giây | Khỏe |
+| ---: | ---: | ---: | ---: | :---: |
+| 500 | 378 ms | **52 ms** | 206 → 213 | ✅ (trước đây ❌) |
+| 1.000 | 1.370 ms | 480 ms | 330 → 355 | ❌ |
+| 1.500 | 2.581 ms | 1.454 ms | 288 → 364 | ❌ |
+
+Không có lỗi chọn số hay lỗi bắt đầu trận ở mọi mức tới 2.000 người. 3.000 người vẫn quá tải như trước.
+
+**Kết luận:**
+- Đạt mục tiêu ADR 0001 (≥ 1.000 người khỏe ở 4 vCPU). Bản thử không sửa gì thêm (`shared-gate`) đạt 1.500.
+  Bản thật chậm hơn một chút ở 1.500 người (275 ms so với 178 ms). Có thể do dao động giữa các lần đo, hoặc do
+  thêm truy vấn sắp thứ tự clan khi lưu trận.
+- Ở 2 vCPU, giới hạn kế tiếp là pool 4 kết nối (`dbPoolPendingMax` 29–60). Ở 4 vCPU là CPU của Postgres.
+- Trần tiếp nhận 800 trên prod (2 vCPU) vẫn hợp lý: mượt tới 500 người, chậm dần nhưng không lỗi tới 2.000.

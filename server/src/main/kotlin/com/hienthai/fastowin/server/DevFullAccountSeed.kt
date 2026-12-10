@@ -48,7 +48,7 @@ fun main() {
         val passwordHash = PasswordHasher().hash(password)
         dataSource.connection.use { connection ->
             connection.autoCommit = false
-            com.hienthai.fastowin.server.clanrace.JdbcClanRaceStore(connection).lock()
+            com.hienthai.fastowin.server.clanrace.JdbcClanRaceStore(connection).lock(exclusive = true)
             try {
                 val userId = seedFullDevelopmentAccount(connection, email, passwordHash, displayName)
                 connection.commit()

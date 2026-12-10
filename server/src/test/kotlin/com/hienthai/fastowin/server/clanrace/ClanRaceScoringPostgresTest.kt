@@ -124,12 +124,12 @@ class ClanRaceScoringPostgresTest {
             assertEquals("1",scalar("SELECT count(*) FROM clan_race_events"))
         }
     }
-    @Test fun `time sampled after shared gate waits assigns donation to new week`()=runTest {
+    @Test fun `time sampled after exclusive gate waits assigns donation to new week`()=runTest {
         raceDatabase {
             publishRace();publishRace("2026-11-02");val player=player().userId;val clan=clan(player);fund(player)
             advance("2026-11-01T16:59:59.999Z")
             source.connection.use { blocker ->
-                blocker.autoCommit=false;JdbcClanRaceStore(blocker).lock()
+                blocker.autoCommit=false;JdbcClanRaceStore(blocker).lock(exclusive=true) // a settlement-style freeze (ADR 0002)
                 val blockerPid=blocker.createStatement().use { statement -> statement.executeQuery("SELECT pg_backend_pid()").use { it.next();it.getInt(1) } }
                 assertTrue(scalar("SELECT current_setting('application_name')").startsWith("race_fixture_"))
                 coroutineScope {
