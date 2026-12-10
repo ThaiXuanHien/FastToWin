@@ -430,6 +430,22 @@ class PostgresClanRepository(
         }
     }
 
+    override suspend fun clanMatchExperienceToday(userIds: Set<String>, nowMillis: Long): Map<String, Int> =
+        if (userIds.isEmpty()) emptyMap() else withContext(Dispatchers.IO) {
+            val day = java.sql.Date.valueOf(dailyCheckInDate(java.time.Instant.ofEpochMilli(nowMillis)))
+            dataSource.connection.use { connection ->
+                connection.prepareStatement(
+                    "SELECT user_id, SUM(amount) FROM clan_match_experience WHERE user_id = ANY(?) AND day = ? GROUP BY user_id"
+                ).use { statement ->
+                    statement.setArray(1, connection.createArrayOf("uuid", userIds.mapNotNull { runCatching { UUID.fromString(it) }.getOrNull() }.toTypedArray()))
+                    statement.setDate(2, day)
+                    statement.executeQuery().use { result ->
+                        buildMap { while (result.next()) put(result.getString(1), result.getInt(2)) }
+                    }
+                }
+            }
+        }
+
     override suspend fun getClanByUserId(userId: String): ClanSnapshot? = withContext(Dispatchers.IO) {
         val clanId = dataSource.connection.use { connection ->
             connection.prepareStatement("SELECT clan_id FROM clan_members WHERE user_id = ?").use { statement ->

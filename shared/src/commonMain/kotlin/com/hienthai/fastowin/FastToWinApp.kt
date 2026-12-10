@@ -596,6 +596,7 @@ private fun GameContent(
     // Offline practice from the connection notice or the offline screen opens the A1 mode select
     // on its Practice tab (same as Home), not the older launcher dialog and mode picker.
     var openPracticeModeSelect by rememberSaveable { mutableStateOf(false) }
+    var openPlayModeSelect by rememberSaveable { mutableStateOf(false) }
     var lobbyModeSelectVisible by remember { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showSeasonHistory by rememberSaveable { mutableStateOf(false) }
@@ -2816,7 +2817,10 @@ private fun GameContent(
                         }
                     },
                     onDismissClanChestReward = { clanPerksController?.dismissReward() },
-                    onClanChestPlayNow = { navigateToAppRoute("/") { closeLocalScreens(); controller.backToModeSelection(); controller.openHome() } }
+                    onClanChestPlayNow = {
+                        navigateToAppRoute("/") { closeLocalScreens(); controller.backToModeSelection(); controller.openHome() }
+                        openPlayModeSelect = true
+                    }
                 ) }
 
                 state.isGameOver -> ResultScreen(
@@ -2872,6 +2876,8 @@ private fun GameContent(
                     state = state,
                     openPracticeModeSelect = openPracticeModeSelect,
                     onPracticeModeSelectOpened = { openPracticeModeSelect = false },
+                    openPlayModeSelect = openPlayModeSelect,
+                    onPlayModeSelectOpened = { openPlayModeSelect = false },
                     onModeSelectVisibleChange = { lobbyModeSelectVisible = it },
                     serverUrl = serverUrl,
                     onModeSelected = controller::selectMode,

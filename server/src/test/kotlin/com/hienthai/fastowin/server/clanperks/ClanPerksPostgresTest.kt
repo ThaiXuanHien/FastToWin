@@ -70,8 +70,9 @@ class ClanPerksPostgresTest {
             // A bot match adds half; a test account adds nothing.
             execute("UPDATE clans SET experience_points=995 WHERE id='$clan'")
             execute("DELETE FROM clan_match_experience WHERE user_id='$b'")
-            repository.save(match(b, b, MatchOutcome.WIN, mapOf(b to 1), type = MatchType.CASUAL, bot = true))
+            val levelUp = repository.saveReportingClanEvents(match(b, b, MatchOutcome.WIN, mapOf(b to 1), type = MatchType.CASUAL, bot = true))
             assertEquals("1000|2", scalar("SELECT experience_points || '|' || level FROM clans WHERE id='$clan'"), "bot win adds 5 and levels the clan up")
+            assertEquals(mapOf(clan to 2), levelUp.levelUps, "a level reached from a match is reported for the clan chat notice")
             execute("UPDATE users SET is_test_account=TRUE WHERE id='$b'")
             repository.save(match(b, b, MatchOutcome.WIN, mapOf(b to 1), type = MatchType.CASUAL, bot = true))
             assertEquals("1000", scalar("SELECT experience_points FROM clans WHERE id='$clan'"))
@@ -88,7 +89,8 @@ class ClanPerksPostgresTest {
             suspend fun state(player: String) = perks.transaction { JdbcClanPerksStore(it).perks(player, now) }!!.chest
 
             assertEquals(ClanChestState.PROGRESS, state(a).state)
-            repository.save(match(a, b, MatchOutcome.WIN, mapOf(a to 7, b to 7)))
+            val opened = repository.saveReportingClanEvents(match(a, b, MatchOutcome.WIN, mapOf(a to 7, b to 7)))
+            assertEquals(setOf(a, b), opened.chestsReady[clan].orEmpty().toSet(), "the match that reaches the requirement reports who can open it")
             val open = state(a)
             assertEquals(listOf(2, 2, 3), listOf(open.playedToday, open.required, open.memberCount))
             assertEquals(ClanChestState.READY, open.state)
@@ -96,7 +98,8 @@ class ClanPerksPostgresTest {
 
             // Joined today and played: still not eligible.
             member(clan, fresh, joinedAt = "2026-10-24 09:00:00+07")
-            repository.save(match(fresh, c, MatchOutcome.WIN, mapOf(fresh to 7, c to 7)))
+            val later = repository.saveReportingClanEvents(match(fresh, c, MatchOutcome.WIN, mapOf(fresh to 7, c to 7)))
+            assertEquals(emptyMap(), later.chestsReady, "already open: no second push")
             assertEquals(ClanChestState.NEW_MEMBER, state(fresh).state)
             assertEquals(ClanChestState.READY, state(c).state)
 

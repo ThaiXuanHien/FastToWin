@@ -23,11 +23,16 @@ class PostgresMatchResultRepository(
      * One transaction per match. The race/mission gate is shared (ADR 0002), so results of different matches are
      * saved in parallel; a rare deadlock between them is retried in full (`insertMatch` keeps a retry idempotent).
      */
-    override suspend fun save(match: CompletedMatch): Unit = withContext(Dispatchers.IO) {
+    override suspend fun save(match: CompletedMatch) {
+        saveReportingClanEvents(match)
+    }
+
+    override suspend fun saveReportingClanEvents(match: CompletedMatch): ClanMatchEvents = withContext(Dispatchers.IO) {
         RaceMissionGate.retryOnConflict { saveOnce(match) }
     }
 
-    private fun saveOnce(match: CompletedMatch) {
+    private fun saveOnce(match: CompletedMatch): ClanMatchEvents {
+        var events = ClanMatchEvents()
         dataSource.connection.use { connection ->
             connection.autoCommit = false
             try {
@@ -46,7 +51,7 @@ class PostgresMatchResultRepository(
                         JdbcCardEventStore(connection).isolated("match ${match.matchId}") { recordMatch(match, match.tournamentMatch) }
                         recordReferralMatch(connection, match)
                     }
-                    creditClanExperience(connection, match)
+                    events = creditClanExperience(connection, match)
                 }
                 connection.commit()
             } catch (error: Throwable) {
@@ -54,6 +59,7 @@ class PostgresMatchResultRepository(
                 throw error
             }
         }
+        return events
     }
 
     /** Friend invite progress (issue #187); a failure here never loses the match result. */
@@ -580,9 +586,13 @@ class PostgresMatchResultRepository(
      * match started (its level was frozen then) gets it; test accounts never add any. Runs once per match because
      * `insertMatch` only lets a match through once. Clans are locked in clan_id order, like missions and trophies.
      */
-    private fun creditClanExperience(connection: Connection, match: CompletedMatch) {
-        val day = java.sql.Date.valueOf(dailyCheckInDate(Instant.ofEpochMilli(match.endedAtMillis)))
+    private fun creditClanExperience(connection: Connection, match: CompletedMatch): ClanMatchEvents {
+        val localDay = dailyCheckInDate(Instant.ofEpochMilli(match.endedAtMillis))
+        val day = java.sql.Date.valueOf(localDay)
+        val dayStart = java.sql.Timestamp.from(localDay.atStartOfDay(DAILY_CHECK_IN_ZONE).toInstant())
         val now = match.endedAtMillis.toTimestamp()
+        val levelUps = mutableMapOf<String, Int>()
+        val chestsReady = mutableMapOf<String, List<String>>()
         playersByClan(connection, match).forEach { player ->
             if ((match.clanLevels[player.playerId] ?: 0) <= 0 || player.rewardCapped) return@forEach
             val amount = RewardEconomy.clanMatchExperience(player.outcome, player.intentionalLeave, match.botMatch, match.tournamentMatch)
@@ -598,10 +608,16 @@ class PostgresMatchResultRepository(
                 statement.setTimestamp(2, match.startedAtMillis.toTimestamp())
                 statement.executeQuery().use { if (it.next()) it.getObject(1, UUID::class.java) else null }
             } ?: return@forEach
-            val experience = connection.prepareStatement("SELECT experience_points FROM clans WHERE id = ? FOR UPDATE").use { statement ->
+            val (experience, levelBefore) = connection.prepareStatement("SELECT experience_points, level FROM clans WHERE id = ? FOR UPDATE").use { statement ->
                 statement.setObject(1, clanId)
-                statement.executeQuery().use { if (it.next()) it.getLong(1) else null }
+                statement.executeQuery().use { if (it.next()) it.getLong(1) to it.getInt(2) else null }
             } ?: return@forEach
+            val firstMatchToday = connection.prepareStatement(
+                "SELECT NOT EXISTS (SELECT 1 FROM clan_match_experience WHERE clan_id = ? AND user_id = ? AND day = ?)"
+            ).use { statement ->
+                statement.setObject(1, clanId); statement.setObject(2, userId); statement.setDate(3, day)
+                statement.executeQuery().use { it.next(); it.getBoolean(1) }
+            }
             val earnedToday = connection.prepareStatement(
                 "SELECT COALESCE(SUM(amount), 0) FROM clan_match_experience WHERE user_id = ? AND day = ?"
             ).use { statement ->
@@ -621,9 +637,14 @@ class PostgresMatchResultRepository(
                 statement.setInt(4, added); statement.setTimestamp(5, now)
                 statement.executeUpdate()
             }
+            // The chest opens the moment the played count reaches the requirement; announce it once, on that match.
+            if (firstMatchToday && ClanPerks.forLevel(maxOf(levelBefore, levelUps[clanId.toString()] ?: 0)).chestUnlocked) {
+                chestReadyRecipients(connection, clanId, day, dayStart)?.let { chestsReady[clanId.toString()] = it }
+            }
             if (added == 0) return@forEach
             val newExperience = experience + added
             val newLevel = ClanProgression.levelForExperience(newExperience)
+            if (newLevel > levelBefore) levelUps[clanId.toString()] = newLevel
             connection.prepareStatement(
                 """
                 UPDATE clans SET experience_points = ?, level = ?,
@@ -636,6 +657,30 @@ class PostgresMatchResultRepository(
                 check(statement.executeUpdate() == 1)
             }
         }
+        return ClanMatchEvents(levelUps, chestsReady)
+    }
+
+    /**
+     * Members who can open today's chest when the played count has just reached the requirement, else null:
+     * they played today and joined before the day began (the same rule as the chest card).
+     */
+    private fun chestReadyRecipients(connection: Connection, clanId: UUID, day: java.sql.Date, dayStart: java.sql.Timestamp): List<String>? {
+        val memberCount = connection.prepareStatement("SELECT count(*) FROM clan_members WHERE clan_id = ?").use { statement ->
+            statement.setObject(1, clanId)
+            statement.executeQuery().use { it.next(); it.getInt(1) }
+        }
+        val played = connection.prepareStatement(
+            """
+            SELECT e.user_id, m.joined_at < ? FROM clan_match_experience e
+            JOIN clan_members m ON m.clan_id = e.clan_id AND m.user_id = e.user_id
+            WHERE e.clan_id = ? AND e.day = ?
+            """.trimIndent()
+        ).use { statement ->
+            statement.setTimestamp(1, dayStart); statement.setObject(2, clanId); statement.setDate(3, day)
+            statement.executeQuery().use { result -> buildList { while (result.next()) add(result.getString(1) to result.getBoolean(2)) } }
+        }
+        if (played.size != ClanPerks.chestRequiredPlayers(memberCount)) return null
+        return played.filter { it.second }.map { it.first }
     }
 
     /** Players sorted by their clan id (no clan first); stable, so a clan's own players keep match order. */

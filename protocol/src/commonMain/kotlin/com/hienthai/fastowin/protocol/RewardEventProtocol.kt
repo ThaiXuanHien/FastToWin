@@ -22,8 +22,10 @@ import kotlinx.serialization.Serializable
     val lastDailyReward: Boolean = false,
     /** ADR 0004: the clan perk's extra XP (already inside [totalXp]). */
     val clanBonusXp: Int = 0,
-    /** ADR 0004: clan experience this match adds before the member's daily cap. */
+    /** ADR 0004: clan experience this match adds, within the member's daily cap known at match start. */
     val clanExperience: Int = 0,
+    /** ADR 0004: the member had already given the day's clan experience cap, so this match adds 0. */
+    val clanExperienceCapReached: Boolean = false,
     /** The clan level frozen at match start; 0 without a clan. */
     val clanLevel: Int = 0
 )

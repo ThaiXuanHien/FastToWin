@@ -143,6 +143,23 @@ fun clanPerksResult() = PerksFrame {
     )
 }
 
+/** Đã góp đủ 100 KN hôm nay: dòng thưởng bang ghi "+0 KN (đã góp đủ hôm nay)". */
+@PreviewTest
+@Preview(name = "clan_perks_result_capped_vi_phone_360", widthDp = 360, heightDp = 1000)
+@Composable
+fun clanPerksResultCapped() = PerksFrame {
+    val win = ArcadeScreenshotFixtures.rankedWinState()
+    ResultScreen(
+        state = win.copy(rewardBreakdowns = mapOf(win.player.id.orEmpty() to MatchRewardBreakdown(
+            baseGold = 80, totalGold = 84, baseXp = 24, totalXp = 26, clanBonusGold = 4, clanBonusXp = 2, clanExperience = 0,
+            clanExperienceCapReached = true, clanLevel = 8
+        ))),
+        onRestart = {}, onBack = {}, onRematch = {}, onCancelRematch = {}, onDeclineRematch = {},
+        onConnectOpponent = {}, onBlockOpponent = {},
+        preferences = AppPreferences(soundEnabled = false, vibrationEnabled = false, visualEffectsEnabled = false)
+    )
+}
+
 @PreviewTest
 @Preview(name = "clan_perks_chest_popup_vi_phone_360", widthDp = 360, heightDp = 740)
 @Composable

@@ -19,11 +19,15 @@ internal object RewardEconomy {
 
     fun matchRewardBreakdown(matchType: MatchType, outcome: MatchOutcome, intentionalLeave: Boolean,
         eventRewards: MatchRewardEventSnapshot, clanLevel: Int = 0, capped: Boolean = false,
-        lastDailyReward: Boolean = false, botMatch: Boolean = false, tournamentMatch: Boolean = false): MatchRewardBreakdown {
+        lastDailyReward: Boolean = false, botMatch: Boolean = false, tournamentMatch: Boolean = false,
+        clanExperienceToday: Int = 0): MatchRewardBreakdown {
         // Past today's rewarded casual matches the match still counts, but pays no Gold/XP.
         if (capped && matchType == MatchType.CASUAL && !intentionalLeave) return MatchRewardBreakdown(dailyCapReached = true)
         val perks = ClanPerks.forLevel(clanLevel)
-        val clanExperience = clanMatchExperience(outcome, intentionalLeave, botMatch, tournamentMatch).takeIf { clanLevel > 0 } ?: 0
+        val nominalClanExperience = clanMatchExperience(outcome, intentionalLeave, botMatch, tournamentMatch).takeIf { clanLevel > 0 } ?: 0
+        // The member's clan experience given earlier today (read at start) limits what this match shows.
+        val clanExperience = nominalClanExperience.coerceAtMost((ClanPerks.MATCH_EXPERIENCE_DAILY_CAP - clanExperienceToday).coerceAtLeast(0))
+        val clanCapReached = nominalClanExperience > 0 && clanExperience == 0
         if (botMatch) {
             require(matchType == MatchType.CASUAL) { "Bot matches are casual" }
             val full = matchReward(MatchType.CASUAL, outcome, intentionalLeave)
@@ -33,7 +37,7 @@ internal object RewardEconomy {
             val clanXp = xp * perks.xpBonusPercent / 100
             return MatchRewardBreakdown(gold, 0, gold, xp, 0, xp + clanXp, emptyList(), 0,
                 lastDailyReward = lastDailyReward && !intentionalLeave, clanBonusXp = clanXp,
-                clanExperience = clanExperience, clanLevel = clanLevel)
+                clanExperience = clanExperience, clanExperienceCapReached = clanCapReached, clanLevel = clanLevel)
         }
         val base = matchReward(matchType, outcome, intentionalLeave)
         require(eventRewards.goldMultiplier in 1..2 && eventRewards.xpMultiplier in 1..2)
@@ -43,7 +47,7 @@ internal object RewardEconomy {
             base.gold * eventRewards.goldMultiplier + clanBonus, base.xp, base.xp * (eventRewards.xpMultiplier - 1),
             base.xp * eventRewards.xpMultiplier + clanXp, if (intentionalLeave) emptyList() else eventRewards.sources, clanBonus,
             lastDailyReward = lastDailyReward && matchType == MatchType.CASUAL && !intentionalLeave,
-            clanBonusXp = clanXp, clanExperience = clanExperience, clanLevel = clanLevel)
+            clanBonusXp = clanXp, clanExperience = clanExperience, clanExperienceCapReached = clanCapReached, clanLevel = clanLevel)
     }
 
     /**

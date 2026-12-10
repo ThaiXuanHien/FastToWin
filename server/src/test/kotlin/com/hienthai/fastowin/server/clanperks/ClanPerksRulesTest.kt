@@ -52,6 +52,13 @@ class ClanPerksRulesTest {
         assertEquals(0, RewardEconomy.matchRewardBreakdown(MatchType.RANKED, MatchOutcome.WIN, false, none, 9, tournamentMatch = true).clanExperience)
         val capped = RewardEconomy.matchRewardBreakdown(MatchType.CASUAL, MatchOutcome.WIN, false, none, 20, capped = true)
         assertEquals(listOf(0, 0, 0), listOf(capped.totalXp, capped.clanBonusXp, capped.clanExperience))
+        // The member's clan experience given earlier today limits what the result shows.
+        val nearCap = RewardEconomy.matchRewardBreakdown(MatchType.RANKED, MatchOutcome.WIN, false, none, 8, clanExperienceToday = 95)
+        assertEquals(5 to false, nearCap.clanExperience to nearCap.clanExperienceCapReached)
+        val atCap = RewardEconomy.matchRewardBreakdown(MatchType.RANKED, MatchOutcome.WIN, false, none, 8, clanExperienceToday = 100)
+        assertEquals(0 to true, atCap.clanExperience to atCap.clanExperienceCapReached)
+        val abandoned = RewardEconomy.matchRewardBreakdown(MatchType.RANKED, MatchOutcome.LOSS, true, none, 8, clanExperienceToday = 100)
+        assertEquals(false, abandoned.clanExperienceCapReached, "no clan experience to cap: no '+0 KN' note")
     }
 
     @Test fun `clan card floor lifts draw and loss chance only`() {

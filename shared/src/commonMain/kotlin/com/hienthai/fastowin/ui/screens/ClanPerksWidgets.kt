@@ -492,8 +492,10 @@ fun ClanPerkChips(level: Int, modifier: Modifier = Modifier) {
 
 /** Dòng tím "Thưởng bang cấp N" ở màn kết quả: Vàng, XP thêm và kinh nghiệm góp cho bang. */
 @Composable
-fun ClanResultBonusRow(level: Int, gold: Int, xp: Int, clanExperience: Int, modifier: Modifier = Modifier) {
+fun ClanResultBonusRow(level: Int, gold: Int, xp: Int, clanExperience: Int, modifier: Modifier = Modifier, clanExperienceCapped: Boolean = false) {
+    val cappedLabel = localized(TextKey.ClanResultKnCapped)
     val a11y = localized(TextKey.ClanResultBonusA11y, "gold" to gold, "xp" to xp, "kn" to clanExperience)
+        .let { if (clanExperienceCapped) "$it. $cappedLabel" else it }
     Row(
         modifier.fillMaxWidth().background(PurpleSoft, RoundedCornerShape(16.dp)).border(2.dp, PurpleBorder, RoundedCornerShape(16.dp))
             .padding(horizontal = 12.dp, vertical = 9.dp).semantics(mergeDescendants = true) { contentDescription = a11y }
@@ -515,6 +517,11 @@ fun ClanResultBonusRow(level: Int, gold: Int, xp: Int, clanExperience: Int, modi
                     Icon(Icons.Rounded.Shield, null, tint = A1Palette.Purple2, modifier = Modifier.size(18.dp))
                     Text(localized(TextKey.ClanResultKn, "amount" to clanExperience), style = style, color = PurpleInk)
                 }
+            }
+            // Đã góp đủ 100 KN hôm nay: một dòng riêng "+0 KN (đã góp đủ hôm nay)" để không ngắt giữa chừng ở 360dp.
+            if (clanExperience == 0 && clanExperienceCapped) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Icon(Icons.Rounded.Shield, null, tint = A1Palette.Purple2, modifier = Modifier.size(18.dp))
+                Text(cappedLabel, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp), fontWeight = FontWeight.SemiBold, color = PurpleText)
             }
         }
     }
