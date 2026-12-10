@@ -1112,10 +1112,13 @@ function testAccountPanel(user, reload) {
 }
 // Owner-only and irreversible: same erasure as in-app account deletion. The typed player code guards the row.
 function deleteAccountPanel(user) {
-  if (session?.admin.role !== 'OWNER' || user.accountType !== 'REGISTERED' || user.status !== 'ACTIVE') return null;
+  // Owners may remove registered players and leftover guest accounts (guest sign-up is closed).
+  if (session?.admin.role !== 'OWNER' || !['REGISTERED', 'GUEST'].includes(user.accountType) || user.status !== 'ACTIVE') return null;
   const panel = node('section', null, { class: 'test-account-panel danger-zone', 'aria-label': 'Xoá tài khoản' });
   append(panel, node('h2', 'Xoá tài khoản'),
-    node('p', 'Xoá vĩnh viễn tài khoản và dữ liệu cá nhân, giống khi người chơi tự xoá trong ứng dụng. Không thể hoàn tác.', { class: 'muted' }));
+    node('p', user.accountType === 'GUEST'
+      ? 'Xoá vĩnh viễn tài khoản khách và dữ liệu của nó. Người còn dùng tài khoản khách này trên ứng dụng cũ sẽ mất tài khoản. Không thể hoàn tác.'
+      : 'Xoá vĩnh viễn tài khoản và dữ liệu cá nhân, giống khi người chơi tự xoá trong ứng dụng. Không thể hoàn tác.', { class: 'muted' }));
   const actions = node('div', null, { class: 'toolbar' }); panel.append(actions);
   actions.append(button('Xoá tài khoản', open, { class: 'danger' }));
   function open() {

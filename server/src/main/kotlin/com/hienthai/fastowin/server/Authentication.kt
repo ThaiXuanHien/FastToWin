@@ -118,7 +118,11 @@ interface AuthRepository {
         verification: NewEmailVerification
     ): EmailVerificationDestination?
     suspend fun consumeEmailVerification(userId: UUID, codeHash: String, nowMillis: Long): Boolean
-    suspend fun deleteAccount(userId: UUID): Boolean
+    /**
+     * Erases an ACTIVE account. Only REGISTERED accounts unless [includeGuest]: the in-app path stays
+     * registered-only, the admin console may also remove leftover guest accounts.
+     */
+    suspend fun deleteAccount(userId: UUID, includeGuest: Boolean = false): Boolean
 }
 
 sealed interface AuthResult {
@@ -504,10 +508,13 @@ class AuthenticationService(
         } else invalidAccountSession()
     }
 
-    /** Admin-initiated deletion: the same erasure as [deleteAccount], without the player's token. */
+    /**
+     * Admin-initiated deletion: the same erasure as [deleteAccount], without the player's token. Also
+     * accepts ACTIVE guest accounts (guest sign-up is closed; the owner removes leftovers one by one).
+     * The repository re-checks eligibility under a row lock.
+     */
     suspend fun deleteAccountById(userId: UUID): Boolean {
-        repository.findActiveAccountById(userId) ?: return false
-        return repository.deleteAccount(userId).also { deleted ->
+        return repository.deleteAccount(userId, includeGuest = true).also { deleted ->
             if (deleted) moderationService?.erasePlayer(userId.toString())
         }
     }
