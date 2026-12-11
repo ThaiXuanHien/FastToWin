@@ -522,7 +522,8 @@ fun Application.gameModule(
                     request.displayName,
                     request.devicePlatform,
                     request.gender,
-                    request.acceptedContentTermsVersion
+                    request.acceptedContentTermsVersion,
+                    request.avatarId
                 ),
                 successStatus = HttpStatusCode.Created,
                 webSession = webSession,

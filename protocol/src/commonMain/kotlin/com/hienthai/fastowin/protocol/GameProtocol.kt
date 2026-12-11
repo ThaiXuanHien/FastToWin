@@ -31,11 +31,13 @@ const val DAILY_CHECK_IN_FRAME_TARGET = 100
 const val DAILY_CHECK_IN_AVATAR_ID = "calendar"
 const val DEFAULT_MALE_AVATAR_ID = "male"
 const val DEFAULT_FEMALE_AVATAR_ID = "female"
+/** ADR 0005: the default for accounts made without the gender question (the mascot Tia). */
+const val DEFAULT_MASCOT_AVATAR_ID = "mascot"
 
 val STANDARD_PROFILE_AVATAR_IDS = listOf("bolt", "rocket", "target", "trophy", "crown", "star")
 val PROFILE_AVATAR_IDS = (
     STANDARD_PROFILE_AVATAR_IDS + DAILY_CHECK_IN_AVATAR_ID +
-        DEFAULT_MALE_AVATAR_ID + DEFAULT_FEMALE_AVATAR_ID
+        DEFAULT_MALE_AVATAR_ID + DEFAULT_FEMALE_AVATAR_ID + DEFAULT_MASCOT_AVATAR_ID
 ).toSet()
 val CLAN_AVATAR_IDS: List<String> = CLAN_LOGOS.map { it.id }
 

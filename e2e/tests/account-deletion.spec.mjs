@@ -21,7 +21,8 @@ test('account deletion is one visible row and one confirmation, with no password
   await click(page, tag(page, 'confirm_delete_account'));
   expect((await deleted).ok()).toBeTruthy();
   actor.accountDeleted = true;
-  await expect(tag(page, 'auth_login_submit')).toBeAttached({ timeout: 20_000 });
+  // ADR 0005: signed out again, the app shows the welcome screen.
+  await expect(tag(page, 'welcome_play_now')).toBeAttached({ timeout: 20_000 });
   await page.screenshot({ path: testInfo.outputPath('after-delete.png') });
 
   const relogin = await page.request.post(`${process.env.E2E_API_URL}/auth/login`, {

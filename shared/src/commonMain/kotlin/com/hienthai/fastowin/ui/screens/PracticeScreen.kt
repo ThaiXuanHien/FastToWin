@@ -104,7 +104,12 @@ fun PracticeScreen(
     onBack: () -> Unit,
     onShareChallenge: ((String) -> Unit)? = null,
     buildChallengeLink: (String) -> String = ::buildChallengeDeepLink,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /**
+     * ADR 0005: called once per finished game (also one ended early after at least one tap) with its mode, time,
+     * and whether all 50 numbers were found in a timed-up mode (only those count as a record).
+     */
+    onCompleted: ((mode: GameMode, elapsedMillis: Long, fullBoard: Boolean) -> Unit)? = null
 ) {
     val localization = LocalLocalization.current
     var currentChallengeCode by rememberSaveable(mode.name, challenge?.code) {
@@ -152,6 +157,16 @@ fun PracticeScreen(
     LaunchedEffect(game.isComplete) {
         if (game.isComplete && preferences.soundEnabled) {
             playFeedbackSound(GameFeedbackEffect.WIN)
+        }
+    }
+    val currentOnCompleted by androidx.compose.runtime.rememberUpdatedState(onCompleted)
+    // Saved with the game so a rotation or process restore does not report the same game twice.
+    var reportedStart by rememberSaveable(mode.name, currentChallenge.code) { mutableStateOf(-1L) }
+    LaunchedEffect(game.isComplete, game.startedAtMillis) {
+        if (game.isComplete && reportedStart != game.startedAtMillis && game.correctSelections + game.wrongSelections > 0) {
+            reportedStart = game.startedAtMillis
+            val timed = game.mode !in setOf(GameMode.TIME_ATTACK, GameMode.TIME_BONUS, GameMode.SPEED_UP)
+            currentOnCompleted?.invoke(game.mode, game.elapsedMillis, timed && game.correctSelections >= PRACTICE_BOARD_NUMBERS)
         }
     }
     LaunchedEffect(wrongFeedbackToken) {
@@ -809,7 +824,7 @@ private fun challengeSeed(): Int {
     return (now xor (now ushr 32)).toInt()
 }
 
-private fun formatPracticeTime(millis: Long): String {
+internal fun formatPracticeTime(millis: Long): String {
     val totalTenths = millis.coerceAtLeast(0L) / 100
     val minutes = totalTenths / 600
     val seconds = totalTenths % 600 / 10
@@ -825,3 +840,6 @@ private fun formatPracticeReaction(millis: Long): String = when {
 
 private const val PRACTICE_STATE_VERSION = "1"
 private const val PRACTICE_STATE_FIELD_COUNT = 16
+
+/** Numbers on a practice board; finding all of them is a full board. */
+private const val PRACTICE_BOARD_NUMBERS = 50

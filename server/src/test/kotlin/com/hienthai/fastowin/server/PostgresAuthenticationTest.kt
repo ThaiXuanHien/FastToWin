@@ -306,6 +306,55 @@ class PostgresAuthenticationTest {
     }
 
     @Test
+    fun `new accounts start with the mascot avatar only when the app asks for it`() = runTest {
+        val url = System.getenv("TEST_DATABASE_URL") ?: return@runTest
+        HikariDataSource(HikariConfig().apply {
+            jdbcUrl = url
+            username = System.getenv("TEST_DATABASE_USER") ?: "fasttowin"
+            password = System.getenv("TEST_DATABASE_PASSWORD") ?: "fasttowin"
+            maximumPoolSize = 2
+        }).use { dataSource ->
+            Flyway.configure().dataSource(dataSource).locations("classpath:db/migration").load().migrate()
+            val service = AuthenticationService(
+                repository = PostgresAuthRepository(dataSource),
+                passwordHasher = PasswordHasher(iterations = 1_000),
+                nowMillis = { NOW_MILLIS }
+            )
+            // ADR 0005: the mascot is the only avatar a sign-up may pick; anything else keeps the gender default.
+            val cases = listOf(
+                Triple(com.hienthai.fastowin.protocol.DEFAULT_MASCOT_AVATAR_ID, com.hienthai.fastowin.protocol.PlayerGender.MALE, "mascot"),
+                Triple("crown", com.hienthai.fastowin.protocol.PlayerGender.FEMALE, "female"),
+                Triple(null, com.hienthai.fastowin.protocol.PlayerGender.MALE, "male")
+            )
+            val emails = cases.map { "avatar-${UUID.randomUUID()}@example.com" }
+            try {
+                cases.zip(emails).forEach { (case, email) ->
+                    val (avatarId, gender, expected) = case
+                    val session = assertIs<AuthResult.Success>(
+                        service.register(email, PASSWORD, "Avatar player", "android", gender, avatarId = avatarId)
+                    ).session
+                    val stored = dataSource.connection.use { connection ->
+                        connection.prepareStatement("SELECT avatar_url FROM profiles WHERE user_id = ?").use { statement ->
+                            statement.setObject(1, UUID.fromString(session.userId))
+                            statement.executeQuery().use { rows -> rows.next(); rows.getString(1) }
+                        }
+                    }
+                    assertEquals(expected, stored, "avatarId=$avatarId")
+                }
+            } finally {
+                dataSource.connection.use { connection ->
+                    emails.forEach { email ->
+                        connection.prepareStatement("DELETE FROM users WHERE email_normalized = ?").use { statement ->
+                            statement.setString(1, email)
+                            statement.executeUpdate()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     fun `password reset changes credentials revokes sessions and is single use`() = runTest {
         val url = System.getenv("TEST_DATABASE_URL") ?: return@runTest
         HikariDataSource(HikariConfig().apply {

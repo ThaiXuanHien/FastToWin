@@ -38,6 +38,8 @@ import androidx.compose.material.icons.outlined.Mail
 import androidx.compose.material.icons.outlined.Pin
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.MarkEmailRead
@@ -150,9 +152,9 @@ fun AuthScreen(
     languageCode: String = "system",
     onLanguageSelected: ((String) -> Unit)? = null
 ) {
-    // Màn chào mừng và màn đăng nhập là một (như thiết kế), nên nút Back hệ thống ở đó thoát ứng dụng.
+    // ADR 0005: the welcome screen (CHƠI NGAY) is now separate, so Back on the login screen returns to it.
     SystemBackHandler(
-        enabled = state.stage != AuthStage.WELCOME && state.stage != AuthStage.LOGIN && state.stage != AuthStage.PLAYING
+        enabled = state.stage != AuthStage.WELCOME && state.stage != AuthStage.PLAYING
     ) {
         if (!state.isLoading) {
             when (state.stage) {
@@ -164,7 +166,8 @@ fun AuthScreen(
     }
     when (state.stage) {
         AuthStage.WELCOME, AuthStage.LOGIN -> LoginContent(
-            state, onLogin, onOpenPasswordReset, onOpenRegister, languageCode, onLanguageSelected
+            state, onLogin, onOpenPasswordReset, onOpenRegister, languageCode, onLanguageSelected,
+            onBack = onBack.takeIf { state.stage == AuthStage.LOGIN }
         )
         AuthStage.REGISTER -> AvatarImageProvider(serverUrl, revision = 0L) {
             RegisterContent(state, onRegister, onBack)
@@ -198,7 +201,8 @@ private fun LoginContent(
     onOpenPasswordReset: () -> Unit,
     onOpenRegister: () -> Unit,
     languageCode: String,
-    onLanguageSelected: ((String) -> Unit)?
+    onLanguageSelected: ((String) -> Unit)?,
+    onBack: (() -> Unit)? = null
 ) {
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -224,7 +228,16 @@ private fun LoginContent(
                     .padding(horizontal = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Row(Modifier.fillMaxWidth().padding(top = 18.dp).heightIn(min = 38.dp), horizontalArrangement = Arrangement.End) {
+                Row(Modifier.fillMaxWidth().padding(top = 18.dp).heightIn(min = 38.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (onBack != null) {
+                        com.hienthai.fastowin.ui.components.ArcadeHeaderIconButton(
+                            onClick = { if (!state.isLoading) onBack() },
+                            modifier = Modifier.testTag("auth_login_back")
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = localized(TextKey.Back), tint = A1Palette.Ink)
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
                     if (onLanguageSelected != null) {
                         LanguageChip(onClick = { showLanguageSheet = true })
                     }
@@ -283,7 +296,7 @@ private fun LoginContent(
 
 /** Chip ngôn ngữ (".chip") ở góc trên bên phải: biểu tượng quả địa cầu + tên ngôn ngữ đang dùng. */
 @Composable
-private fun LanguageChip(onClick: () -> Unit) {
+internal fun LanguageChip(onClick: () -> Unit) {
     val shape = RoundedCornerShape(19.dp)
     val languageName = LocalLocalization.current.language.nativeName
     Row(
@@ -311,7 +324,7 @@ private fun LanguageChip(onClick: () -> Unit) {
 
 /** Linh vật Tia giữa hai ô số nghiêng, tia nắng phía sau, chữ FAST TO WIN viền navy và khẩu hiệu. */
 @Composable
-private fun AuthBrand(modifier: Modifier = Modifier) {
+internal fun AuthBrand(modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -383,92 +396,60 @@ private fun RegisterContent(
     onRegister: (String, String, String, PlayerGender) -> Unit,
     onBack: () -> Unit
 ) {
-    var displayName by rememberSaveable { mutableStateOf("") }
+    // ADR 0005: no gender question (it only picked the default avatar; new accounts start with the mascot), no
+    // password confirmation (the eye button shows the password), and a suggested nickname.
+    // Previews and screenshot tests use a fixed number so their images stay stable.
+    val inspection = androidx.compose.ui.platform.LocalInspectionMode.current
+    val suggestedName = localized(TextKey.PfSuggestedName, "number" to rememberSaveable { if (inspection) 4821 else (1000..9999).random() })
+    var displayName by rememberSaveable { mutableStateOf<String?>(null) }
+    val nameValue = displayName ?: suggestedName
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    var confirmPassword by remember { mutableStateOf("") }
-    var gender by rememberSaveable { mutableStateOf(PlayerGender.MALE) }
     val passwordError = accountPasswordError(password)
-    val confirmationError = accountPasswordConfirmationError(password, confirmPassword)
-    val canSubmit = displayName.isNotBlank() && email.isNotBlank() && passwordError == null &&
-        confirmationError == null && confirmPassword.isNotEmpty() && !state.isLoading
-    AuthSubPage(title = localized(TextKey.CreateAccountTitle), state = state, onBack = onBack, cardTopGap = 14.dp, cardPadding = 20.dp, cardSpacing = 16.dp, showHill = true) {
-        Column {
-            com.hienthai.fastowin.ui.components.A1FieldLabel(localized(TextKey.GenderAvatarLabel))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                listOf(PlayerGender.MALE, PlayerGender.FEMALE).forEach { option ->
-                    val selected = gender == option
-                    Box(
-                        Modifier
-                            .alpha(if (selected) 1f else 0.55f)
-                            .drawBehind {
-                                if (selected) {
-                                    val gap = 2.dp.toPx() + 2.dp.toPx()
-                                    val r = 17.dp.toPx() + gap
-                                    drawRoundRect(
-                                        A1Palette.Yellow2,
-                                        topLeft = Offset(-gap, -gap),
-                                        size = Size(size.width + gap * 2, size.height + gap * 2),
-                                        cornerRadius = CornerRadius(r, r),
-                                        style = Stroke(4.dp.toPx())
-                                    )
-                                }
-                            }
-                            .clearAndSetSemantics { }
-                            .clickable(enabled = !state.isLoading) { gender = option }
-                    ) {
-                        PlayerAvatar(
-                            displayName = displayName.ifBlank { localized(TextKey.Player) },
-                            avatarId = if (option == PlayerGender.MALE) DEFAULT_MALE_AVATAR_ID else DEFAULT_FEMALE_AVATAR_ID,
-                            size = 56.dp
-                        )
-                    }
-                }
-                ArcadeSegmentedControl(
-                    labels = listOf(localized(TextKey.Male), localized(TextKey.Female)),
-                    selectedIndex = if (gender == PlayerGender.MALE) 0 else 1,
-                    onSelected = { gender = if (it == 0) PlayerGender.MALE else PlayerGender.FEMALE },
-                    modifier = Modifier.weight(1f).testTag("auth_gender"),
-                    itemTestTag = { if (it == 0) "auth_gender_male" else "auth_gender_female" }
-                )
-            }
-        }
-        Column {
-            OutlinedTextField(
-                value = displayName,
-                onValueChange = { displayName = it },
-                label = localized(TextKey.DisplayName),
-                leadingIcon = { Icon(Icons.Outlined.Badge, null) },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().testTag("auth_display_name")
-            )
-            FieldHelp(localized(TextKey.DisplayNameHelp))
-        }
+    val canSubmit = nameValue.isNotBlank() && email.isNotBlank() && password.isNotEmpty() && passwordError == null && !state.isLoading
+    val submit = { if (canSubmit) onRegister(email, password, nameValue, PlayerGender.MALE) }
+    AuthSubPage(
+        title = localized(TextKey.CreateAccountTitle), state = state, onBack = onBack, cardTopGap = 14.dp,
+        cardPadding = 20.dp, cardSpacing = 16.dp, showHill = true,
+        aboveCard = { SignupTrustCard() }
+    ) {
         EmailField(email) { email = it }
         Column {
             PasswordField(
                 password,
-                localized(TextKey.PasswordWithMinimum, "minimum" to MIN_ACCOUNT_PASSWORD_LENGTH),
+                localized(TextKey.Password),
                 isError = password.isNotEmpty() && passwordError != null,
                 imeAction = ImeAction.Next
             ) { password = it }
             if (password.isNotEmpty() && passwordError != null) FieldError(localized(passwordError))
+            else FieldHelp(localized(TextKey.PasswordMinimumHelp, "minimum" to MIN_ACCOUNT_PASSWORD_LENGTH))
         }
         Column {
-            PasswordField(
-                confirmPassword,
-                localized(TextKey.ConfirmPassword),
-                testTag = "auth_password_confirm",
-                isError = confirmationError != null,
-                onDone = { if (canSubmit) onRegister(email, password, displayName, gender) }
-            ) { confirmPassword = it }
-            confirmationError?.let { FieldError(localized(it)) }
+            OutlinedTextField(
+                value = nameValue,
+                onValueChange = { displayName = it },
+                label = localized(TextKey.DisplayName),
+                leadingIcon = { Icon(Icons.Outlined.Badge, null) },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { submit() }),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().testTag("auth_display_name")
+            )
+            FieldHelp(localized(TextKey.PfDisplayNameHelp))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            PlayerAvatar(displayName = nameValue, avatarId = com.hienthai.fastowin.protocol.DEFAULT_MASCOT_AVATAR_ID, size = 48.dp)
+            Text(
+                localized(TextKey.PfDefaultAvatarNote),
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 17.sp),
+                color = A1Palette.Muted,
+                modifier = Modifier.weight(1f)
+            )
         }
         AuthFeedback(state)
         ArcadeActionButton(
             label = localized(if (state.isLoading) TextKey.Creating else TextKey.CreateAccount),
-            onClick = { onRegister(email, password, displayName, gender) },
+            onClick = submit,
             enabled = canSubmit,
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp).testTag("auth_register_submit"),
             style = ArcadeActionStyle.GOLD,
@@ -818,6 +799,8 @@ private fun AuthSubPage(
     cardPadding: Dp = 0.dp,
     cardSpacing: Dp = 14.dp,
     showHill: Boolean = false,
+    /** Optional block between the header and the card (ADR 0005: "Chúng tôi chỉ cần email"). */
+    aboveCard: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     A1SkyBackdrop(Modifier.fillMaxSize(), showHills = false) {
@@ -848,6 +831,10 @@ private fun AuthSubPage(
                         .padding(horizontal = 20.dp)
                         .padding(top = cardTopGap, bottom = 24.dp)
                 ) {
+                    aboveCard?.let {
+                        it()
+                        Spacer(Modifier.height(14.dp))
+                    }
                     AuthCard(
                         contentSpacing = cardSpacing,
                         padding = cardPadding,
@@ -1032,3 +1019,27 @@ private fun authLoadingContent(isLoading: Boolean): (@Composable RowScope.() -> 
     } else {
         null
     }
+
+/** ADR 0005: what signing up collects, above the sign-up form. */
+@Composable
+private fun SignupTrustCard() {
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        Modifier.fillMaxWidth()
+            .background(Color(0xFFEAFBEA), shape)
+            .border(2.5.dp, Color(0xFF4CB85C), shape)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .testTag("signup_trust_card"),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(localized(TextKey.PfTrustTitle), style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
+            fontWeight = FontWeight.ExtraBold, color = Color(0xFF1F5A10))
+        listOf(TextKey.PfTrustEmail, TextKey.PfTrustNoPhone, TextKey.PfTrustNoPosting, TextKey.PfTrustDelete).forEach { key ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                Icon(Icons.Rounded.CheckCircle, null, tint = Color(0xFF2FB344), modifier = Modifier.padding(top = 1.dp).size(18.dp))
+                Text(localized(key), style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp),
+                    fontWeight = FontWeight.SemiBold, color = Color(0xFF24461C))
+            }
+        }
+    }
+}

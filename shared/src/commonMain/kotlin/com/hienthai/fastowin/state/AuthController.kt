@@ -170,7 +170,8 @@ class AuthController(
             _state.update { it.copy(isLoading = true, error = null) }
             try {
                 val response = withHumanVerification(HumanVerificationAction.REGISTER) { token ->
-                    api.register(email, password, displayName, devicePlatform, gender, version, token)
+                    api.register(email, password, displayName, devicePlatform, gender, version, token,
+                        avatarId = com.hienthai.fastowin.protocol.DEFAULT_MASCOT_AVATAR_ID)
                 }
                 persist(email, displayName.trim(), response)
                 if (!response.emailVerified) requestEmailVerification(challenge = false)

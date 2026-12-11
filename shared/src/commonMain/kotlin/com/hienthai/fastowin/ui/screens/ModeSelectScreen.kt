@@ -222,7 +222,7 @@ fun ModeSelectContent(
  * ô lẻ cuối cùng chiếm cả hàng.
  */
 @Composable
-private fun EqualHeightGrid(spacing: Dp, content: @Composable () -> Unit) {
+internal fun EqualHeightGrid(spacing: Dp, content: @Composable () -> Unit) {
     androidx.compose.ui.layout.Layout(content = content) { measurables, constraints ->
         val gap = spacing.roundToPx()
         val colW = (constraints.maxWidth - gap) / 2
@@ -246,7 +246,7 @@ private fun EqualHeightGrid(spacing: Dp, content: @Composable () -> Unit) {
 
 /** Thẻ một chế độ: icon màu, tên, mô tả; viền vàng khi chọn; phủ khóa khi chưa đủ cấp. */
 @Composable
-private fun ModeCard(
+internal fun ModeCard(
     mode: GameMode,
     selected: Boolean,
     unlocked: Boolean,

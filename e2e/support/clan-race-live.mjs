@@ -11,7 +11,7 @@ import {fileURLToPath} from 'node:url';
 import {randomUUID,createHash} from 'node:crypto';
 import {chromium,expect,selectors} from 'playwright/test';
 import {openLocalPostgres} from './local-postgres.mjs';
-import {click,tag,login,fill} from './game.mjs';
+import {click,tag,login,fill,openLoginForm} from './game.mjs';
 import {finishModerationAcceptance} from './admin-moderation-cleanup.mjs';
 const repo=resolve(dirname(fileURLToPath(import.meta.url)),'../..');
 const artifact=join(repo,'.artifacts/clan-weekly-race/task-5-live');
@@ -148,7 +148,7 @@ try{
  await expect(tag(app,'gift_'+gift.campaignId)).toContainText('Đã nhận');await app.reload();await expect(tag(app,'gift_'+gift.campaignId)).toContainText('Đã nhận');const walletAfter=await wallet();assert.deepEqual(walletAfter.map((v,i)=>v-walletBefore[i]),[300,3,30]);assert.equal(await sql(`SELECT count(*) FROM wallet_transactions WHERE user_id='${uid(player)}' AND source_type='CLAN_WEEKLY_RACE';`),'1');
  evidence.invariants.appClaim={before:walletBefore,after:walletAfter,delta:[300,3,30],raceLedgers:1};evidence.stages.push('cutoff-late-worker-restart-concurrent-settlement-delivery-real-app-concurrent-claim-reload');
  // Account identity is exercised through the visible logout/login flow, then a genuine reload.
- await app.goto(web+'/account');await click(app,tag(app,'profile_logout'));await click(app,tag(app,'confirm_logout'));await expect(tag(app,'auth_email')).toBeAttached();activeSession=tieA.session;await fill(app,tag(app,'auth_email'),tieA.account.email);await fill(app,tag(app,'auth_password'),tieA.account.password);await app.mouse.click(4,4);await app.waitForTimeout(250);const switched=app.waitForResponse(r=>r.url()===api+'/auth/login'&&r.request().method()==='POST');await click(app,tag(app,'auth_login_submit'));assert.equal((await (await switched).json()).userId,uid(tieA));
+ await app.goto(web+'/account');await click(app,tag(app,'profile_logout'));await click(app,tag(app,'confirm_logout'));await openLoginForm(app);activeSession=tieA.session;await fill(app,tag(app,'auth_email'),tieA.account.email);await fill(app,tag(app,'auth_password'),tieA.account.password);await app.mouse.click(4,4);await app.waitForTimeout(250);const switched=app.waitForResponse(r=>r.url()===api+'/auth/login'&&r.request().method()==='POST');await click(app,tag(app,'auth_login_submit'));assert.equal((await (await switched).json()).userId,uid(tieA));
  await app.goto(web+'/clan/race');await expect(tag(app,'race_status')).toContainText('Chưa');await app.reload();await expect(tag(app,'race_status')).toContainText('Chưa');
  assert.equal((await playerRequest(tieA.session,'/api/clan-race/contributions')).value.clanId,clanA);assert.equal(await tag(app,'gift_'+gift.campaignId).count(),0);
  await scrollTo(app.getByText('LOCAL Race Alpha',{exact:true}));await expect(app.getByText('LOCAL Race Alpha',{exact:true})).toBeAttached();await app.screenshot({animations:'disabled',path:join(artifact,'app-settled-history-1440.png')});await app.reload();await expect(tag(app,'race_status')).toContainText('Chưa');
