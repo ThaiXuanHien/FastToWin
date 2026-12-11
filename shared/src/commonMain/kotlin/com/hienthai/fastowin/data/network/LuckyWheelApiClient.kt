@@ -32,6 +32,8 @@ interface LuckyWheelGateway {
     suspend fun spin(requestId: String, source: LuckyWheelSpinSource): LuckyWheelSpinResponse
     /** Spends one spin bought with Gems. */
     suspend fun spinBought(requestId: String): LuckyWheelSpinResponse = throw LuckyWheelApiException("UNAVAILABLE")
+    /** ADR 0006: spends one mission bonus spin. */
+    suspend fun spinBonus(requestId: String): LuckyWheelSpinResponse = throw LuckyWheelApiException("UNAVAILABLE")
     /** Buys [spins] wheel spins with Gems. */
     suspend fun purchase(requestId: String, spins: Int): LuckyWheelPurchaseResponse = throw LuckyWheelApiException("UNAVAILABLE")
     fun close() = Unit
@@ -63,6 +65,12 @@ class LuckyWheelApiClient(
         send(LUCKY_WHEEL_SPINS_PATH, HttpMethod.Post) {
             contentType(ContentType.Application.Json)
             setBody(LuckyWheelSpinRequest(requestId, LuckyWheelSpinSource.AD, purchased = true))
+        }
+
+    override suspend fun spinBonus(requestId: String): LuckyWheelSpinResponse =
+        send(LUCKY_WHEEL_SPINS_PATH, HttpMethod.Post) {
+            contentType(ContentType.Application.Json)
+            setBody(LuckyWheelSpinRequest(requestId, LuckyWheelSpinSource.AD, bonus = true))
         }
 
     override suspend fun purchase(requestId: String, spins: Int): LuckyWheelPurchaseResponse =

@@ -137,6 +137,32 @@ class PostgresLuckyWheelTest {
         kotlin.test.assertTrue(after.recentSpins.single().purchased)
     }
 
+    @Test fun `mission bonus spins are spent one at a time, show as bonus and count in the stats`() = database { source, a, _ ->
+        val repository = PostgresLuckyWheelRepository(source)
+        publish(repository)
+        repository.transaction { JdbcLuckyWheelStore(it).grantBonusSpins(a, 2, now) }
+        kotlin.test.assertEquals(2, repository.transaction { JdbcLuckyWheelStore(it).state(a, now) }.bonusSpins)
+        suspend fun bonus(request: String) = repository.transaction { JdbcLuckyWheelStore(it).spin(a, request, LuckyWheelSpinSource.AD, now, fixed(0), bonus = true) }
+        val first = bonus("bonus-1")
+        kotlin.test.assertTrue(first.bonus); kotlin.test.assertFalse(first.purchased)
+        kotlin.test.assertEquals(LuckyWheelSpinSource.AD, first.source)
+        kotlin.test.assertEquals(first, bonus("bonus-1")) // retry: same spin, spent once
+        val state = repository.transaction { JdbcLuckyWheelStore(it).state(a, now) }
+        kotlin.test.assertEquals(1, state.bonusSpins)
+        kotlin.test.assertEquals(1, state.freeSpinsLeft) // the free spin is untouched
+        kotlin.test.assertTrue(state.recentSpins.single().bonus)
+        bonus("bonus-2")
+        kotlin.test.assertEquals("LUCKY_WHEEL_NO_BONUS_SPIN", kotlin.test.assertFailsWith<AdminException> { bonus("bonus-3") }.code)
+        kotlin.test.assertEquals(400, kotlin.test.assertFailsWith<AdminException> {
+            repository.transaction { JdbcLuckyWheelStore(it).spin(a, "both", LuckyWheelSpinSource.AD, now, fixed(0), purchased = true, bonus = true) }
+        }.status)
+        kotlin.test.assertEquals(409, kotlin.test.assertFailsWith<AdminException> {
+            repository.transaction { JdbcLuckyWheelStore(it).spin(a, "bonus-1", LuckyWheelSpinSource.FREE, now, fixed(0)) }
+        }.status, "a bonus request id cannot be reused for a free spin")
+        val day = com.hienthai.fastowin.server.luckywheel.luckyWheelDay(now)
+        kotlin.test.assertEquals(2, repository.transaction { JdbcLuckyWheelStore(it).stats(day, day) }.single().bonusSpins)
+    }
+
     @Test fun `wheel is hidden until a configuration is live`() = database { source, a, _ ->
         val repository = PostgresLuckyWheelRepository(source)
         val service = LuckyWheelService(repository) { now }

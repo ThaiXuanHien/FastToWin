@@ -519,7 +519,8 @@ class PostgresMatchResultRepository(
             store.record(MissionProgressEvent("match:${match.matchId}",player.playerId,match.endedAtMillis,
                 matchType=match.matchType,played=true,won=player.outcome==MatchOutcome.WIN,
                 correct=metrics.correct,wrong=metrics.wrong,perfectWin=player.isPerfectWinner(metrics),
-                winStreak=currentWinStreak(connection,player.playerId),intentionalLeave=player.intentionalLeave))
+                winStreak=currentWinStreak(connection,player.playerId),intentionalLeave=player.intentionalLeave,
+                playedSeconds=matchPlayTimeSeconds(match.startedAtMillis,match.endedAtMillis,metrics.correct,player.intentionalLeave)))
         }
     }
     private fun currentWinStreak(connection: Connection, playerId: String): Int =

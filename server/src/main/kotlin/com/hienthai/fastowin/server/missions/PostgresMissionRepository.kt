@@ -134,16 +134,16 @@ class JdbcMissionStore(private val c:Connection) {
         val order=MissionCadence.entries.flatMap { cadence -> plan(scope,cadence,periodStart(cadence,date)) }.map { it.definitionId }
         return all.sortedWith(compareBy<MissionInstance> { it.selection.config.period.ordinal }.thenBy { order.indexOf(it.selection.definitionId).let { index -> if(index<0) Int.MAX_VALUE else index } }.thenBy { it.id })
     }
-    fun list(player:String,scope:MissionScope,now:Long,adMissions:Boolean=false):List<MissionInstanceView> {
+    fun list(player:String,scope:MissionScope,now:Long,features:Set<MissionAction> = emptySet()):List<MissionInstanceView> {
         val date=missionDate(now)
-        return ensure(player,scope,date).filter { adMissions || it.selection.config.action!=MissionAction.WATCH_AD }.filter { it.legacySource=="CLAN_QUEST" || it.start==periodStart(it.selection.config.period,date) || (it.progress>=it.selection.config.target && !claimed(it.id,player)) }.map { view(it,player) }
+        return ensure(player,scope,date).filter { it.selection.config.action !in OPTIONAL_MISSION_ACTIONS || it.selection.config.action in features }.filter { it.legacySource=="CLAN_QUEST" || it.start==periodStart(it.selection.config.period,date) || (it.progress>=it.selection.config.target && !claimed(it.id,player)) }.map { view(it,player) }
     }
     private fun claimed(instance:String,player:String)=rows("SELECT 1 FROM mission_claims WHERE instance_id=? AND user_id=?",listOf(id(instance),id(player))) { true }.isNotEmpty()
     private fun view(instance:MissionInstance,player:String):MissionInstanceView {
         val config=instance.selection.config
         val contribution=rows("SELECT coalesce(sum(amount),0) FROM mission_progress_events WHERE instance_id=? AND user_id=?",listOf(id(instance.id),id(player))) { it.getLong(1).coerceAtMost(Int.MAX_VALUE.toLong()).toInt() }.single()
         val state=if(claimed(instance.id,player)) MissionClaimState.CLAIMED else if(instance.progress>=config.target) MissionClaimState.CLAIMABLE else MissionClaimState.IN_PROGRESS
-        return MissionInstanceView(instance.id,config.code,config.scope,config.action,config.period,config.difficulty,instance.start.toString(),nextPeriod(config.period,instance.start).toString(),config.target,instance.progress,contribution,config.reward,state,if(config.scope==MissionScope.CLAN && config.action==MissionAction.WIN_STREAK) "MissionClanStreak" else "MissionAction${config.action.name}",mapOf("target" to config.target.toString(),"accuracy" to (config.accuracyPercent?:90).toString(),"streak" to (config.streakThreshold?:config.target).toString()),config.matchType,config.accuracyPercent,config.streakThreshold,config.descriptionVi,config.descriptionEn)
+        return MissionInstanceView(instance.id,config.code,config.scope,config.action,config.period,config.difficulty,instance.start.toString(),nextPeriod(config.period,instance.start).toString(),config.target,instance.progress,contribution,config.reward,state,if(config.scope==MissionScope.CLAN && config.action==MissionAction.WIN_STREAK) "MissionClanStreak" else "MissionAction${config.action.name}",mapOf("target" to (if(config.action==MissionAction.PLAY_TIME) config.target/60 else config.target).toString(),"accuracy" to (config.accuracyPercent?:90).toString(),"streak" to (config.streakThreshold?:config.target).toString()),config.matchType,config.accuracyPercent,config.streakThreshold,config.descriptionVi,config.descriptionEn)
     }
     fun record(event:MissionProgressEvent) {
         require(event.sourceId.isNotBlank() && event.sourceId.length<=150 && listOf(event.correct,event.wrong,event.winStreak,event.donatedGold,event.donatedGems).all { it>=0 })
@@ -208,6 +208,8 @@ class JdbcMissionStore(private val c:Connection) {
         val grant=if(reward.gold!=0 || reward.gems!=0 || reward.xp!=0) update("INSERT INTO wallet_transactions(id,user_id,source_type,source_id,gold_delta,gems_delta,xp_delta) VALUES (?,?,?,?,?,?,?) ON CONFLICT(user_id,source_type,source_id) DO NOTHING",UUID.randomUUID(),id(player),sourceType,sourceId,reward.gold,reward.gems,reward.xp)==1 else true
         if(grant) update("UPDATE player_stats SET gold=?,gems=?,experience_points=?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?",balances.first,balances.second,balances.third,id(player))
         update("INSERT INTO mission_claims(instance_id,user_id,request_id) VALUES (?,?,?)",id(instanceId),id(player),requestId)
+        // ADR 0006: the claim row above is written once, so the bonus spins are too.
+        if(reward.wheelSpins>0 && config.scope==MissionScope.PERSONAL) com.hienthai.fastowin.server.luckywheel.JdbcLuckyWheelStore(c).grantBonusSpins(player,reward.wheelSpins,now)
         if(grant && config.scope==MissionScope.CLAN) JdbcClanRaceStore(c).recordMission(player,instance.owner,instanceId,reward.contributionPoints,now)
         if(config.scope==MissionScope.PERSONAL) update("UPDATE user_missions SET claimed_at=CURRENT_TIMESTAMP WHERE user_id=? AND mission_code=? AND period_start=?",id(player),config.code,Date.valueOf(instance.start))
         if(instance.legacySource=="CLAN_QUEST") update("UPDATE clan_members SET quest_reward_claimed=TRUE WHERE clan_id=? AND user_id=?",id(instance.owner),id(player))
@@ -229,7 +231,8 @@ class JdbcMissionStore(private val c:Connection) {
         if(claimed(instance.id,player) || instance.progress<instance.selection.config.target) return false
         claim(player,instance.id,"legacy:${instance.id}");return true
     }
-    internal fun legacyDefinitions(player:String,date:LocalDate):List<com.hienthai.fastowin.server.MissionDefinition> = ensure(player,MissionScope.PERSONAL,date).filter { it.start==periodStart(it.selection.config.period,date) }.map {
+    // Old profile clients cannot show play-time missions (ADR 0006): their target is in seconds.
+    internal fun legacyDefinitions(player:String,date:LocalDate):List<com.hienthai.fastowin.server.MissionDefinition> = ensure(player,MissionScope.PERSONAL,date).filter { it.start==periodStart(it.selection.config.period,date) && it.selection.config.action!=MissionAction.PLAY_TIME }.map {
         val config=it.selection.config
         val localization=com.hienthai.fastowin.localization.LocalizationService(com.hienthai.fastowin.localization.AppLanguage.VIETNAMESE)
         val specificKey=when {

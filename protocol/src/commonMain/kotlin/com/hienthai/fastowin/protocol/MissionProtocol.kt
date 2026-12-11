@@ -4,11 +4,15 @@ import kotlinx.serialization.Serializable
 
 @Serializable enum class MissionScope { PERSONAL, CLAN }
 @Serializable enum class MissionCadence { DAILY, WEEKLY }
-/** WATCH_AD (#194) is only sent to clients that list it in [MISSION_FEATURES_HEADER]; older apps cannot decode it. */
-@Serializable enum class MissionAction { PLAY, WIN, CORRECT, ACCURACY, PERFECT_WIN, WIN_STREAK, CHECK_IN, DONATE_GOLD, DONATE_GEMS, WATCH_AD }
+/**
+ * WATCH_AD (#194) and PLAY_TIME (ADR 0006) are only sent to clients that list them in [MISSION_FEATURES_HEADER];
+ * older apps cannot decode them. PLAY_TIME counts seconds of online play: target and progress are in seconds.
+ */
+@Serializable enum class MissionAction { PLAY, WIN, CORRECT, ACCURACY, PERFECT_WIN, WIN_STREAK, CHECK_IN, DONATE_GOLD, DONATE_GEMS, WATCH_AD, PLAY_TIME }
 @Serializable enum class MissionCatalogState { DRAFT, PUBLISHED, ARCHIVED }
 @Serializable enum class MissionClaimState { IN_PROGRESS, CLAIMABLE, CLAIMED }
-@Serializable data class MissionReward(val xp: Int = 0, val gold: Int = 0, val gems: Int = 0, val contributionPoints: Int = 0)
+/** [wheelSpins] (ADR 0006) go to the player's lucky-wheel bonus spins; personal missions only, at most [MISSION_WHEEL_SPINS_MAX]. */
+@Serializable data class MissionReward(val xp: Int = 0, val gold: Int = 0, val gems: Int = 0, val contributionPoints: Int = 0, val wheelSpins: Int = 0)
 @Serializable data class MissionConfig(
     val code: String, val scope: MissionScope, val action: MissionAction, val period: MissionCadence,
     val difficulty: MissionDifficulty, val target: Int, val reward: MissionReward,
@@ -39,8 +43,15 @@ import kotlinx.serialization.Serializable
 /** Longest admin description override accepted by the server and admin form (#196). */
 const val MISSION_DESCRIPTION_MAX_LENGTH = 160
 
-/** Request header listing optional mission actions the client can decode, e.g. "WATCH_AD" (#194). */
+/** Request header listing optional mission actions the client can decode, e.g. "WATCH_AD,PLAY_TIME" (#194, ADR 0006). */
 const val MISSION_FEATURES_HEADER = "X-FTW-Mission-Actions"
+
+/** ADR 0006: one match adds at most this many seconds of play time. */
+const val MISSION_PLAY_TIME_MATCH_CAP_SECONDS = 300
+/** ADR 0006: a match counts toward play time only when the player picked at least this many numbers correctly. */
+const val MISSION_PLAY_TIME_MIN_CORRECT = 10
+/** ADR 0006: most lucky-wheel spins one mission may give. */
+const val MISSION_WHEEL_SPINS_MAX = 3
 
 /**
  * One-time "Tân thủ" missions (#195). The list is fixed in code; admins only tune rewards.

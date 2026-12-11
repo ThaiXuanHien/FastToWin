@@ -98,7 +98,7 @@ class MissionService(
     private fun JdbcMissionStore.audit(actor:String,action:String,before:MissionAdminView?,after:MissionAdminView?,request:String?,reason:String?) {
         admin.appendAudit(AuditEntry(UUID.randomUUID().toString(),actor,"MISSION_$action",after?.id?:before?.id,request,reason,before?.let { Json.encodeToString(it) },after?.let { Json.encodeToString(it) },nowMillis()))
     }
-    suspend fun personal(player:String,adMissions:Boolean=false):MissionListResponse=storage { MissionListResponse(list(player,MissionScope.PERSONAL,nowMillis(),adMissions),nowMillis()) }
+    suspend fun personal(player:String,features:Set<MissionAction> = emptySet()):MissionListResponse=storage { MissionListResponse(list(player,MissionScope.PERSONAL,nowMillis(),features),nowMillis()) }
     suspend fun clan(player:String):MissionListResponse=storage { MissionListResponse(list(player,MissionScope.CLAN,nowMillis()),nowMillis()) }
     suspend fun claim(player:String,id:String,request:MissionClaimRequest):MissionClaimResponse {
         validId(id);validRequest(request.requestId)
@@ -148,6 +148,9 @@ class MissionService(
         if(value.matchType!=null && value.action in setOf(MissionAction.WIN_STREAK,MissionAction.CHECK_IN,MissionAction.DONATE_GOLD,MissionAction.DONATE_GEMS,MissionAction.WATCH_AD)) invalid()
         // #194: ad missions and pinning exist only for personal missions (clans already show every mission).
         if(value.scope==MissionScope.CLAN && (value.action==MissionAction.WATCH_AD || value.pinned)) invalid()
+        // ADR 0006: play-time missions are pinned daily personal missions; the target is in seconds, whole minutes.
+        if(value.action==MissionAction.PLAY_TIME && (value.scope!=MissionScope.PERSONAL || !value.pinned || value.matchType!=null || value.target%60!=0)) invalid()
+        if(value.reward.wheelSpins !in 0..MISSION_WHEEL_SPINS_MAX || (value.scope==MissionScope.CLAN && value.reward.wheelSpins!=0)) invalid()
         val start=value.startsOn?.let { date(it) };val end=value.endsOn?.let { date(it) }
         if(start!=null && end!=null && start>=end) invalid()
         // #196: optional player-facing description override; the admin sends null for "auto".

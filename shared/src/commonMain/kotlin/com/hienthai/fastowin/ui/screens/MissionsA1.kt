@@ -87,10 +87,18 @@ fun A1MissionsContent(
     onClaimNewbie: (String) -> Unit = {},
     onNewbieAction: ((String) -> Unit)? = null,
     selectedTab: Int? = null,
-    onSelectTab: (Int) -> Unit = {}
+    onSelectTab: (Int) -> Unit = {},
+    /** Opens the lucky wheel from the play-time dialog (ADR 0006); null hides "Spin now". */
+    onOpenWheel: (() -> Unit)? = null
 ) {
     var dismissedRewardId by remember { mutableStateOf<String?>(null) }
     state.lastClaimedReward?.takeIf { it.instanceId != dismissedRewardId }?.let { receipt ->
+        if (receipt.reward.wheelSpins > 0 && onOpenWheel != null) {
+            val dismiss = { dismissedRewardId = receipt.instanceId; onDismissReward() }
+            val minutes = state.items.firstOrNull { it.instanceId == receipt.instanceId }?.takeIf { it.action == MissionAction.PLAY_TIME }?.target?.div(60)
+            PlayTimeSpinDialog(minutes ?: 60, receipt.reward, onSpinNow = { dismiss(); onOpenWheel() }, onLater = dismiss)
+            return@let
+        }
         RewardReceiptDialog(
             RewardReceiptAmounts(gold = receipt.reward.gold.toLong(), xp = receipt.reward.xp.toLong(), gems = receipt.reward.gems.toLong()),
             onDismiss = {
@@ -164,9 +172,12 @@ fun A1MissionsContent(
                 )
             }
         }
+        // ADR 0006: mọi nhiệm vụ Thời gian chơi gộp thành một thẻ nhiều mốc, đứng đầu tab.
+        val playTime = visible.playTimeTiers()
+        PlayTimeMissionCard(playTime, state.pendingIds, state.itemErrors.keys) { onClaim(it) }
         // "Xem 1 quảng cáo" ghim ở đầu danh sách (#194); còn lại: chưa nhận thưởng lên trước, đang làm ở giữa,
         // đã nhận xuống cuối (như thiết kế).
-        visible.sortedWith(compareBy<MissionInstanceView>({ it.action != MissionAction.WATCH_AD }, {
+        (visible - playTime.toSet()).sortedWith(compareBy<MissionInstanceView>({ it.action != MissionAction.WATCH_AD }, {
             when (it.state) {
                 MissionClaimState.CLAIMABLE -> 0
                 MissionClaimState.IN_PROGRESS -> 1

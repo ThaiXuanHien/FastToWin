@@ -7,7 +7,8 @@ fun LocalizationService.missionTitle(mission: MissionInstanceView): String {
         ?: TextKey.entries.firstOrNull { it.name == "MissionAction${mission.action.name}" }
         ?: return mission.code
     val arguments = mission.titleArguments.toMutableMap().apply {
-        put("target", mission.target.toString())
+        // PLAY_TIME targets are seconds; players read minutes.
+        put("target", (if (mission.action == MissionAction.PLAY_TIME) mission.target / 60 else mission.target).toString())
         mission.accuracyPercent?.let { put("accuracy", it.toString()) }
         mission.streakThreshold?.let { put("streak", it.toString()) }
     }
@@ -54,6 +55,7 @@ private fun missionDescriptionKey(action: MissionAction): TextKey = when (action
     MissionAction.DONATE_GOLD -> TextKey.MissionDescDONATE_GOLD
     MissionAction.DONATE_GEMS -> TextKey.MissionDescDONATE_GEMS
     MissionAction.WATCH_AD -> TextKey.MissionDescWATCH_AD
+    MissionAction.PLAY_TIME -> TextKey.MissionDescPLAY_TIME
 }
 
 fun LocalizationService.missionPeriod(mission: MissionInstanceView): String =

@@ -15,8 +15,15 @@ data class MissionProgressEvent(
     val matchType:MatchType?=null, val played:Boolean=false, val won:Boolean=false,
     val correct:Int=0, val wrong:Int=0, val perfectWin:Boolean=false, val winStreak:Int=0,
     val checkIn:Boolean=false, val donatedGold:Int=0, val donatedGems:Int=0,
-    val intentionalLeave:Boolean=false, val adWatched:Boolean=false
+    val intentionalLeave:Boolean=false, val adWatched:Boolean=false,
+    /** ADR 0006: seconds of this match that count as play time (already capped and filtered by the producer). */
+    val playedSeconds:Int=0
 )
+/** ADR 0006: play time one finished match adds; none for an intentional leave or fewer than 10 correct picks. */
+fun matchPlayTimeSeconds(startedAtMillis:Long,endedAtMillis:Long,correct:Int,intentionalLeave:Boolean):Int {
+    if(intentionalLeave || correct<MISSION_PLAY_TIME_MIN_CORRECT || endedAtMillis<=startedAtMillis) return 0
+    return ((endedAtMillis-startedAtMillis)/1000).coerceAtMost(MISSION_PLAY_TIME_MATCH_CAP_SECONDS.toLong()).toInt()
+}
 internal fun MissionConfig.increment(event:MissionProgressEvent):Int {
     if(event.intentionalLeave || (matchType!=null && event.matchType!=matchType)) return 0
     return when(action) {
@@ -30,6 +37,7 @@ internal fun MissionConfig.increment(event:MissionProgressEvent):Int {
         MissionAction.DONATE_GOLD -> event.donatedGold
         MissionAction.DONATE_GEMS -> event.donatedGems
         MissionAction.WATCH_AD -> if(event.adWatched) 1 else 0
+        MissionAction.PLAY_TIME -> if(event.played) event.playedSeconds else 0
     }
 }
 /** Pinned personal missions are always offered; the rest rotate by difficulty (#194). */
@@ -50,3 +58,5 @@ internal fun <T> selectMissions(period:MissionCadence,date:LocalDate,values:List
         rotate(values.filter { difficulty(it)==MissionDifficulty.HARD },2,11)+
         rotate(values.filter { difficulty(it)==MissionDifficulty.ELITE },1,23)
 }
+/** Actions sent only to clients that declare them in [MISSION_FEATURES_HEADER]. */
+internal val OPTIONAL_MISSION_ACTIONS:Set<MissionAction> = setOf(MissionAction.WATCH_AD,MissionAction.PLAY_TIME)

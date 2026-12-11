@@ -72,7 +72,7 @@ class LuckyWheelService(
         val now = nowMillis()
         return storage { c ->
             val store = JdbcLuckyWheelStore(c)
-            val spin = store.spin(playerId, request.requestId, request.source, now, purchased = request.purchased)
+            val spin = store.spin(playerId, request.requestId, request.source, now, purchased = request.purchased, bonus = request.bonus)
             LuckyWheelSpinResponse(spin, store.state(playerId, now))
         }
     }

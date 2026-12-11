@@ -16,12 +16,13 @@ import java.nio.charset.CodingErrorAction
 import java.sql.SQLException
 
 private val missionJson=Json { ignoreUnknownKeys=false }
-/** Only clients that can decode WATCH_AD receive ad missions; the web build never sends it (#194). */
-private fun ApplicationCall.supportsAdMissions():Boolean=request.headers[MISSION_FEATURES_HEADER].orEmpty().split(',').any { it.trim()==MissionAction.WATCH_AD.name }
+/** Optional mission actions this client can decode: WATCH_AD (#194, never from the web build), PLAY_TIME (ADR 0006). */
+private fun ApplicationCall.missionFeatures():Set<MissionAction> =
+    request.headers[MISSION_FEATURES_HEADER].orEmpty().split(',').mapNotNull { raw -> OPTIONAL_MISSION_ACTIONS.firstOrNull { it.name==raw.trim() } }.toSet()
 fun Route.missionRoutes(service:MissionService,auth:AuthenticationService,adminEnabled:Boolean) {
     route("/api/missions") {
-        get { call.respondMission { call.respond(service.personal(call.player(auth),call.supportsAdMissions())) } }
-        get("/personal") { call.respondMission { call.respond(service.personal(call.player(auth),call.supportsAdMissions())) } }
+        get { call.respondMission { call.respond(service.personal(call.player(auth),call.missionFeatures())) } }
+        get("/personal") { call.respondMission { call.respond(service.personal(call.player(auth),call.missionFeatures())) } }
         get("/newbie") { call.respondMission { call.respond(service.newbie(call.player(auth))) } }
         post("/newbie/{code}/claim") { call.respondMission { call.respond(service.claimNewbie(call.player(auth),call.parameters["code"]?:invalid(),call.body())) } }
         get("/clan") { call.respondMission { call.respond(service.clan(call.player(auth))) } }

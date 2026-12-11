@@ -94,7 +94,8 @@ internal class JdbcLuckyWheelStore(private val c: Connection) {
             boughtSpins = boughtSpins(user),
             spinPriceGems = LUCKY_WHEEL_SPIN_PRICE_GEMS,
             freeSpinsPerDay = freePerDay,
-            clanLevel = clanLevel
+            clanLevel = clanLevel,
+            bonusSpins = bonusSpins(user)
         )
     }
 
@@ -109,6 +110,21 @@ internal class JdbcLuckyWheelStore(private val c: Connection) {
     private fun boughtSpins(user: UUID, lock: Boolean = false): Int = rows(
         "SELECT bought_spins FROM lucky_wheel_spin_balances WHERE user_id=?" + if (lock) " FOR UPDATE" else "", user
     ) { it.getInt(1) }.singleOrNull() ?: 0
+
+    private fun bonusSpins(user: UUID, lock: Boolean = false): Int = rows(
+        "SELECT bonus_spins FROM lucky_wheel_spin_balances WHERE user_id=?" + if (lock) " FOR UPDATE" else "", user
+    ) { it.getInt(1) }.singleOrNull() ?: 0
+
+    /** ADR 0006: adds mission bonus spins inside the caller's claim transaction (the claim row makes it once). */
+    fun grantBonusSpins(playerId: String, spins: Int, now: Long) {
+        require(spins > 0)
+        update(
+            """INSERT INTO lucky_wheel_spin_balances(user_id,bonus_spins,updated_at) VALUES (?,?,?)
+               ON CONFLICT(user_id) DO UPDATE SET bonus_spins=lucky_wheel_spin_balances.bonus_spins+EXCLUDED.bonus_spins,
+               updated_at=EXCLUDED.updated_at""",
+            UUID.fromString(playerId), spins, Timestamp(now)
+        )
+    }
 
     /**
      * Buys [spins] wheel spins for Gems. A repeated [requestId] returns the Gem balance without buying again;
@@ -152,7 +168,8 @@ internal class JdbcLuckyWheelStore(private val c: Connection) {
      * A repeated [requestId] returns the first spin without paying again.
      */
     fun spin(playerId: String, requestId: String, source: LuckyWheelSpinSource, now: Long, random: Random? = null,
-        purchased: Boolean = false): LuckyWheelSpinView {
+        purchased: Boolean = false, bonus: Boolean = false): LuckyWheelSpinView {
+        if (purchased && bonus) throw AdminException(400, "INVALID_REQUEST", "A spin is either bought or a bonus.")
         val user = UUID.fromString(playerId)
         // Serialise this player's spins and ad credits before reading counts.
         rows("SELECT pg_advisory_xact_lock(hashtext(?))", "lucky-wheel:$playerId") { }
@@ -160,7 +177,7 @@ internal class JdbcLuckyWheelStore(private val c: Connection) {
             "SELECT id,source,slot_index,config_version,reward,created_at FROM lucky_wheel_spins WHERE user_id=? AND request_id=?",
             user, requestId
         ) { it.spin() }.singleOrNull()?.let { previous ->
-            if (previous.purchased != purchased || (!purchased && previous.source != source))
+            if (previous.purchased != purchased || previous.bonus != bonus || (!purchased && !bonus && previous.source != source))
                 throw AdminException(409, "CONFLICT", "Request id was used for another spin.")
             return previous
         }
@@ -170,6 +187,9 @@ internal class JdbcLuckyWheelStore(private val c: Connection) {
         val day = luckyWheelDay(now)
         val credit = if (purchased) {
             if (boughtSpins(user, lock = true) <= 0) throw AdminException(409, "LUCKY_WHEEL_NO_BOUGHT_SPIN", "No bought spin is left.")
+            null
+        } else if (bonus) {
+            if (bonusSpins(user, lock = true) <= 0) throw AdminException(409, "LUCKY_WHEEL_NO_BONUS_SPIN", "No bonus spin is left.")
             null
         } else when (source) {
             LuckyWheelSpinSource.FREE -> {
@@ -189,14 +209,17 @@ internal class JdbcLuckyWheelStore(private val c: Connection) {
         update(
             """INSERT INTO lucky_wheel_spins(id,user_id,request_id,spin_day,source,config_version,slot_index,reward,created_at)
                VALUES (?,?,?,?,?,?,?,CAST(? AS jsonb),?)""",
-            spinId, user, requestId, Date.valueOf(day), if (purchased) "BOUGHT" else source.name, config.version, index,
+            spinId, user, requestId, Date.valueOf(day), if (purchased) "BOUGHT" else if (bonus) "MISSION" else source.name, config.version, index,
             ProtocolJson.encodeToString(grant), Timestamp(now)
         )
         credit?.let { check(update("UPDATE lucky_wheel_ad_credits SET spin_id=? WHERE session_id=? AND spin_id IS NULL", spinId, it) == 1) }
         if (purchased) check(update(
             "UPDATE lucky_wheel_spin_balances SET bought_spins=bought_spins-1,updated_at=? WHERE user_id=? AND bought_spins>0", Timestamp(now), user
         ) == 1)
-        return LuckyWheelSpinView(spinId.toString(), if (purchased) LuckyWheelSpinSource.AD else source, index, config.version, grant, now, purchased)
+        if (bonus) check(update(
+            "UPDATE lucky_wheel_spin_balances SET bonus_spins=bonus_spins-1,updated_at=? WHERE user_id=? AND bonus_spins>0", Timestamp(now), user
+        ) == 1)
+        return LuckyWheelSpinView(spinId.toString(), if (purchased || bonus) LuckyWheelSpinSource.AD else source, index, config.version, grant, now, purchased, bonus)
     }
 
     /** Pays [slot]; a cosmetic the player already owns (or that no longer exists) becomes its duplicate Gems. */
@@ -250,7 +273,7 @@ internal class JdbcLuckyWheelStore(private val c: Connection) {
                       COALESCE(SUM((reward->>'gold')::bigint),0), COALESCE(SUM((reward->>'gems')::bigint),0),
                       COALESCE(SUM((reward->>'xp')::bigint),0), COALESCE(SUM((reward->>'plays')::bigint),0),
                       count(*) FILTER (WHERE reward->>'frameId' IS NOT NULL OR reward->>'titleId' IS NOT NULL),
-                      array_agg(slot_index)
+                      array_agg(slot_index), count(*) FILTER (WHERE source='MISSION')
                FROM lucky_wheel_spins WHERE spin_day BETWEEN ? AND ? GROUP BY spin_day""",
             Date.valueOf(fromDay), Date.valueOf(toDay)
         ) { r ->
@@ -258,7 +281,7 @@ internal class JdbcLuckyWheelStore(private val c: Connection) {
             (r.getArray(10).array as Array<*>).forEach { (it as Number).toInt().takeIf { i -> i in slots.indices }?.let { i -> slots[i]++ } }
             r.getDate(1).toLocalDate() to LuckyWheelDayStats(
                 r.getDate(1).toLocalDate().toString(), r.getInt(2), r.getInt(3), r.getInt(4), 0,
-                r.getLong(5), r.getLong(6), r.getLong(7), r.getLong(8), r.getInt(9), slots.toList()
+                r.getLong(5), r.getLong(6), r.getLong(7), r.getLong(8), r.getInt(9), slots.toList(), r.getInt(11)
             )
         }.toMap()
         val credits = rows(
@@ -273,11 +296,12 @@ internal class JdbcLuckyWheelStore(private val c: Connection) {
 
     // ---------- helpers ----------
 
-    // Bought spins go on the wire as AD + purchased, so apps that only know FREE/AD still read the history.
+    // Bought and mission spins go on the wire as AD + a flag, so apps that only know FREE/AD still read the history.
     private fun ResultSet.spin() = LuckyWheelSpinView(
         id = getObject(1, UUID::class.java).toString(),
-        source = getString(2).let { if (it == "BOUGHT") LuckyWheelSpinSource.AD else LuckyWheelSpinSource.valueOf(it) },
+        source = getString(2).let { if (it == "BOUGHT" || it == "MISSION") LuckyWheelSpinSource.AD else LuckyWheelSpinSource.valueOf(it) },
         purchased = getString(2) == "BOUGHT",
+        bonus = getString(2) == "MISSION",
         slotIndex = getInt(3),
         configVersion = getInt(4),
         grant = ProtocolJson.decodeFromString(getString(5)),

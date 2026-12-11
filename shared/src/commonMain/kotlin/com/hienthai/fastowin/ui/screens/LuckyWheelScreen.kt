@@ -546,6 +546,7 @@ private fun SpinCard(
             }
         )
         if (freePerDay > 1 && view.clanLevel > 0) LuckyWheelClanExtraNote(freePerDay - 1, view.clanLevel)
+        if (state.bonusSpins > 0) LuckyWheelBonusNote(state.bonusSpins)
         val adTag = "${state.adSpinsLeft}/${view.adSpinsPerDay}"
         when {
             state.isSpinning -> WheelGoldButton(localized(TextKey.LuckyWheelSpinning), onClick = {}, enabled = false, tag = "lucky_wheel_spin")
@@ -553,6 +554,9 @@ private fun SpinCard(
                 trailing = if (free > 1) ({ Tag(localized(TextKey.LuckyWheelFreeLeftTag, "count" to free), A1Palette.YellowDeep) }) else null)
             state.adCredits > 0 -> WheelGoldButton(localized(TextKey.LuckyWheelSpin), onClick = onSpin, tag = "lucky_wheel_spin",
                 trailing = { Tag(localized(TextKey.LuckyWheelAdCreditTag, "count" to state.adCredits), A1Palette.YellowDeep) })
+            // ADR 0006: mission bonus spins go before bought ones.
+            state.bonusSpins > 0 -> WheelGoldButton(localized(TextKey.LuckyWheelSpin), onClick = onSpin, tag = "lucky_wheel_spin",
+                trailing = { Tag(localized(TextKey.LuckyWheelBonusTag, "count" to state.bonusSpins), A1Palette.YellowDeep) })
             bought > 0 -> WheelGoldButton(localized(TextKey.LuckyWheelSpin), onClick = onSpin, tag = "lucky_wheel_spin",
                 trailing = { Tag(localized(TextKey.QsBoughtLeftTag, "count" to bought), A1Palette.YellowDeep) })
             // While the ad loads (1-2 s) or is verified, the button stays gold with a spinner instead of turning grey.
@@ -565,7 +569,7 @@ private fun SpinCard(
                 trailing = { com.hienthai.fastowin.ui.components.WhitePricePill(state.spinPriceGems.toString(), A1Palette.GreenDeep) })
             else -> WheelGoldButton(localized(TextKey.LuckyWheelDoneToday), onClick = {}, enabled = false, tag = "lucky_wheel_spin")
         }
-        if ((free > 0 || bought > 0) && !state.isSpinning && canWatch) {
+        if ((free > 0 || bought > 0 || state.bonusSpins > 0) && !state.isSpinning && canWatch) {
             ArcadeActionButton(localized(if (ad.busy) TextKey.LuckyWheelAdLoadingExtra else TextKey.LuckyWheelWatchAdExtra),
                 onClick = { if (!ad.busy) onWatchAd() }, icon = if (ad.busy) null else Icons.Rounded.SmartDisplay,
                 style = ArcadeActionStyle.PRIMARY, modifier = Modifier.fillMaxWidth().testTag("lucky_wheel_watch_ad_extra"),
@@ -602,6 +606,31 @@ private fun SpinCard(
             ArcadeActionButton(localized(TextKey.LuckyWheelHistory), onClick = onHistory, enabled = !state.isSpinning, compact = true, icon = Icons.Rounded.History,
                 style = ArcadeActionStyle.OUTLINE, modifier = Modifier.weight(1f).testTag("lucky_wheel_history"))
         }
+    }
+}
+
+/** ADR 0006 ".bonus": green note under the counters while mission bonus spins are left (the bold part is the count). */
+@Composable
+private fun LuckyWheelBonusNote(count: Int) {
+    val shape = RoundedCornerShape(14.dp)
+    val full = localized(TextKey.LuckyWheelBonusNote, "count" to count)
+    val bold = localized(TextKey.LuckyWheelBonusTag, "count" to count)
+    val text = androidx.compose.ui.text.buildAnnotatedString {
+        val at = full.indexOf(bold)
+        if (at < 0) append(full) else {
+            append(full.substring(0, at))
+            withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.ExtraBold)) { append(bold) }
+            append(full.substring(at + bold.length))
+        }
+    }
+    Row(
+        Modifier.fillMaxWidth().background(Color(0xFFEAFBEA), shape).border(2.dp, Color(0xFF4CB85C), shape)
+            .padding(horizontal = 12.dp, vertical = 9.dp).testTag("lucky_wheel_bonus_note"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(Icons.Rounded.Redeem, null, tint = Color(0xFF2F9E44), modifier = Modifier.size(20.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 17.5.sp),
+            fontWeight = FontWeight.SemiBold, color = Color(0xFF24461C))
     }
 }
 
@@ -875,6 +904,8 @@ private fun HistorySheet(slots: List<LuckyWheelSlot>, spins: List<LuckyWheelSpin
                 }
                 if (spin.purchased) com.hienthai.fastowin.ui.components.QuotaChip(localized(TextKey.QsBoughtLabel),
                     com.hienthai.fastowin.ui.components.QuotaChipTone.GREEN)
+                else if (spin.bonus) com.hienthai.fastowin.ui.components.QuotaChip(localized(TextKey.LuckyWheelHistoryBonus),
+                    com.hienthai.fastowin.ui.components.QuotaChipTone.YELLOW)
                 else SourceTag(spin.source == LuckyWheelSpinSource.FREE)
             }
         }

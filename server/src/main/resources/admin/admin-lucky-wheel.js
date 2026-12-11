@@ -134,13 +134,13 @@ export function openLuckyWheel({ node, append, button, field, modal, feedback, s
     try {
       const data = await api(base + '/stats?days=14', task); if (!task.current()) return;
       status.remove();
-      const sum = key => data.days.reduce((total, day) => total + day[key], 0);
+      const sum = key => data.days.reduce((total, day) => total + (day[key] ?? 0), 0);
       const metrics = node('dl', null, { class: 'metrics card-event-metrics' });
-      for (const [label, value] of [['Lượt miễn phí', sum('freeSpins')], ['Lượt quảng cáo', sum('adSpins')], ['Vàng đã phát', sum('gold')], ['Gem đã phát', sum('gems')]])
+      for (const [label, value] of [['Lượt miễn phí', sum('freeSpins')], ['Lượt quảng cáo', sum('adSpins')], ['Lượt thưởng nhiệm vụ', sum('bonusSpins')], ['Vàng đã phát', sum('gold')], ['Gem đã phát', sum('gems')]])
         metrics.append(append(node('div', null, { class: 'metric' }), node('dt', label), node('dd', number(value))));
       stats.append(metrics);
-      table(stats, 'Thống kê theo ngày', ['Ngày', 'Người chơi', 'Miễn phí', 'Quảng cáo', 'QC đã xem', 'Vàng', 'Gem', 'XP', 'Lượt chơi', 'Trúng khung'],
-        data.days.map(d => [d.day.split('-').reverse().join('/'), number(d.players), number(d.freeSpins), number(d.adSpins), number(d.adCredits),
+      table(stats, 'Thống kê theo ngày', ['Ngày', 'Người chơi', 'Miễn phí', 'Quảng cáo', 'QC đã xem', 'Lượt thưởng', 'Vàng', 'Gem', 'XP', 'Lượt chơi', 'Trúng khung'],
+        data.days.map(d => [d.day.split('-').reverse().join('/'), number(d.players), number(d.freeSpins), number(d.adSpins), number(d.adCredits), number(d.bonusSpins ?? 0),
           number(d.gold), number(d.gems), number(d.xp), number(d.plays), number(d.cosmeticWins)]), 1, true);
     } catch (error) {
       if (!task.current() || error.name === 'AbortError') return;
