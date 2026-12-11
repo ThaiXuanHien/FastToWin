@@ -67,7 +67,9 @@ data class CompletedMatch(
  */
 data class ClanMatchEvents(
     val levelUps: Map<String, Int> = emptyMap(),
-    val chestsReady: Map<String, List<String>> = emptyMap()
+    val chestsReady: Map<String, List<String>> = emptyMap(),
+    /** #219: the match was already settled earlier, so this save changed nothing. */
+    val alreadySettled: Boolean = false
 )
 
 fun interface MatchResultRepository {

@@ -52,6 +52,8 @@ class PostgresMatchResultRepository(
                         recordReferralMatch(connection, match)
                     }
                     events = creditClanExperience(connection, match)
+                } else {
+                    events = ClanMatchEvents(alreadySettled = true)
                 }
                 connection.commit()
             } catch (error: Throwable) {
