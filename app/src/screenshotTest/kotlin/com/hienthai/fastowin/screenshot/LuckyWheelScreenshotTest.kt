@@ -106,6 +106,25 @@ fun luckyWheelClanExtra() = WheelFrame { Wheel(wheelState(free = 2, perDay = 2, 
 @Composable
 fun luckyWheelAd() = WheelFrame { Wheel(wheelState(free = 0, adLeft = 2)) }
 
+/** The 1-2 s between tapping "XEM QC · QUAY" and the ad appearing: gold button with a spinner. */
+@PreviewTest
+@Preview(name = "wheel_ad_loading_vi_phone_360", widthDp = 360, heightDp = 740)
+@Composable
+fun luckyWheelAdLoading() = WheelFrame { Wheel(wheelState(free = 0, adLeft = 2), ad = LuckyWheelAdUi(supported = true, busy = true)) }
+
+@PreviewTest
+@Preview(name = "wheel_ad_loading_en_phone_360", widthDp = 360, heightDp = 740)
+@Composable
+fun luckyWheelAdLoadingEnglish() = WheelFrame(AppLanguage.ENGLISH) {
+    Wheel(wheelState(free = 0, adLeft = 2), ad = LuckyWheelAdUi(supported = true, busy = true))
+}
+
+/** The secondary "Xem QC · thêm lượt" button under a free spin while its ad loads. */
+@PreviewTest
+@Preview(name = "wheel_ad_extra_loading_vi_phone_360", widthDp = 360, heightDp = 740)
+@Composable
+fun luckyWheelAdExtraLoading() = WheelFrame { Wheel(wheelState(free = 1, adLeft = 2), ad = LuckyWheelAdUi(supported = true, busy = true)) }
+
 @PreviewTest
 @Preview(name = "wheel_credit_vi_phone_360", widthDp = 360, heightDp = 740)
 @Composable

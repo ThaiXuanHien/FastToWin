@@ -193,7 +193,8 @@ fun ModeSelectContent(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             when (kind) {
-                PlayKind.RANKED -> PlayCostBar(quota)
+                PlayKind.RANKED -> if (quota?.rankedUnlimited == true) FreeCostBar(TextKey.QsRankedUnlimited, quota.rankedRewardsLeft, quota.rankedRewardLimit)
+                    else PlayCostBar(quota)
                 PlayKind.CASUAL -> CasualCostBar(quota)
                 PlayKind.PRACTICE -> Unit
             }
@@ -206,7 +207,7 @@ fun ModeSelectContent(
                 onClick = {
                     when {
                         kind == PlayKind.PRACTICE -> onPractice(chosen)
-                        kind == PlayKind.RANKED && quota?.remainingMatches == 0 -> onQuotaExhausted()
+                        kind == PlayKind.RANKED && quota?.rankedUnlimited != true && quota?.remainingMatches == 0 -> onQuotaExhausted()
                         else -> onPlay(chosen, if (kind == PlayKind.RANKED) MatchType.RANKED else MatchType.CASUAL)
                     }
                 },
@@ -349,7 +350,15 @@ private fun PlayCostBar(quota: PlayQuotaSnapshot?) {
 
 /** Đấu thường không tốn lượt: "Miễn phí" và số trận còn thưởng hôm nay (cùng khung với PlayCostBar). */
 @Composable
-private fun CasualCostBar(quota: PlayQuotaSnapshot?) {
+private fun CasualCostBar(quota: PlayQuotaSnapshot?) =
+    FreeCostBar(TextKey.QsCasualFree, quota?.casualRewardsLeft ?: 0, quota?.casualRewardLimit ?: 0)
+
+/**
+ * Trận không tốn lượt (đấu thường, và đấu xếp hạng từ 11/12/2026): nhãn bên trái và số trận còn thưởng hôm nay.
+ * [rewardLimit] 0 nghĩa là server không gửi trần thưởng, nên không hiện phần bên phải.
+ */
+@Composable
+private fun FreeCostBar(label: TextKey, rewardsLeft: Int, rewardLimit: Int) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -363,16 +372,16 @@ private fun CasualCostBar(quota: PlayQuotaSnapshot?) {
     ) {
         Icon(Icons.Rounded.AllInclusive, contentDescription = null, tint = Color(0xFF1F5A10), modifier = Modifier.size(24.dp))
         Text(
-            localized(TextKey.QsCasualFree),
+            localized(label),
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
             color = A1Palette.Ink,
             modifier = Modifier.weight(1f)
         )
-        if (quota != null && quota.casualRewardLimit > 0) {
+        if (rewardLimit > 0) {
             Text(
-                if (quota.casualRewardsLeft > 0)
-                    localized(TextKey.QsCasualRewardsLeft, "left" to quota.casualRewardsLeft, "total" to quota.casualRewardLimit)
+                if (rewardsLeft > 0)
+                    localized(TextKey.QsCasualRewardsLeft, "left" to rewardsLeft, "total" to rewardLimit)
                 else localized(TextKey.QsCasualRewardsUsed),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,

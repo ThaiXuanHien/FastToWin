@@ -123,7 +123,8 @@ fun main() {
             clanLogoService = clanLogoService ?: com.hienthai.fastowin.server.avatars.inMemoryClanLogoService(clanRepository),
             tournamentReadyWindowMillis = TOURNAMENT_READY_WINDOW_MILLIS,
             botMatchWaitMillis = botMatchWaitMillis(System.getenv("FASTTOWIN_BOT_MATCH_WAIT_SECONDS")),
-            guestSignupEnabled = guestSignupEnabled(environment, System.getenv("FASTTOWIN_GUEST_SIGNUP"))
+            guestSignupEnabled = guestSignupEnabled(environment, System.getenv("FASTTOWIN_GUEST_SIGNUP")),
+            rankedPlayLimit = rankedPlayLimitConfigured()
         )
         runBlocking {
             seasonLifecycleRepository.maintain()

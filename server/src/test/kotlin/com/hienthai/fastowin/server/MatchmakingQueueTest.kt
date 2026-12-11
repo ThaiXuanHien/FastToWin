@@ -15,7 +15,7 @@ class MatchmakingQueueTest {
         val quota = InMemoryPlayQuotaRepository()
         val profiles = mutableMapOf<String, PlayerProfileSnapshot>()
         val testAccounts = mutableSetOf<String>()
-        val engine = GameEngine(nowMillis = { now }, botMatchWaitMillis = 120_000L, // queue logic, not bot timing (ADR 0003)
+        val engine = GameEngine(rankedPlayLimit = true, nowMillis = { now }, botMatchWaitMillis = 120_000L, // queue logic, not bot timing (ADR 0003)
             friendRepository = friends, playQuotaRepository = quota,
             testAccountDirectory = { it in testAccounts },
             playerProfileRepository = object : PlayerProfileRepository {

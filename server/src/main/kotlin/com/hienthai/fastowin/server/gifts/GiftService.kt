@@ -18,9 +18,11 @@ class GiftService(val repository: GiftRepository, private val admins: AdminServi
         uuid(request.requestId)
         if (!rewardActionPlayer(userId)) unauthorized()
         if (!newIntentAllowed()) unavailable()
-        val offer = playCreditOffer(request.offerId) ?: invalid()
-        exchangePlayCredits(userId, offer, request.requestId, nowMillis())
-        AdminOk()
+        playCreditOffer(request.offerId) ?: invalid()
+        // 11/12/2026: ranked matches are unlimited, so plays are no longer sold (owner decision). Older apps still
+        // show the Plays tab; refusing here keeps them from spending Gems on something useless.
+        throw AdminException(410, "PLAY_CREDITS_DISCONTINUED",
+            legacyFallback("Đấu xếp hạng giờ không giới hạn lượt, không cần mua lượt nữa."))
     }
 
     suspend fun listGiftCodes(context: GiftAdminContext, page: PageRequest): GiftCodePage = repository.transaction(true) {

@@ -12,7 +12,9 @@ import java.util.UUID
 import javax.sql.DataSource
 
 class PostgresPlayQuotaRepository(
-    private val dataSource: DataSource
+    private val dataSource: DataSource,
+    /** The old ranked limit (see [rankedPlayLimitConfigured]); off means snapshots report the ranked reward cap. */
+    private val rankedPlayLimit: Boolean = rankedPlayLimitConfigured()
 ) : PlayQuotaRepository {
     override suspend fun getSnapshot(userId: String, nowMillis: Long): PlayQuotaSnapshot =
         withContext(Dispatchers.IO) {
@@ -339,6 +341,7 @@ class PostgresPlayQuotaRepository(
         val balances = loadCreditBalances(connection, userIds, placeholders, lockCredits)
         val testUsers = testAccounts(connection, userIds)
         val casual = casualRewarded(connection, userIds, nowMillis)
+        val ranked = if (rankedPlayLimit) emptyMap() else rewardedMatches(connection, userIds, nowMillis, "RANKED")
         return userIds.associate { userId ->
             // A test account is never charged, so it always shows today's full allowance.
             val row = if (userId in testUsers) DailyQuotaRow(bonusMatchesGranted = rows[userId]?.bonusMatchesGranted ?: 0)
@@ -354,7 +357,9 @@ class PostgresPlayQuotaRepository(
                 nextResetAtEpochMillis = PlayQuotaRules.nextResetAtEpochMillis(nowMillis),
                 bankedMatches = banked,
                 casualRewardedMatches = casual[userId] ?: 0,
-                casualRewardLimit = PlayQuotaRules.CASUAL_REWARDED_MATCHES
+                casualRewardLimit = PlayQuotaRules.CASUAL_REWARDED_MATCHES,
+                rankedRewardedMatches = ranked[userId] ?: 0,
+                rankedRewardLimit = if (rankedPlayLimit) 0 else PlayQuotaRules.RANKED_REWARDED_MATCHES
             )
         }
     }
@@ -367,21 +372,34 @@ class PostgresPlayQuotaRepository(
             }
         }
 
-    /** Casual matches that paid Gold/XP today: the MATCH wallet rows of today's casual matches. */
-    private fun casualRewarded(connection: Connection, ids: List<UUID>, nowMillis: Long): Map<UUID, Int> {
+    override suspend fun rankedRewardedToday(userIds: Set<String>, nowMillis: Long): Map<String, Int> =
+        withContext(Dispatchers.IO) {
+            val ids = parseUserIds(userIds)
+            dataSource.connection.use { connection ->
+                rewardedMatches(connection, ids, nowMillis, "RANKED").mapKeys { it.key.toString() }
+                    .let { counts -> userIds.associateWith { counts[it] ?: 0 } }
+            }
+        }
+
+    private fun casualRewarded(connection: Connection, ids: List<UUID>, nowMillis: Long): Map<UUID, Int> =
+        rewardedMatches(connection, ids, nowMillis, "CASUAL")
+
+    /** Matches of [matchType] that paid Gold/XP today: the MATCH wallet rows of today's matches of that type. */
+    private fun rewardedMatches(connection: Connection, ids: List<UUID>, nowMillis: Long, matchType: String): Map<UUID, Int> {
         if (ids.isEmpty()) return emptyMap()
         val dayStart = java.sql.Timestamp(PlayQuotaRules.nextResetAtEpochMillis(nowMillis) - 86_400_000L)
         return connection.prepareStatement(
             """
             SELECT w.user_id, COUNT(*)
             FROM wallet_transactions w JOIN matches m ON m.id::text = w.source_id
-            WHERE w.source_type = 'MATCH' AND w.created_at >= ? AND m.match_type = 'CASUAL'
+            WHERE w.source_type = 'MATCH' AND w.created_at >= ? AND m.match_type = ?
               AND w.user_id IN (${ids.joinToString(",") { "?" }})
             GROUP BY w.user_id
             """.trimIndent()
         ).use { statement ->
             statement.setTimestamp(1, dayStart)
-            ids.forEachIndexed { index, id -> statement.setObject(index + 2, id) }
+            statement.setString(2, matchType)
+            ids.forEachIndexed { index, id -> statement.setObject(index + 3, id) }
             statement.executeQuery().use { rows -> buildMap { while (rows.next()) put(rows.getObject(1, UUID::class.java), rows.getInt(2)) } }
         }
     }

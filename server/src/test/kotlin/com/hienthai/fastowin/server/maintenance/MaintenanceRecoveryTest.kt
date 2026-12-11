@@ -14,7 +14,7 @@ class MaintenanceRecoveryTest {
 
     @Test fun stalledSettlementTimesOutWithoutKillingRuntimeRetryWorker() = runTest {
         val rooms = InMemoryActiveRoomRepository(); var fail = true
-        val engine = GameEngine(activeRoomRepository = rooms, matchResultRepository = MatchResultRepository {
+        val engine = GameEngine(rankedPlayLimit = true, activeRoomRepository = rooms, matchResultRepository = MatchResultRepository {
             if (fail) error("unavailable") else awaitCancellation()
         })
         val (host, _, room) = playing(engine); finish(engine, host, room); fail = false
@@ -28,16 +28,16 @@ class MaintenanceRecoveryTest {
 
     @Test fun tournamentResultSurvivesBothExitsAndRestoresProgressionOnce() = runTest {
         val rooms = InMemoryActiveRoomRepository(); val tournaments = InMemoryTournamentRepository()
-        val original = GameEngine(activeRoomRepository = rooms)
+        val original = GameEngine(rankedPlayLimit = true, activeRoomRepository = rooms)
         val (host, guest, room) = playing(original)
         tournaments.save(finalTournament(UUID.randomUUID().toString(), rooms.loadAll().single()))
-        val failing = GameEngine(activeRoomRepository = rooms, tournamentRepository = tournaments,
+        val failing = GameEngine(rankedPlayLimit = true, activeRoomRepository = rooms, tournamentRepository = tournaments,
             matchResultRepository = MatchResultRepository { error("unavailable") })
         failing.connectAccount(AuthenticatedAccount(UUID.fromString(host), "host")); finish(failing, host, room)
         failing.handle(host, ClientMessage.LeaveRoom(room)); failing.handle(guest, ClientMessage.LeaveRoom(room))
         assertNotNull(rooms.loadAll().single().pendingCompletedMatch)
         val results = mutableListOf<CompletedMatch>()
-        val restored = GameEngine(activeRoomRepository = rooms, tournamentRepository = tournaments, matchResultRepository = MatchResultRepository { results += it })
+        val restored = GameEngine(rankedPlayLimit = true, activeRoomRepository = rooms, tournamentRepository = tournaments, matchResultRepository = MatchResultRepository { results += it })
         restored.applyMaintenancePolicy(closed); restored.retryMaintenanceSettlements(); restored.retryMaintenanceSettlements()
         assertEquals(1, results.size); assertEquals(host, tournaments.loadRecent(host, 10).single().championPlayerId)
         assertTrue(rooms.loadAll().isEmpty()); assertEquals(0, restored.activeMaintenanceMatchCount())
@@ -46,7 +46,7 @@ class MaintenanceRecoveryTest {
     @Test fun readyStartRechecksFenceAfterSuspendedQuotaConsumption() = runTest {
         val entered = CompletableDeferred<Unit>(); val release = CompletableDeferred<Unit>()
         val quotas = InMemoryPlayQuotaRepository()
-        val engine = GameEngine(playQuotaRepository = object : PlayQuotaRepository by quotas {
+        val engine = GameEngine(rankedPlayLimit = true, playQuotaRepository = object : PlayQuotaRepository by quotas {
             override suspend fun prepareMatch(userIds: Set<String>, matchId: String, nowMillis: Long): PlayQuotaConsumption {
                 entered.complete(Unit); release.await(); return quotas.prepareMatch(userIds, matchId, nowMillis)
             }
@@ -71,7 +71,7 @@ class MaintenanceRecoveryTest {
                 return f.repository.transaction(block)
             }
         })
-        val engine = GameEngine()
+        val engine = GameEngine(rankedPlayLimit = true)
         val runtime = MaintenanceRuntime(engine, service, monotonicMillis = { testScheduler.currentTime })
         runtime.observe(); hang = true
         val job = backgroundScope.launchMaintenanceWorkers(runtime, {}, StandardTestDispatcher(testScheduler))
@@ -89,7 +89,7 @@ class MaintenanceRecoveryTest {
 
     @Test fun failedRematchResultKeepsItsDistinctMatchIdentityAcrossRestart() = runTest {
         val rooms = InMemoryActiveRoomRepository(); var fail = false
-        val engine = GameEngine(activeRoomRepository = rooms, matchResultRepository = MatchResultRepository { if (fail) error("unavailable") })
+        val engine = GameEngine(rankedPlayLimit = true, activeRoomRepository = rooms, matchResultRepository = MatchResultRepository { if (fail) error("unavailable") })
         val (host, guest, room) = playing(engine); finish(engine, host, room)
         engine.handle(host, ClientMessage.RequestRematch(room)); engine.handle(guest, ClientMessage.RequestRematch(room))
         fail = true; finish(engine, host, room)
@@ -97,13 +97,13 @@ class MaintenanceRecoveryTest {
         val pending = rooms.loadAll().single().pendingCompletedMatch!!
         assertNotEquals(room, pending.matchId)
         val results = mutableListOf<CompletedMatch>()
-        val restored = GameEngine(activeRoomRepository = rooms, matchResultRepository = MatchResultRepository { results += it })
+        val restored = GameEngine(rankedPlayLimit = true, activeRoomRepository = rooms, matchResultRepository = MatchResultRepository { results += it })
         restored.applyMaintenancePolicy(closed); restored.retryMaintenanceSettlements(); restored.retryMaintenanceSettlements()
         assertEquals(listOf(pending.matchId), results.map { it.matchId })
     }
 
     @Test fun unacknowledgedResultCannotBeOverwrittenByRematch() = runTest {
-        val engine = GameEngine(matchResultRepository = MatchResultRepository { error("unavailable") })
+        val engine = GameEngine(rankedPlayLimit = true, matchResultRepository = MatchResultRepository { error("unavailable") })
         val (host, guest, room) = playing(engine)
         finish(engine, host, room)
         assertEquals("REMATCH_NOT_AVAILABLE", engine.handle(host, ClientMessage.RequestRematch(room)).errorCode())
@@ -113,7 +113,7 @@ class MaintenanceRecoveryTest {
 
     @Test fun environmentClosureSurvivesStaleObservation() = runTest {
         var clock = 0L
-        val engine = GameEngine()
+        val engine = GameEngine(rankedPlayLimit = true)
         val runtime = MaintenanceRuntime(engine, environmentStatus = { ServiceStatusResponse(true) }, monotonicMillis = { clock })
         runtime.observe(); clock = 4000; runtime.fenceStaleObservation()
         assertTrue(engine.gameConnectionsClosed())
@@ -140,7 +140,7 @@ class MaintenanceRecoveryTest {
                 if (batch.newRooms.isNotEmpty() && !delayed) { delayed = true; now += 600_000 }
             }
         }
-        val engine = GameEngine(activeRoomRepository = rooms, tournamentRepository = tournaments, nowMillis = { now }, playerProfileRepository = TournamentTestWallet)
+        val engine = GameEngine(rankedPlayLimit = true, activeRoomRepository = rooms, tournamentRepository = tournaments, nowMillis = { now }, playerProfileRepository = TournamentTestWallet)
         val players = List(4) { engine.connectAccount(AuthenticatedAccount(UUID.randomUUID(), "p$it")).playerId }
         val cup = engine.handle(players[0], ClientMessage.CreateTournament("timed", ProtocolGameMode.TIME_ATTACK, 1, 4, TournamentVisibility.PUBLIC))
             .map { it.message }.filterIsInstance<ServerMessage.TournamentUpdated>().single().tournament
@@ -181,7 +181,7 @@ class MaintenanceRecoveryTest {
         val profiles = object : PlayerProfileRepository by TournamentTestWallet {
             override suspend fun findByPlayerId(playerId: String) = PlayerProfileSnapshot(userId = playerId, displayName = "player", playerCode = "TEST", progression = PlayerProgressionSnapshot(level = 20))
         }
-        val engine = GameEngine(activeRoomRepository = rooms, tournamentRepository = tournaments, nowMillis = { now }, playerProfileRepository = profiles)
+        val engine = GameEngine(rankedPlayLimit = true, activeRoomRepository = rooms, tournamentRepository = tournaments, nowMillis = { now }, playerProfileRepository = profiles)
         val players = List(8) { engine.connectAccount(AuthenticatedAccount(UUID.randomUUID(), "p$it")).playerId }
         val tournament = engine.handle(players[0], ClientMessage.CreateTournament("recovery cup", mode, 1, 8, TournamentVisibility.PUBLIC))
             .map { it.message }.filterIsInstance<ServerMessage.TournamentUpdated>().single().tournament
@@ -201,11 +201,11 @@ class MaintenanceRecoveryTest {
         assertEquals(2, engine.activeMaintenanceMatchCount())
         if (mode != ProtocolGameMode.ORDER) now += 600_000
         slowCommit = slowSuccess
-        var retryEngine = if (restartBeforeRetry) GameEngine(activeRoomRepository = rooms, tournamentRepository = tournaments, nowMillis = { now }) else engine
+        var retryEngine = if (restartBeforeRetry) GameEngine(rankedPlayLimit = true, activeRoomRepository = rooms, tournamentRepository = tournaments, nowMillis = { now }) else engine
         if (crashAfterSlowCommit) {
             assertFailsWith<IllegalStateException> { retryEngine.applyMaintenancePolicy(MaintenancePolicy(MaintenanceState.ACTIVE)) }
             assertTrue(saved.loadAll().all { it.activationPending && it.startedAtEpochMillis!! < now })
-            retryEngine = GameEngine(activeRoomRepository = rooms, tournamentRepository = tournaments, nowMillis = { now })
+            retryEngine = GameEngine(rankedPlayLimit = true, activeRoomRepository = rooms, tournamentRepository = tournaments, nowMillis = { now })
         }
         val retry = retryEngine.applyMaintenancePolicy(MaintenancePolicy(MaintenanceState.ACTIVE))
         assertEquals(2, retry.deliveries.count { it.message is ServerMessage.GameStarted })
@@ -234,7 +234,7 @@ class MaintenanceRecoveryTest {
                 return snapshots
             }
         }
-        val restored = GameEngine(activeRoomRepository = saved, tournamentRepository = slowReads(restoreReadMillis), nowMillis = { now })
+        val restored = GameEngine(rankedPlayLimit = true, activeRoomRepository = saved, tournamentRepository = slowReads(restoreReadMillis), nowMillis = { now })
         restored.restoreActiveRooms(); assertEquals(2, restored.activeMaintenanceMatchCount())
         if (mode != ProtocolGameMode.ORDER) assertTrue(restored.advanceTimedGames().none { it.message is ServerMessage.GameFinished })
         assertEquals(persistedBeforeRestore, saved.loadAll().associate { it.roomId to (it.startedAtEpochMillis to it.deadlinesAtEpochMillis) })
@@ -257,7 +257,7 @@ class MaintenanceRecoveryTest {
             val activated = saved.loadAll().single { it.roomId == playing.roomId }
             assertFalse(activated.activationPending); assertEquals(1, activated.selectionEvents.size)
             if (playedRestoreReadMillis == 0L) now += 600_000
-            val afterPlayRestart = GameEngine(activeRoomRepository = saved, tournamentRepository = slowReads(playedRestoreReadMillis), nowMillis = { now })
+            val afterPlayRestart = GameEngine(rankedPlayLimit = true, activeRoomRepository = saved, tournamentRepository = slowReads(playedRestoreReadMillis), nowMillis = { now })
             afterPlayRestart.restoreActiveRooms()
             afterPlayRestart.applyMaintenancePolicy(MaintenancePolicy(MaintenanceState.ACTIVE))
             assertEquals(activated.startedAtEpochMillis, saved.loadAll().single { it.roomId == playing.roomId }.startedAtEpochMillis)
@@ -269,7 +269,7 @@ class MaintenanceRecoveryTest {
     @Test fun observationContinuesWhileRuntimeSettlementIsSuspended() = runTest {
         val f = MaintenanceFixture(); f.initialize()
         val entered = CompletableDeferred<Unit>(); val release = CompletableDeferred<Unit>(); var fail = true
-        val engine = GameEngine(matchResultRepository = MatchResultRepository {
+        val engine = GameEngine(rankedPlayLimit = true, matchResultRepository = MatchResultRepository {
             if (fail) error("temporary failure")
             entered.complete(Unit); release.await()
         })
@@ -286,7 +286,7 @@ class MaintenanceRecoveryTest {
 
     @Test fun stalledObservationFencesAtDeadlineAndRecoversWithoutOpeningKnownClosure() = runTest {
         val f = MaintenanceFixture(); f.initialize(); var clock = 0L
-        val engine = GameEngine(); val runtime = MaintenanceRuntime(engine, f.service, monotonicMillis = { clock })
+        val engine = GameEngine(rankedPlayLimit = true); val runtime = MaintenanceRuntime(engine, f.service, monotonicMillis = { clock })
         runtime.observe(); assertTrue(engine.newIntentAllowed())
         clock = 4000; runtime.fenceStaleObservation()
         assertFalse(engine.newIntentAllowed()); error(503) { runtime.publicStatus() }
@@ -301,7 +301,7 @@ class MaintenanceRecoveryTest {
         val repository = object : ActiveRoomRepository by saved {
             override suspend fun save(room: StoredActiveRoom) { entered.complete(Unit); release.await(); saved.save(room) }
         }
-        val engine = GameEngine(activeRoomRepository = repository)
+        val engine = GameEngine(rankedPlayLimit = true, activeRoomRepository = repository)
         val player = engine.connectAccount(AuthenticatedAccount(UUID.randomUUID(), "host"))
         val creation = async { engine.handle(player.playerId, ClientMessage.CreateRoom("room", "", ProtocolGameMode.ORDER)) }
         entered.await()
@@ -321,7 +321,7 @@ class MaintenanceRecoveryTest {
 
     private suspend fun resultLifetime(leave: Boolean) {
         val rooms = InMemoryActiveRoomRepository(); var now = 1000L
-        val engine = GameEngine(activeRoomRepository = rooms, nowMillis = { now }, matchResultRepository = MatchResultRepository { error("save unavailable") })
+        val engine = GameEngine(rankedPlayLimit = true, activeRoomRepository = rooms, nowMillis = { now }, matchResultRepository = MatchResultRepository { error("save unavailable") })
         val (host, guest, room) = playing(engine)
         engine.applyMaintenancePolicy(drain)
         finish(engine, host, room)
@@ -332,7 +332,7 @@ class MaintenanceRecoveryTest {
         }
         assertNotNull(rooms.loadAll().single().pendingCompletedMatch)
         val results = mutableListOf<CompletedMatch>()
-        val restored = GameEngine(activeRoomRepository = rooms, matchResultRepository = MatchResultRepository { results += it })
+        val restored = GameEngine(rankedPlayLimit = true, activeRoomRepository = rooms, matchResultRepository = MatchResultRepository { results += it })
         restored.applyMaintenancePolicy(closed); restored.retryMaintenanceSettlements(); restored.retryMaintenanceSettlements()
         assertEquals(1, results.size)
         assertEquals(host, results.single().winnerPlayerId)
@@ -340,13 +340,13 @@ class MaintenanceRecoveryTest {
 
     @Test fun disconnectGeneratedResultIsPersistedBeforeRoomCleanup() = runTest {
         val rooms = InMemoryActiveRoomRepository(); var now = 1000L
-        val engine = GameEngine(activeRoomRepository = rooms, nowMillis = { now }, matchResultRepository = MatchResultRepository { error("save unavailable") })
+        val engine = GameEngine(rankedPlayLimit = true, activeRoomRepository = rooms, nowMillis = { now }, matchResultRepository = MatchResultRepository { error("save unavailable") })
         val (host, guest, _) = playing(engine)
         engine.markDisconnected(guest); now += 1_000_000; engine.cleanupExpiredSessions()
         val pending = rooms.loadAll().single().pendingCompletedMatch!!
         assertEquals(host, pending.winnerPlayerId)
         val results = mutableListOf<CompletedMatch>()
-        val restored = GameEngine(activeRoomRepository = rooms, matchResultRepository = MatchResultRepository { results += it })
+        val restored = GameEngine(rankedPlayLimit = true, activeRoomRepository = rooms, matchResultRepository = MatchResultRepository { results += it })
         restored.applyMaintenancePolicy(closed); restored.retryMaintenanceSettlements()
         assertEquals(1, results.size)
     }
@@ -366,12 +366,12 @@ class MaintenanceRecoveryTest {
                 return if (ledger.add("$playerId:$sourceType:$sourceId")) WalletMutationStatus.APPLIED else WalletMutationStatus.DUPLICATE
             }
         }
-        val engine = GameEngine(activeRoomRepository = stored, tournamentRepository = tournaments, playerProfileRepository = profiles)
+        val engine = GameEngine(rankedPlayLimit = true, activeRoomRepository = stored, tournamentRepository = tournaments, playerProfileRepository = profiles)
         val (host, _, room) = playing(engine)
         val savedRoom = stored.loadAll().single()
         val id = UUID.randomUUID().toString()
         tournaments.save(finalTournament(id, savedRoom, prize = 100))
-        val restored = GameEngine(activeRoomRepository = stored, tournamentRepository = tournaments, playerProfileRepository = profiles)
+        val restored = GameEngine(rankedPlayLimit = true, activeRoomRepository = stored, tournamentRepository = tournaments, playerProfileRepository = profiles)
         restored.connectAccount(AuthenticatedAccount(UUID.fromString(host), "host"))
         runCatching { finish(restored, host, room) }
         assertEquals(1, restored.activeMaintenanceMatchCount())
