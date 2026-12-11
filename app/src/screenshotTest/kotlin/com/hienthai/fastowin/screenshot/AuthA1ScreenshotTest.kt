@@ -41,9 +41,16 @@ private val unverifiedSession = StoredAuthSession(
 @Composable
 fun authLoginA1() = AuthFrame(AuthState(stage = AuthStage.WELCOME))
 
+/** ADR 0005: opened from the welcome screen, so the login screen has a back button. */
+@PreviewTest
+@Preview(name = "login_back_360", widthDp = 360, heightDp = 800)
+@Composable
+fun authLoginBackA1() = AuthFrame(AuthState(stage = AuthStage.LOGIN))
+
 @PreviewTest
 @Preview(name = "design_390", widthDp = 390, heightDp = 900)
 @Preview(name = "small_large_text", widthDp = 360, heightDp = 740, fontScale = 1.6f)
+@Preview(name = "phone_360", widthDp = 360, heightDp = 900)
 @Composable
 fun authRegisterA1() = AuthFrame(AuthState(stage = AuthStage.REGISTER))
 

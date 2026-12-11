@@ -163,6 +163,7 @@ import com.hienthai.fastowin.navigation.ResultNavigationActions
 import com.hienthai.fastowin.navigation.AppRouteRequests
 import com.hienthai.fastowin.state.PracticeChallenge
 import com.hienthai.fastowin.state.createPracticeChallenge
+import kotlinx.datetime.toLocalDateTime
 import com.hienthai.fastowin.state.parsePracticeChallenge
 import com.hienthai.fastowin.data.network.AuthRequestConfigurator
 import com.hienthai.fastowin.data.network.NoOpAuthRequestConfigurator
@@ -347,6 +348,18 @@ fun FastToWinApp(
                         statusReachable = serviceReachable == true
                     )
                 }
+            } else if (authState.stage == AuthStage.WELCOME) {
+                // ADR 0005: signed out, the player may try the game first (practice stays on the device and works
+                // offline too); online play and every account feature lead to sign-up or login.
+                PlayFirstFlow(
+                    preferences = appPreferences,
+                    onPreferencesChange = updatePreferences,
+                    pendingChallenge = pendingChallenge,
+                    onChallengeLinkConsumed = ChallengeDeepLinkRouter::consume,
+                    onOpenLogin = authController::openLogin,
+                    onOpenRegister = authController::openRegister,
+                    buildChallengeLink = { code -> navigationBridge.publicUrl("/challenge/$code") ?: buildChallengeDeepLink(code) }
+                )
             } else if (serviceReachable == false && authState.stage != AuthStage.PLAYING) {
                 ArcadeBackdrop(modifier = Modifier.fillMaxSize()) {
                     // Chưa đăng nhập thì không còn lối chơi khách (kể cả luyện tập offline).
@@ -451,6 +464,101 @@ fun FastToWinApp(
             }
             }
         }
+    }
+}
+
+/** ADR 0005: welcome → tutorial (first time) → guest lobby → practice, with the sign-up sheets. */
+@Composable
+private fun PlayFirstFlow(
+    preferences: AppPreferences,
+    onPreferencesChange: (AppPreferences) -> Unit,
+    pendingChallenge: PracticeChallenge?,
+    onChallengeLinkConsumed: (String) -> Unit,
+    onOpenLogin: () -> Unit,
+    onOpenRegister: () -> Unit,
+    buildChallengeLink: (String) -> String
+) {
+    var started by rememberSaveable { mutableStateOf(preferences.playFirstStarted) }
+    var showTutorial by rememberSaveable { mutableStateOf(false) }
+    var practiceRoute by rememberSaveable { mutableStateOf<String?>(null) }
+    var prompt by rememberSaveable { mutableStateOf<com.hienthai.fastowin.ui.screens.SignupPromptReason?>(null) }
+    val latestPreferences by androidx.compose.runtime.rememberUpdatedState(preferences)
+    // A challenge link opens straight into that practice board, signed in or not.
+    LaunchedEffect(pendingChallenge?.code) {
+        val challenge = pendingChallenge ?: return@LaunchedEffect
+        if (challenge.mode in com.hienthai.fastowin.ui.screens.GUEST_PRACTICE_MODES) {
+            started = true
+            showTutorial = false
+            practiceRoute = challenge.code
+            if (!latestPreferences.playFirstStarted) onPreferencesChange(latestPreferences.copy(playFirstStarted = true))
+        }
+        onChallengeLinkConsumed(challenge.code)
+    }
+    val practice = practiceRoute?.let(::parsePracticeChallenge)
+    val startPlaying = {
+        started = true
+        if (!preferences.playFirstStarted) onPreferencesChange(preferences.copy(playFirstStarted = true))
+        showTutorial = !preferences.hasCompletedTutorial
+    }
+    val finishTutorial = {
+        showTutorial = false
+        if (!latestPreferences.hasCompletedTutorial) onPreferencesChange(latestPreferences.copy(hasCompletedTutorial = true))
+    }
+    val onPracticeFinished: (com.hienthai.fastowin.navigation.GameMode, Long, Boolean) -> Unit = { mode, millis, fullBoard ->
+        val current = latestPreferences
+        val today = kotlinx.datetime.Instant.fromEpochMilliseconds(epochMillis())
+            .toLocalDateTime(kotlinx.datetime.TimeZone.of("Asia/Ho_Chi_Minh")).date.toString()
+        val invitesToday = if (current.signupInviteDay == today) current.signupInvitesToday else 0
+        val games = current.guestPracticeGames + 1
+        val best = current.practiceBestMillis[mode.name]
+        val invite = com.hienthai.fastowin.ui.screens.shouldShowSignupInvite(games, invitesToday)
+        onPreferencesChange(current.copy(
+            guestPracticeGames = games,
+            practiceBestMillis = if (fullBoard && (best == null || millis < best)) current.practiceBestMillis + (mode.name to millis)
+                else current.practiceBestMillis,
+            signupInviteDay = today,
+            signupInvitesToday = invitesToday + if (invite) 1 else 0
+        ))
+        if (invite) prompt = com.hienthai.fastowin.ui.screens.SignupPromptReason.AFTER_PRACTICE
+    }
+    SystemBackHandler(enabled = practice != null || showTutorial) {
+        when {
+            practice != null -> practiceRoute = null
+            showTutorial -> finishTutorial()
+        }
+    }
+    when {
+        !started -> com.hienthai.fastowin.ui.screens.PlayFirstWelcomeScreen(
+            onPlayNow = startPlaying,
+            onLogin = onOpenLogin,
+            languageCode = preferences.languageCode,
+            onLanguageSelected = { code -> onPreferencesChange(preferences.copy(languageCode = code)) }
+        )
+        showTutorial -> ArcadeBackdrop(modifier = Modifier.fillMaxSize()) {
+            TutorialScreen(onComplete = finishTutorial, onSkip = finishTutorial)
+        }
+        practice != null -> PracticeScreen(
+            mode = practice.mode,
+            challenge = practice,
+            preferences = preferences,
+            onBack = { practiceRoute = null },
+            buildChallengeLink = buildChallengeLink,
+            onCompleted = onPracticeFinished
+        )
+        else -> com.hienthai.fastowin.ui.screens.GuestLobbyScreen(
+            bestMillis = preferences.practiceBestMillis,
+            onPractice = { mode -> practiceRoute = createPracticeChallenge(mode, (epochMillis() xor (epochMillis() ushr 32)).toInt()).code },
+            onNeedAccount = { prompt = com.hienthai.fastowin.ui.screens.SignupPromptReason.ONLINE_PLAY },
+            onTutorial = { showTutorial = true }
+        )
+    }
+    prompt?.let { reason ->
+        com.hienthai.fastowin.ui.screens.SignupPromptSheet(
+            reason = reason,
+            onCreateAccount = { prompt = null; onOpenRegister() },
+            onLogin = { prompt = null; onOpenLogin() },
+            onDismiss = { prompt = null }
+        )
     }
 }
 

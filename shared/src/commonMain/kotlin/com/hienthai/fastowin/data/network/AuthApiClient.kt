@@ -63,10 +63,11 @@ class AuthApiClient(
         devicePlatform: String,
         gender: PlayerGender,
         acceptedContentTermsVersion: String? = null,
-        humanVerificationToken: String? = null
+        humanVerificationToken: String? = null,
+        avatarId: String? = null
     ): AuthSessionResponse = execute(
         "$baseUrl/auth/register",
-        RegisterRequest(email, password, displayName, devicePlatform, gender, acceptedContentTermsVersion, humanVerificationToken)
+        RegisterRequest(email, password, displayName, devicePlatform, gender, acceptedContentTermsVersion, humanVerificationToken, avatarId)
     )
 
     suspend fun login(email: String, password: String, devicePlatform: String): AuthSessionResponse =

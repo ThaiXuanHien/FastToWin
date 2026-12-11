@@ -63,7 +63,16 @@ data class AppPreferences(
     /** Accounts that opened Friends while their invite-code window was open: no more red dot. */
     val referralPromptSeenUsers: List<String> = emptyList(),
     /** Accounts that already saw the "Thần Tài" unlock dialog (#193). */
-    val godOfWealthCelebratedUsers: List<String> = emptyList()
+    val godOfWealthCelebratedUsers: List<String> = emptyList(),
+    /** ADR 0005: the player tapped CHƠI NGAY once, so the app opens on the guest lobby instead of the welcome screen. */
+    val playFirstStarted: Boolean = false,
+    /** ADR 0005: best finished practice time per mode (GameMode name → millis), kept on the device only. */
+    val practiceBestMillis: Map<String, Long> = emptyMap(),
+    /** ADR 0005: finished practice games while signed out; the sign-up invite shows after the 1st and the 3rd. */
+    val guestPracticeGames: Int = 0,
+    /** ADR 0005: Vietnam day (yyyy-MM-dd) and count of sign-up invites shown that day (at most 2). */
+    val signupInviteDay: String = "",
+    val signupInvitesToday: Int = 0
 )
 
 interface AppPreferencesStore {

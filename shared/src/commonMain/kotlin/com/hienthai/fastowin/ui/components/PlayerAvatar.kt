@@ -131,7 +131,12 @@ fun PlayerAvatar(
                     modifier = Modifier.fillMaxSize(),
                     contentDescription = null,
                     fallback = {
-                        Image(
+                        // ADR 0005: new accounts start with the mascot Tia instead of a gender preset.
+                        if (avatarId == com.hienthai.fastowin.protocol.DEFAULT_MASCOT_AVATAR_ID) {
+                            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFFDBE9FB)), contentAlignment = Alignment.Center) {
+                                TiaMascot(TiaMood.HAPPY, size = avatarSize * 0.78f)
+                            }
+                        } else Image(
                             painter = painterResource(illustratedAvatar),
                             contentDescription = null,
                             contentScale = ContentScale.Crop,

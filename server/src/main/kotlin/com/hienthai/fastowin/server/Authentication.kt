@@ -23,7 +23,9 @@ data class NewAccount(
     val devicePlatform: String?,
     val session: NewAuthSession,
     val gender: PlayerGender = PlayerGender.MALE,
-    val acceptedContentTermsVersion: String? = null
+    val acceptedContentTermsVersion: String? = null,
+    /** Starting avatar; the gender default when null. */
+    val defaultAvatarId: String? = null
 )
 
 data class NewAuthSession(
@@ -169,7 +171,8 @@ class AuthenticationService(
         displayName: String,
         devicePlatform: String?,
         gender: PlayerGender = PlayerGender.MALE,
-        acceptedContentTermsVersion: String? = null
+        acceptedContentTermsVersion: String? = null,
+        avatarId: String? = null
     ): AuthResult {
         try { moderationService?.validateAcceptedVersion(acceptedContentTermsVersion) }
         catch (failure: ModerationException) { return AuthResult.Failure(failure.code, publicModerationMessage(failure.code)) }
@@ -199,7 +202,8 @@ class AuthenticationService(
                 devicePlatform = normalizeDevicePlatform(devicePlatform),
                 session = issued.record,
                 gender = gender,
-                acceptedContentTermsVersion = acceptedContentTermsVersion
+                acceptedContentTermsVersion = acceptedContentTermsVersion,
+                defaultAvatarId = avatarId?.takeIf { it == com.hienthai.fastowin.protocol.DEFAULT_MASCOT_AVATAR_ID }
             )
         )
         if (!created) return AuthResult.Failure("EMAIL_ALREADY_EXISTS", legacyFallback("Email này đã được sử dụng."))

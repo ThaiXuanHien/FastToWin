@@ -17,7 +17,7 @@ import java.util.UUID
 private data class NewbieCheck(val sql:String,val target:Int=1)
 private val newbieChecks:Map<String,NewbieCheck> = mapOf(
     // A preset other than the gender default, or any uploaded photo.
-    NewbieMissionCodes.AVATAR to NewbieCheck("""SELECT count(*) FROM profiles WHERE user_id=? AND (avatar_revision>0 OR (avatar_url IS NOT NULL AND avatar_url NOT IN ('$DEFAULT_MALE_AVATAR_ID','$DEFAULT_FEMALE_AVATAR_ID')))"""),
+    NewbieMissionCodes.AVATAR to NewbieCheck("""SELECT count(*) FROM profiles WHERE user_id=? AND (avatar_revision>0 OR (avatar_url IS NOT NULL AND avatar_url NOT IN ('$DEFAULT_MALE_AVATAR_ID','$DEFAULT_FEMALE_AVATAR_ID','$DEFAULT_MASCOT_AVATAR_ID')))"""),
     // "Gửi hoặc chấp nhận 1 lời mời kết bạn".
     NewbieMissionCodes.FRIEND to NewbieCheck("SELECT count(*) FROM (SELECT 1 FROM friendships WHERE requester_id=? OR (addressee_id=? AND status='ACCEPTED') LIMIT 1) x"),
     // A new player entered this player's invite code.

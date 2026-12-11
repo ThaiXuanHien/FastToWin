@@ -802,7 +802,7 @@ class PostgresAuthRepository(private val dataSource: DataSource) : AuthRepositor
             statement.setString(3, account.playerCode)
             statement.setString(
                 4,
-                if (account.gender == PlayerGender.FEMALE) DEFAULT_FEMALE_AVATAR_ID else DEFAULT_MALE_AVATAR_ID
+                account.defaultAvatarId ?: if (account.gender == PlayerGender.FEMALE) DEFAULT_FEMALE_AVATAR_ID else DEFAULT_MALE_AVATAR_ID
             )
             statement.setString(5, account.gender.name)
             statement.setTimestamp(6, account.session.nowMillis.toTimestamp())

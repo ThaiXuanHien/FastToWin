@@ -30,7 +30,9 @@ data class RegisterRequest(
     val devicePlatform: String? = null,
     val gender: PlayerGender = PlayerGender.MALE,
     val acceptedContentTermsVersion: String? = null,
-    val humanVerificationToken: String? = null
+    val humanVerificationToken: String? = null,
+    /** ADR 0005: only [DEFAULT_MASCOT_AVATAR_ID] is accepted; null keeps the gender default (older apps). */
+    val avatarId: String? = null
 )
 
 @Serializable
