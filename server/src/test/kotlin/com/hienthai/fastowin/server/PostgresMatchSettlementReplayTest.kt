@@ -2,6 +2,7 @@ package com.hienthai.fastowin.server
 
 import com.hienthai.fastowin.protocol.MatchType
 import com.hienthai.fastowin.protocol.ProtocolGameMode
+import com.hienthai.fastowin.server.clanrace.raceDatabase
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import kotlinx.coroutines.test.runTest
@@ -65,6 +66,55 @@ class PostgresMatchSettlementReplayTest {
         }
     }
 
+    /**
+     * Features added after the first #219 audit settle inside the same transaction: bot matches (ADR 0003),
+     * clan experience and the daily chest (ADR 0004), the unlimited-ranked reward cap (#245) and play-time
+     * missions (ADR 0006). Replaying all of them for two clan members changes nothing, the clan included.
+     */
+    @Test
+    fun `replaying bot, clan and play-time settlements changes nothing`() = runTest {
+        if (System.getenv("TEST_DATABASE_URL") == null) return@runTest
+        raceDatabase {
+            // A day on which the published play-time missions (V106) are active.
+            now = java.time.Instant.parse("2026-12-11T06:00:00Z").toEpochMilli()
+            val a = player("Replay A").userId
+            val b = player("Replay B").userId
+            val clan = clan(a)
+            execute("INSERT INTO clan_members(clan_id,user_id,role,joined_at) VALUES ('$clan','$b','MEMBER','2026-12-10 08:00:00+07')")
+            execute("UPDATE clan_members SET joined_at='2026-12-10 08:00:00+07' WHERE clan_id='$clan'")
+            val level = 7
+            val experience = (1 until level).sumOf { ClanProgression.experienceForNextLevel(it).toLong() }
+            execute("UPDATE clans SET level=$level, experience_points=$experience WHERE id='$clan'")
+
+            val levels = mapOf(a to level, b to level)
+            val minutes = 6 * 60_000L
+            val matches = listOf(
+                match(a, b, MatchType.RANKED, now - minutes, now).copy(clanLevels = levels),
+                match(b, a, MatchType.CASUAL, now - minutes, now, bothPlay = true).copy(clanLevels = levels),
+                botMatch(a, now - minutes, now).copy(clanLevels = levels)
+            )
+            val users = listOf(a, b)
+            val repository = PostgresMatchResultRepository(source)
+
+            matches.forEach { assertTrue(!repository.saveReportingClanEvents(it).alreadySettled, "the first save settles") }
+            val settled = fingerprint(source, users, matches, clans = listOf(clan))
+            assertTrue(scalar("SELECT experience_points FROM clans WHERE id='$clan'").toLong() > experience, "the matches must give clan experience")
+            assertTrue(
+                scalar(
+                    """SELECT coalesce(sum(e.amount),0) FROM mission_progress_events e
+                       JOIN mission_instances i ON i.id = e.instance_id
+                       JOIN mission_definitions d ON d.id = i.definition_id
+                       WHERE e.user_id='$a' AND d.code LIKE 'DAILY_PLAY_TIME_%'"""
+                ).toInt() > 0,
+                "the matches must advance the play-time missions"
+            )
+
+            repeat(2) { matches.forEach { assertTrue(repository.saveReportingClanEvents(it).alreadySettled, "a replay is reported") } }
+
+            assertEquals(settled, fingerprint(source, users, matches, clans = listOf(clan)))
+        }
+    }
+
     private suspend fun withDatabase(block: suspend (DataSource) -> Unit) {
         val url = System.getenv("TEST_DATABASE_URL") ?: return
         HikariDataSource(HikariConfig().apply {
@@ -85,28 +135,55 @@ class PostgresMatchSettlementReplayTest {
         return host.playerId to guest.playerId
     }
 
-    private fun match(winner: String, loser: String, type: MatchType): CompletedMatch {
-        val startedAt = System.currentTimeMillis()
-        return CompletedMatch(
-            matchId = UUID.randomUUID().toString(),
-            roomName = "Replay $type",
-            gameMode = ProtocolGameMode.ORDER,
-            startedAtMillis = startedAt,
-            endedAtMillis = startedAt + 1_000L,
-            winnerPlayerId = winner,
-            players = listOf(
-                CompletedMatchPlayer(winner, "Winner", 500, MatchOutcome.WIN),
-                CompletedMatchPlayer(loser, "Loser", 0, MatchOutcome.LOSS)
-            ),
-            events = (1..50).map { number ->
-                MatchSelectionEvent(winner, "$type-$number", number, number, SelectionResult.ACCEPTED, startedAt + 90L + number * 10L, number)
-            },
-            matchType = type
-        )
+    private fun match(
+        winner: String,
+        loser: String,
+        type: MatchType,
+        startedAt: Long = System.currentTimeMillis(),
+        endedAt: Long = startedAt + 1_000L,
+        bothPlay: Boolean = false
+    ): CompletedMatch = CompletedMatch(
+        matchId = UUID.randomUUID().toString(),
+        roomName = "Replay $type",
+        gameMode = ProtocolGameMode.ORDER,
+        startedAtMillis = startedAt,
+        endedAtMillis = endedAt,
+        winnerPlayerId = winner,
+        players = listOf(
+            CompletedMatchPlayer(winner, "Winner", 500, MatchOutcome.WIN),
+            CompletedMatchPlayer(loser, "Loser", if (bothPlay) 200 else 0, MatchOutcome.LOSS)
+        ),
+        events = selections(winner, "$type", startedAt, 1..50) +
+            (if (bothPlay) selections(loser, "$type-loser", startedAt, 1..20) else emptyList()),
+        matchType = type
+    )
+
+    /** ADR 0003: one human against a bot that is not a user. */
+    private fun botMatch(player: String, startedAt: Long, endedAt: Long): CompletedMatch = CompletedMatch(
+        matchId = UUID.randomUUID().toString(),
+        roomName = "Replay bot",
+        gameMode = ProtocolGameMode.ORDER,
+        startedAtMillis = startedAt,
+        endedAtMillis = endedAt,
+        winnerPlayerId = player,
+        players = listOf(CompletedMatchPlayer(player, "Player", 500, MatchOutcome.WIN)),
+        events = selections(player, "bot", startedAt, 1..50),
+        matchType = MatchType.CASUAL,
+        roomId = "bot-room-${UUID.randomUUID()}",
+        botMatch = true
+    )
+
+    private fun selections(player: String, prefix: String, startedAt: Long, numbers: IntRange) = numbers.map { number ->
+        MatchSelectionEvent(player, "$prefix-$number", number, number, SelectionResult.ACCEPTED, startedAt + 90L + number * 10L, number)
     }
 
     /** One digest per table: every row that belongs to [users] or to [matches], in a stable order. */
-    private fun fingerprint(dataSource: DataSource, users: List<String>, matches: List<CompletedMatch>): Map<String, String> =
+    private fun fingerprint(
+        dataSource: DataSource,
+        users: List<String>,
+        matches: List<CompletedMatch>,
+        clans: List<String> = emptyList()
+    ): Map<String, String> =
         dataSource.connection.use { connection ->
             fun tablesWith(column: String): List<String> = connection.prepareStatement(
                 """
@@ -129,7 +206,12 @@ class PostgresMatchSettlementReplayTest {
             val matchIds = matches.map { UUID.fromString(it.matchId) }
             tablesWith("user_id").associateWith { digest(it, "user_id", userIds) } +
                 tablesWith("match_id").associate { "$it (match)" to digest(it, "match_id", matchIds) } +
-                ("matches" to digest("matches", "id", matchIds))
+                ("matches" to digest("matches", "id", matchIds)) +
+                (if (clans.isEmpty()) emptyMap() else {
+                    val clanIds = clans.map(UUID::fromString)
+                    tablesWith("clan_id").associate { "$it (clan)" to digest(it, "clan_id", clanIds) } +
+                        ("clans" to digest("clans", "id", clanIds))
+                })
         }
 
     private fun countRows(dataSource: DataSource, sql: String, value: Any): Int = dataSource.connection.use { connection ->

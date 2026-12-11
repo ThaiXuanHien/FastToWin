@@ -211,6 +211,7 @@ class GameEngine(
     // #220: settlement attempts that did not finish; the room keeps its result and retries.
     private val settlementFailures = java.util.concurrent.atomic.AtomicLong()
     private val settlementTimeouts = java.util.concurrent.atomic.AtomicLong()
+    private val settlementReplays = java.util.concurrent.atomic.AtomicLong()
     private val pendingReconnectResultsByPlayerId = mutableMapOf<String, PendingReconnectResult>()
     private val pendingAccountTokensByPlayerId = mutableMapOf<String, PendingAccountToken>()
     private val roomInvitations = mutableMapOf<String, RoomInvitationRecord>()
@@ -2881,6 +2882,11 @@ class GameEngine(
                 System.err.println("Could not persist match ${completed.matchId}: ${error.message}")
             }
             .getOrNull() ?: return null
+        if (clanEvents.alreadySettled) {
+            // #219: a retried settlement (timeout, restart) found the match already saved; nothing was applied twice.
+            settlementReplays.incrementAndGet()
+            System.err.println("Match ${completed.matchId} was already settled; replay ignored")
+        }
         val paid = completed.players.filterNot { it.rewardCapped || it.intentionalLeave }.mapTo(mutableSetOf()) { it.playerId }
         if (paid.isNotEmpty()) runCatching {
             if (completed.matchType == MatchType.RANKED) playQuotaRepository.recordRankedRewards(paid, completed.matchId, completed.endedAtMillis)
@@ -4664,6 +4670,9 @@ class GameEngine(
         append("# HELP fasttowin_match_settlement_timeouts_total Match settlements that exceeded their time limit (retried later).\n")
         append("# TYPE fasttowin_match_settlement_timeouts_total counter\n")
         append("fasttowin_match_settlement_timeouts_total ").append(settlementTimeouts.get()).append('\n')
+        append("# HELP fasttowin_match_settlement_replays_total Settlements retried for a match that was already saved (ignored).\n")
+        append("# TYPE fasttowin_match_settlement_replays_total counter\n")
+        append("fasttowin_match_settlement_replays_total ").append(settlementReplays.get()).append('\n')
         append(renderLockMetrics(lockTimers))
         append(RaceMissionGate.renderMetrics())
     }

@@ -2256,6 +2256,7 @@ class GameEngineTest {
         assertTrue(attempts >= 1)
         assertTrue(engine.renderSettlementMetrics().contains("fasttowin_match_settlement_failures_total 1"))
         assertTrue(engine.renderSettlementMetrics().contains("fasttowin_match_settlement_timeouts_total 0"))
+        assertTrue(engine.renderSettlementMetrics().contains("fasttowin_match_settlement_replays_total 0"))
     }
 
     @Test
