@@ -205,3 +205,67 @@ fun qsModeSelectCasual() = ArcadeScreenshotFrame {
         )
     }
 }
+
+// 11/12/2026: ranked is unlimited; the server reports a ranked reward cap instead of counting plays.
+private fun qsUnlimited(ranked: Int = 6, casual: Int = 8) = qsQuota(consumed = 0, banked = 0, casual = casual)
+    .copy(rankedRewardedMatches = ranked, rankedRewardLimit = 20)
+
+@PreviewTest
+@Preview(name = "qs_match_sheet_unlimited_360", widthDp = 360, heightDp = 844)
+@Composable
+fun qsMatchSheetUnlimited() = QsFrame {
+    MatchTypePickerDialog(title = "Chơi ngay · Cổ điển", quota = qsUnlimited(), onDismiss = {}, onSelect = {})
+}
+
+@PreviewTest
+@Preview(name = "qs_match_sheet_unlimited_used_en_360", widthDp = 360, heightDp = 844)
+@Composable
+fun qsMatchSheetUnlimitedUsedEnglish() = QsFrame(AppLanguage.ENGLISH) {
+    MatchTypePickerDialog(title = "Play now · Classic", quota = qsUnlimited(ranked = 20, casual = 20), onDismiss = {}, onSelect = {})
+}
+
+@PreviewTest
+@Preview(name = "qs_mode_select_ranked_unlimited_360", widthDp = 360, heightDp = 800)
+@Composable
+fun qsModeSelectRankedUnlimited() = ArcadeScreenshotFrame {
+    com.hienthai.fastowin.ui.components.ArcadeBackdrop(androidx.compose.ui.Modifier.fillMaxSize()) {
+        com.hienthai.fastowin.ui.screens.ModeSelectContent(
+            playerLevel = 8,
+            quota = qsUnlimited(ranked = 13),
+            onPlay = { _, _ -> },
+            onPractice = {},
+            onQuotaExhausted = {},
+            modifier = androidx.compose.ui.Modifier.padding(horizontal = 16.dp),
+            requestedKind = com.hienthai.fastowin.ui.screens.PlayKind.RANKED,
+            requestToken = 1
+        )
+    }
+}
+
+@PreviewTest
+@Preview(name = "qs_ranked_capped_result_360", widthDp = 360, heightDp = 900)
+@Composable
+fun qsRankedCappedResult() = ArcadeScreenshotFrame {
+    val win = ArcadeScreenshotFixtures.rankedWinState()
+    ResultScreen(
+        state = win.copy(
+            rewardBreakdowns = mapOf(win.player.id!! to MatchRewardBreakdown(dailyCapReached = true)),
+            playQuota = qsUnlimited(ranked = 20)
+        ),
+        onRestart = {}, onBack = {}, onRematch = {}, onCancelRematch = {}, onDeclineRematch = {},
+        onConnectOpponent = {}, onBlockOpponent = {},
+        preferences = AppPreferences(soundEnabled = false, vibrationEnabled = false)
+    )
+}
+
+/** The Plays tab is gone with unlimited ranked; a link to it opens Gems. */
+@PreviewTest
+@Preview(name = "qs_shop_unlimited_360", widthDp = 360, heightDp = 844)
+@Composable
+fun qsShopUnlimited() = QsFrame {
+    ShopScreen(
+        progression = PlayerProgressionSnapshot(gold = 12_500, gems = 320), onClose = {}, isAccount = true,
+        initialTab = ShopTab.PLAYS, quota = qsUnlimited(), onExchangePlays = { _, _ -> },
+        wheel = qsWheel(), onBuySpins = { true }
+    )
+}

@@ -377,7 +377,9 @@ fun ResultScreen(
                     }
                 )
                 if (state.rewardBreakdowns[state.player.id]?.dailyCapReached == true) {
-                    CasualRewardCapNotice(state.playQuota?.casualRewardLimit?.takeIf { it > 0 } ?: 20)
+                    if (state.matchType == MatchType.RANKED)
+                        CasualRewardCapNotice(state.playQuota?.rankedRewardLimit?.takeIf { it > 0 } ?: 20, TextKey.QsRankedCapBody)
+                    else CasualRewardCapNotice(state.playQuota?.casualRewardLimit?.takeIf { it > 0 } ?: 20)
                 }
                 ResultRewardRow(state = state, outcome = outcome)
                 // ADR 0004: phần của bang (đã gộp trong ô Vàng/XP) và kinh nghiệm góp cho bang.
@@ -1326,7 +1328,7 @@ private fun LastRewardedMatchNote() {
 
 /** Casual match past today's rewarded matches (design quota-shop ô 4): yellow card above the +0 tiles. */
 @Composable
-private fun CasualRewardCapNotice(limit: Int) {
+private fun CasualRewardCapNotice(limit: Int, body: TextKey = TextKey.QsCasualCapBody) {
     Row(
         Modifier.fillMaxWidth()
             .a1Card(radius = 20.dp, depth = A1Dimens.SoftDepth, background = Color(0xFFFFF7E0), border = Color(0xFFE0A100))
@@ -1341,7 +1343,7 @@ private fun CasualRewardCapNotice(limit: Int) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(localized(TextKey.QsCasualCapTitle, "total" to limit), style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
                 fontWeight = FontWeight.ExtraBold, color = A1Palette.Ink)
-            Text(localized(TextKey.QsCasualCapBody), style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp),
+            Text(localized(body), style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp),
                 fontWeight = FontWeight.SemiBold, color = Color(0xFF7A4D00))
         }
     }

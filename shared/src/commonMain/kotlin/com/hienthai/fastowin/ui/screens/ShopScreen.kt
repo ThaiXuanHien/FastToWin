@@ -191,7 +191,8 @@ fun ShopScreen(
     val tabs = listOfNotNull(
         ShopTab.GEMS to localized(TextKey.GemTab),
         ShopTab.GOLD to localized(TextKey.GoldTab),
-        ShopTab.PLAYS to localized(TextKey.QsShopPlaysTab),
+        // 11/12/2026: unlimited ranked needs no plays, so the Plays tab is gone once the server says so.
+        if (quota?.rankedUnlimited != true) ShopTab.PLAYS to localized(TextKey.QsShopPlaysTab) else null,
         if (sellsSpins) ShopTab.WHEEL to localized(TextKey.QsShopWheelTab) else null
     )
     Column(Modifier.fillMaxSize()) {
@@ -226,7 +227,8 @@ fun ShopScreen(
                     // Bốn tab ở 360dp: chia độ rộng theo độ dài nhãn để "Vòng quay" không bị cắt.
                     widthByLabelLength = tabs.size > 3
                 )
-                when (selectedTab) {
+                // A link to the removed Plays tab (unlimited ranked) lands on Gems instead.
+                when (if (selectedTab == ShopTab.PLAYS && quota?.rankedUnlimited == true) ShopTab.GEMS else selectedTab) {
                     ShopTab.GEMS -> GemStore(
                         packages = gemPackages,
                         billingState = billingState,

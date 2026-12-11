@@ -1271,6 +1271,7 @@ internal fun walletSourceTextKey(sourceType: String): TextKey = when (sourceType
     "COMPENSATION" -> TextKey.CompensationSource
     "GOLD_EXCHANGE" -> TextKey.GoldExchangeSource
     "PLAY_CREDIT_EXCHANGE" -> TextKey.PlayCreditExchangeSource
+    "PLAY_CREDIT_REFUND" -> TextKey.PlayCreditRefundSource
     "GIFT_CODE" -> TextKey.GiftCode
     "ACHIEVEMENT" -> TextKey.AchievementRewardSource
     "TOURNAMENT_ENTRY_REFUND" -> TextKey.TournamentEntryRefundSource
