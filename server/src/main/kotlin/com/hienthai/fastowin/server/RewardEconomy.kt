@@ -21,8 +21,9 @@ internal object RewardEconomy {
         eventRewards: MatchRewardEventSnapshot, clanLevel: Int = 0, capped: Boolean = false,
         lastDailyReward: Boolean = false, botMatch: Boolean = false, tournamentMatch: Boolean = false,
         clanExperienceToday: Int = 0): MatchRewardBreakdown {
-        // Past today's rewarded casual matches the match still counts, but pays no Gold/XP.
-        if (capped && matchType == MatchType.CASUAL && !intentionalLeave) return MatchRewardBreakdown(dailyCapReached = true)
+        // Past today's rewarded matches of its type (casual or ranked) the match still counts (missions, Elo), but
+        // pays no Gold/XP. Callers only cap ranked matches while ranked is unlimited (since 11/12/2026).
+        if (capped && !intentionalLeave) return MatchRewardBreakdown(dailyCapReached = true)
         val perks = ClanPerks.forLevel(clanLevel)
         val nominalClanExperience = clanMatchExperience(outcome, intentionalLeave, botMatch, tournamentMatch).takeIf { clanLevel > 0 } ?: 0
         // The member's clan experience given earlier today (read at start) limits what this match shows.
@@ -46,7 +47,7 @@ internal object RewardEconomy {
         return MatchRewardBreakdown(base.gold, base.gold * (eventRewards.goldMultiplier - 1),
             base.gold * eventRewards.goldMultiplier + clanBonus, base.xp, base.xp * (eventRewards.xpMultiplier - 1),
             base.xp * eventRewards.xpMultiplier + clanXp, if (intentionalLeave) emptyList() else eventRewards.sources, clanBonus,
-            lastDailyReward = lastDailyReward && matchType == MatchType.CASUAL && !intentionalLeave,
+            lastDailyReward = lastDailyReward && !intentionalLeave,
             clanBonusXp = clanXp, clanExperience = clanExperience, clanExperienceCapReached = clanCapReached, clanLevel = clanLevel)
     }
 

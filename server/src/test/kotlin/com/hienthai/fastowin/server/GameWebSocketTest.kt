@@ -378,7 +378,7 @@ class GameWebSocketTest {
             displayName = "Quota guest"
         )
         val quotaRepository = InMemoryPlayQuotaRepository()
-        val engine = GameEngine(playQuotaRepository = quotaRepository)
+        val engine = GameEngine(playQuotaRepository = quotaRepository, rankedPlayLimit = true)
         application { gameModule(engine = engine, authService = authService) }
         val client = createClient { install(WebSockets) }
         val host = client.webSocketSession("/game")

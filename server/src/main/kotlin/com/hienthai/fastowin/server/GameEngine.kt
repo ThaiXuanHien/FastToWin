@@ -155,6 +155,11 @@ class GameEngine(
     private val timeAttackMillis: Long = DEFAULT_TIME_ATTACK_MILLIS,
     /** ADR 0003: how long a lone player waits in matchmaking before a bot opponent (FASTTOWIN_BOT_MATCH_WAIT_SECONDS). */
     private val botMatchWaitMillis: Long = DEFAULT_BOT_MATCH_WAIT_MILLIS,
+    /**
+     * The old 20-a-day ranked limit (FASTTOWIN_RANKED_PLAY_LIMIT). Off since 11/12/2026: ranked is unlimited and
+     * only its daily reward cap applies. Tests of the quota machinery turn it back on.
+     */
+    private val rankedPlayLimit: Boolean = false,
     private val rematchTimeoutMillis: Long = DEFAULT_REMATCH_TIMEOUT_MILLIS,
     /** SẴN SÀNG window before tournament matches after round 1; 0 starts them at once (engine tests of round flow). */
     private val tournamentReadyWindowMillis: Long = 0L,
@@ -558,7 +563,7 @@ class GameEngine(
 
     private fun prepareStart(room: Room, matchId: String, requesterId: String, fromMatchmaking: Boolean = false): PreparedMatchStart =
         PreparedMatchStart(room.id, matchId, room.matchId, room.sequence, room.activePlayerIds().toSet(), requesterId, fromMatchmaking,
-            chargesQuota = room.matchType == MatchType.RANKED)
+            chargesQuota = rankedPlayLimit && room.matchType == MatchType.RANKED, matchType = room.matchType)
             .also { preparedStarts[room.id] = it }
 
     /** Engine mutex required. Never discard a frozen payload whose durable write may have succeeded. */
@@ -607,11 +612,18 @@ class GameEngine(
                     val clanExperienceToday = runCatching {
                         clanRepository.clanMatchExperienceToday(clanLevels.filterValues { it > 0 }.keys, nowMillis())
                     }.getOrDefault(emptyMap())
-                    // Casual matches pay Gold/XP only for the first CASUAL_REWARDED_MATCHES of the day (decided at start).
-                    val casualRewarded = if (start.chargesQuota) emptyMap() else playQuotaRepository
-                        .casualRewardedToday(start.playerIds, nowMillis())
-                    val rewardCapped = casualRewarded.filterValues { it >= PlayQuotaRules.CASUAL_REWARDED_MATCHES }.keys
-                    val lastReward = casualRewarded.filterValues { it == PlayQuotaRules.CASUAL_REWARDED_MATCHES - 1 }.keys
+                    // Casual and ranked matches pay Gold/XP only for the first 20 of each type per day (decided at
+                    // start). Ranked is otherwise unlimited since 11/12/2026 and always counts for Elo; with the old
+                    // ranked limit on, ranked matches are paid by the quota instead and have no reward cap.
+                    val ranked = start.matchType == MatchType.RANKED
+                    val rewardedToday = when {
+                        start.chargesQuota -> emptyMap()
+                        ranked -> playQuotaRepository.rankedRewardedToday(start.playerIds, nowMillis())
+                        else -> playQuotaRepository.casualRewardedToday(start.playerIds, nowMillis())
+                    }
+                    val rewardLimit = if (ranked) PlayQuotaRules.RANKED_REWARDED_MATCHES else PlayQuotaRules.CASUAL_REWARDED_MATCHES
+                    val rewardCapped = rewardedToday.filterValues { it >= rewardLimit }.keys
+                    val lastReward = rewardedToday.filterValues { it == rewardLimit - 1 }.keys
                     // #225: copy the room under the engine lock *before* opening the event catalog. The catalog
                     // transaction then never waits for the engine lock; the old tryLock loop gave up after 20 tries
                     // under load and failed 15-30% of match starts with MATCH_START_UNAVAILABLE. The admission
@@ -2638,6 +2650,7 @@ class GameEngine(
         }
 
     private suspend fun rejectIfQuotaExhausted(playerId: String): List<Delivery>? {
+        if (!rankedPlayLimit) return null
         val check = playQuotaRepository.canPlay(setOf(playerId), nowMillis())
         if (check.allowed) return null
         return quotaRejectedDeliveries(setOf(playerId), check.quotas)
@@ -2868,9 +2881,10 @@ class GameEngine(
                 System.err.println("Could not persist match ${completed.matchId}: ${error.message}")
             }
             .getOrNull() ?: return null
-        if (completed.matchType == MatchType.CASUAL) {
-            val paid = completed.players.filterNot { it.rewardCapped || it.intentionalLeave }.mapTo(mutableSetOf()) { it.playerId }
-            if (paid.isNotEmpty()) runCatching { playQuotaRepository.recordCasualRewards(paid, completed.matchId, completed.endedAtMillis) }
+        val paid = completed.players.filterNot { it.rewardCapped || it.intentionalLeave }.mapTo(mutableSetOf()) { it.playerId }
+        if (paid.isNotEmpty()) runCatching {
+            if (completed.matchType == MatchType.RANKED) playQuotaRepository.recordRankedRewards(paid, completed.matchId, completed.endedAtMillis)
+            else playQuotaRepository.recordCasualRewards(paid, completed.matchId, completed.endedAtMillis)
         }
 
         completed.players.forEach { player ->
