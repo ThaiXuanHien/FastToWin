@@ -5,8 +5,13 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      full:
+        description: 'Run the full suite (build/test, screenshots, Web E2E). Default: iOS build only'
+        required: false
+        type: boolean
+        default: false
       run_android_ui:
-        description: 'Run Android UI tests on an emulator (explicit opt-in)'
+        description: 'With full: also run Android UI tests on an emulator'
         required: false
         type: boolean
         default: false
@@ -20,6 +25,9 @@ concurrency:
 
 jobs:
   build-and-test:
+    # Owner 2026-12-11: CI builds iOS only by default; the rest is verified locally.
+    # Dispatch with full=true to run this job.
+    if: github.event_name == 'workflow_dispatch' && inputs.full
     name: Build and test
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -156,6 +164,9 @@ jobs:
           if-no-files-found: warn
 
   android-screenshot-test:
+    # Owner 2026-12-11: CI builds iOS only by default; the rest is verified locally.
+    # Dispatch with full=true to run this job.
+    if: github.event_name == 'workflow_dispatch' && inputs.full
     name: Android screenshot regression
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -215,6 +226,9 @@ jobs:
           if-no-files-found: warn
 
   web-e2e:
+    # Owner 2026-12-11: CI builds iOS only by default; the rest is verified locally.
+    # Dispatch with full=true to run this job.
+    if: github.event_name == 'workflow_dispatch' && inputs.full
     name: Web E2E (responsive + multi-browser)
     needs: build-and-test
     runs-on: ubuntu-latest
@@ -321,7 +335,7 @@ jobs:
 
   android-ui-test:
     # Emulator use is always explicit; normal push/PR checks remain host-only.
-    if: github.event_name == 'workflow_dispatch' && inputs.run_android_ui
+    if: github.event_name == 'workflow_dispatch' && inputs.full && inputs.run_android_ui
     name: Android UI test
     needs: build-and-test
     runs-on: ubuntu-latest
