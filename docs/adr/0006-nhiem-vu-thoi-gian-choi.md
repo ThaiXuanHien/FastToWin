@@ -1,6 +1,6 @@
 # ADR 0006: Nhiệm vụ thời gian chơi mỗi ngày (10 / 30 / 60 phút)
 
-- **Trạng thái:** Đề xuất, chờ chủ dự án chọn các mục ở phần "Các quyết định cần chủ dự án chọn".
+- **Trạng thái:** Chủ dự án đã chọn 11/12/2026 (xem "Quyết định của chủ dự án"). Chờ bảng thiết kế.
 - **Ngày:** 11/12/2026
 - **Liên quan:** nhiệm vụ #193–#198 (`MissionAction`, `MissionProgress.kt`), vòng quay may mắn #189, quyết định
   ngày 11/12/2026 trong `future-roadmap` (chỉ tính thời gian chơi thật, mốc cuối tặng thêm lượt quay)
@@ -71,7 +71,7 @@ Ba nhiệm vụ ghim, cùng nhóm `DAILY_PLAY_MINUTES`, tiến độ dùng chung
 - Tab Nhiệm vụ › Ngày: **một thẻ ghim trên cùng** "Thời gian chơi hôm nay", thanh tiến độ chạy tới 60 phút, 3 điểm
   mốc (10/30/60) có biểu tượng thưởng; mốc đạt thì nút Nhận; mốc đã nhận có dấu tích.
 - Trang chủ: chấm đỏ của Nhiệm vụ tính cả mốc có thể nhận.
-- Màn kết quả trận: dòng nhỏ "+1 phút chơi hôm nay · 12/30 phút" chỉ khi trận được tính (đề xuất, xem câu hỏi 4).
+- Màn kết quả trận: **không** thêm dòng tiến độ (chủ dự án chọn 11/12/2026); tiến độ chỉ xem trong tab Nhiệm vụ.
 - Ba nhiệm vụ trên server là ba dòng riêng; app gộp thành một thẻ khi cùng nhóm.
 
 ### 5. Phạm vi kỹ thuật
@@ -82,21 +82,18 @@ Ba nhiệm vụ ghim, cùng nhóm `DAILY_PLAY_MINUTES`, tiến độ dùng chung
     đúng một lần nhờ #219);
   - chỉ gửi nhiệm vụ `PLAY_MINUTES` cho app khai báo nó trong `X-FTW-Mission-Actions`;
   - nhận thưởng lượt quay: cộng `bonus_spins` trong cùng giao dịch nhận thưởng;
-  - migration thêm cột `bonus_spins`, nguồn `MISSION` cho lịch sử vòng quay, và 3 nhiệm vụ mặc định (bản nháp
-    để chủ dự án phát hành trong admin, hoặc phát hành sẵn, xem câu hỏi 5).
+  - migration thêm cột `bonus_spins`, nguồn `MISSION` cho lịch sử vòng quay, và 3 nhiệm vụ mặc định ở trạng thái
+    **đã phát hành**, có hiệu lực ngay khi deploy.
 - **Admin:** chọn loại "Thời gian chơi (phút)", ô "Lượt quay" trong phần thưởng.
 - **App:** thẻ gộp 3 mốc, ô "Lượt thưởng" ở vòng quay, chuỗi vi/en, khai báo `PLAY_MINUTES` trong header.
 
-## Các quyết định cần chủ dự án chọn
+## Quyết định của chủ dự án (11/12/2026)
 
-1. **Luyện tập có tính không?**
-   - (a) Chỉ tính trận online, server tự đo, không gian lận được. **Đề xuất.**
-   - (b) Tính cả luyện tập do app báo lên, tối đa 15 phút mỗi ngày (có thể bị gian lận nhưng có trần).
-2. **Ba mốc:** (a) 10 / 30 / 60 phút như đã nói. **Đề xuất giữ.** (b) 10 / 20 / 40 phút cho dễ đạt hơn.
-3. **Thưởng:** (a) như bảng ở mục 2. **Đề xuất.** (b) Cao hơn: 150 / 300 / 500 Vàng.
-4. **Dòng "+x phút" ở màn kết quả:** (a) Có, để người chơi thấy tiến độ. **Đề xuất.** (b) Không, chỉ xem trong tab Nhiệm vụ.
-5. **Bật thế nào:** (a) Migration tạo sẵn 3 nhiệm vụ ở trạng thái **đã phát hành**, có hiệu lực ngay khi deploy.
-   **Đề xuất.** (b) Tạo bản nháp, chủ dự án tự phát hành trong admin.
+1. **Luyện tập:** không tính; chỉ tính trận online, server tự đo.
+2. **Mốc:** 10 / 30 / 60 phút.
+3. **Thưởng:** 100 Vàng + 20 XP / 200 Vàng + 40 XP / 300 Vàng + 60 XP + 1 lượt quay.
+4. **Màn kết quả:** không hiện dòng "+x phút".
+5. **Bật:** migration tạo sẵn 3 nhiệm vụ đã phát hành.
 
 ## Các phương án đã cân nhắc
 
@@ -125,8 +122,8 @@ Ba nhiệm vụ ghim, cùng nhóm `DAILY_PLAY_MINUTES`, tiến độ dùng chung
   - nhận mốc 60 phút cộng 1 lượt thưởng đúng một lần;
   - app không khai báo `PLAY_MINUTES` không nhận được các nhiệm vụ này.
 - **Vòng quay:** thứ tự dùng lượt miễn phí → quảng cáo → thưởng → đã mua; ô "Lượt thưởng" chỉ hiện khi có.
-- **App:** ảnh screenshot ở 360 dp cho thẻ 3 mốc (chưa đạt, đạt mốc 1, nhận hết), vòng quay có lượt thưởng, dòng
-  "+x phút" ở màn kết quả; đúng design system A1.
+- **App:** ảnh screenshot ở 360 dp cho thẻ 3 mốc (chưa đạt, đạt mốc 1, nhận hết) và vòng quay có lượt thưởng;
+  đúng design system A1.
 - Toàn bộ `:server:test` xanh, CI đầy đủ.
 
 ## Hệ quả
