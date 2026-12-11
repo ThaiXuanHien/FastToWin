@@ -555,7 +555,9 @@ private fun SpinCard(
                 trailing = { Tag(localized(TextKey.LuckyWheelAdCreditTag, "count" to state.adCredits), A1Palette.YellowDeep) })
             bought > 0 -> WheelGoldButton(localized(TextKey.LuckyWheelSpin), onClick = onSpin, tag = "lucky_wheel_spin",
                 trailing = { Tag(localized(TextKey.QsBoughtLeftTag, "count" to bought), A1Palette.YellowDeep) })
-            canWatch -> WheelGoldButton(localized(TextKey.LuckyWheelWatchAdSpin), onClick = onWatchAd, enabled = !ad.busy, tag = "lucky_wheel_watch_ad",
+            // While the ad loads (1-2 s) or is verified, the button stays gold with a spinner instead of turning grey.
+            canWatch -> WheelGoldButton(localized(if (ad.busy) TextKey.LuckyWheelAdLoading else TextKey.LuckyWheelWatchAdSpin),
+                onClick = onWatchAd, loading = ad.busy, tag = "lucky_wheel_watch_ad",
                 icon = Icons.Rounded.SmartDisplay, trailing = { Tag(adTag, A1Palette.YellowDeep) })
             buyable -> ArcadeActionButton(localized(TextKey.QsBuySpinCaps), onClick = { onBuy?.invoke() }, enabled = !state.isPurchasing,
                 style = ArcadeActionStyle.SUCCESS, icon = Icons.Rounded.ShoppingBag,
@@ -564,9 +566,10 @@ private fun SpinCard(
             else -> WheelGoldButton(localized(TextKey.LuckyWheelDoneToday), onClick = {}, enabled = false, tag = "lucky_wheel_spin")
         }
         if ((free > 0 || bought > 0) && !state.isSpinning && canWatch) {
-            ArcadeActionButton(localized(TextKey.LuckyWheelWatchAdExtra), onClick = onWatchAd, enabled = !ad.busy, icon = Icons.Rounded.SmartDisplay,
+            ArcadeActionButton(localized(if (ad.busy) TextKey.LuckyWheelAdLoadingExtra else TextKey.LuckyWheelWatchAdExtra),
+                onClick = { if (!ad.busy) onWatchAd() }, icon = if (ad.busy) null else Icons.Rounded.SmartDisplay,
                 style = ArcadeActionStyle.PRIMARY, modifier = Modifier.fillMaxWidth().testTag("lucky_wheel_watch_ad_extra"),
-                trailing = { Tag(adTag, A1Palette.BlueDeep) })
+                trailing = { if (ad.busy) ButtonSpinner(Color.White, 20.dp) else Tag(adTag, A1Palette.BlueDeep) })
         }
         if (!ad.supported && free == 0 && view.adSpinsPerDay > 0) {
             Row(
@@ -608,12 +611,15 @@ private fun SpinCard(
  */
 @Composable
 private fun WheelGoldButton(label: String, onClick: () -> Unit, tag: String, enabled: Boolean = true,
-                            icon: androidx.compose.ui.graphics.vector.ImageVector? = null, trailing: (@Composable () -> Unit)? = null) {
-    ArcadeActionButton(label, onClick = onClick, enabled = enabled, large = true, style = ArcadeActionStyle.GOLD,
+                            icon: androidx.compose.ui.graphics.vector.ImageVector? = null, trailing: (@Composable () -> Unit)? = null,
+                            /** Keeps the gold look, shows a spinner in place of the icon and ignores taps. */
+                            loading: Boolean = false) {
+    ArcadeActionButton(label, onClick = { if (!loading) onClick() }, enabled = enabled, large = true, style = ArcadeActionStyle.GOLD,
         modifier = Modifier.fillMaxWidth().testTag(tag)) {
         // ".btn.lg" is 62dp high: the button row adds 6dp above and below this 50dp strut.
         Spacer(Modifier.height(50.dp))
-        icon?.let { Icon(it, null, tint = Color.White, modifier = Modifier.size(30.dp)); Spacer(Modifier.width(8.dp)) }
+        if (loading) { ButtonSpinner(Color.White, 26.dp); Spacer(Modifier.width(10.dp)) }
+        else icon?.let { Icon(it, null, tint = Color.White, modifier = Modifier.size(30.dp)); Spacer(Modifier.width(8.dp)) }
         Text(label, maxLines = 1, softWrap = false,
             style = MaterialTheme.typography.headlineMedium.copy(
                 fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.ExtraBold,
@@ -621,8 +627,15 @@ private fun WheelGoldButton(label: String, onClick: () -> Unit, tag: String, ena
             ),
             // Nút khoá (Hết lượt hôm nay): chữ xanh đậm trên nền xám nhạt, tương phản ~4.6:1 thay vì chữ trắng ~1.3:1.
             color = if (enabled) Color.White else Color(0xFF4F6F96))
-        trailing?.let { Spacer(Modifier.width(8.dp)); it() }
+        if (!loading) trailing?.let { Spacer(Modifier.width(8.dp)); it() }
     }
+}
+
+/** Small white spinner for a button that is waiting (rewarded ad loading or being verified). */
+@Composable
+private fun ButtonSpinner(color: Color, size: androidx.compose.ui.unit.Dp) {
+    androidx.compose.material3.CircularProgressIndicator(color = color, strokeWidth = 3.dp,
+        trackColor = color.copy(alpha = 0.25f), modifier = Modifier.size(size).testTag("lucky_wheel_ad_spinner"))
 }
 
 /**
