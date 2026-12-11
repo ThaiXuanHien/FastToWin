@@ -2253,7 +2253,10 @@ private fun GameContent(
                         supported = rewardedAdState.isReady &&
                             rewardedAdState.availability == com.hienthai.fastowin.protocol.RewardedAdAvailability.MOBILE_PRODUCTION,
                         busy = rewardedAdState.isLoading || rewardedAdState.isPendingVerification,
-                        feedback = com.hienthai.fastowin.platform.rewardedAdFeedback(rewardedAdState).map { localized(it) }
+                        // The ad button itself now says it is loading, so the duplicate notice line is dropped.
+                        feedback = com.hienthai.fastowin.platform.rewardedAdFeedback(rewardedAdState)
+                            .filterNot { it.key == com.hienthai.fastowin.localization.TextKey.RewardedAdLoading }
+                            .map { localized(it) }
                     ),
                     player = com.hienthai.fastowin.ui.screens.LuckyWheelPlayer(
                         displayName = state.profile?.displayName ?: state.player.name,
