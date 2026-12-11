@@ -158,10 +158,10 @@ const p5 = screen(5, 'Tạo tài khoản: gọn và nói rõ thu thập gì', `$
 <div class="field"><label>Email</label><div class="in">${ms('mail', 'font-size:22px;color:var(--ink)')}<span>ban@email.com</span></div></div>
 <div class="field"><label>Mật khẩu</label><div class="in">${ms('lock', 'font-size:22px;color:var(--ink)')}<span style="flex:1">••••••••</span>${ms('visibility', 'font-size:22px;color:var(--ink)')}</div><span class="help">Ít nhất 8 ký tự.</span></div>
 <div class="field"><label>Biệt danh</label><div class="in" style="color:var(--ink)">${ms('badge', 'font-size:22px')}<span>Người chơi 4821</span></div><span class="help">Gợi ý sẵn, đổi được ngay hoặc sau trong Hồ sơ.</span></div>
-<div class="row" style="gap:10px">${mascotAvatar(46, 'f5')}<div style="flex:1;font:600 12.5px/1.4 var(--f-body);color:var(--muted)">Ảnh đại diện mặc định là Tia. Đổi sang ảnh khác trong Hồ sơ.</div></div>
+<div class="row" style="gap:10px">${mascotAvatar(46, 'f5')}<div style="flex:1;font:600 12.5px/1.4 var(--f-body);color:var(--muted)">Ảnh đại diện mặc định là linh vật. Đổi sang ảnh khác trong Hồ sơ.</div></div>
 <div class="btn y lg full" style="height:56px;font-size:20px"><span class="lbl">TẠO TÀI KHOẢN</span></div>
-<p style="margin:0;text-align:center;font:500 12.5px/1.45 var(--f-body);color:var(--muted)">Tiếp tục nghĩa là bạn đồng ý <b style="color:#1f5fb0">Điều khoản</b> và <b style="color:#1f5fb0">Chính sách quyền riêng tư</b>.</p></section>`, 76)}`, {
-  deco: '', h: 860,
+<p style="margin:0;text-align:center;font:500 12.5px/1.45 var(--f-body);color:var(--muted)">Tiếp tục nghĩa là bạn đồng ý <b style="color:#1f5fb0">Điều khoản</b> và <b style="color:#1f5fb0">Chính sách quyền riêng tư</b>.</p></section>`, 100)}`, {
+  deco: '', h: 884,
   note: 'So với form hiện tại: bỏ câu giới tính (chỉ dùng để chọn avatar), bỏ ô "Nhập lại mật khẩu" (đã có nút hiện mật khẩu), biệt danh gợi ý sẵn. Thẻ xanh "Chúng tôi chỉ cần email" luôn ở trên cùng. Sau bước này vẫn xác minh email bằng mã 6 số như cũ.'
 });
 
@@ -177,8 +177,8 @@ const p6 = screen(6, 'Đợt B: đăng nhập một chạm (iOS)', `${header('Đ
 <div class="field"><label>Email</label><div class="in">${ms('mail', 'font-size:22px;color:var(--ink)')}<span>ban@email.com</span></div></div>
 <div class="field"><label>Mật khẩu</label><div class="in">${ms('lock', 'font-size:22px;color:var(--ink)')}<span style="flex:1">••••••••</span>${ms('visibility', 'font-size:22px;color:var(--ink)')}</div></div>
 <div class="btn b lg full" style="height:54px;font-size:19px"><span class="lbl">ĐĂNG NHẬP</span></div>
-<div class="textbtn" style="padding:0">Quên mật khẩu?</div></section>`, 76)}`, {
-  deco: '',
+<div class="textbtn" style="padding:0">Quên mật khẩu?</div></section>`, 100)}`, {
+  deco: '', h: 820,
   note: 'Đợt B, làm sau đợt A. iOS: Apple trên cùng (Apple yêu cầu khi có Google), rồi Google. Android: chỉ Google. Web: cả hai. Nút theo hướng dẫn thương hiệu của Apple/Google (nền đen, nền trắng có logo G). Người mới qua một chạm được tạo tài khoản với biệt danh gợi ý "Người chơi ####", không cần mã email.'
 });
 
