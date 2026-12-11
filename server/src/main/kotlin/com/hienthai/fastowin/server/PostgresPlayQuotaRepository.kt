@@ -12,7 +12,9 @@ import java.util.UUID
 import javax.sql.DataSource
 
 class PostgresPlayQuotaRepository(
-    private val dataSource: DataSource
+    private val dataSource: DataSource,
+    /** The old ranked limit (see [rankedPlayLimitConfigured]); off means snapshots report the ranked reward cap. */
+    private val rankedPlayLimit: Boolean = rankedPlayLimitConfigured()
 ) : PlayQuotaRepository {
     override suspend fun getSnapshot(userId: String, nowMillis: Long): PlayQuotaSnapshot =
         withContext(Dispatchers.IO) {
@@ -339,6 +341,7 @@ class PostgresPlayQuotaRepository(
         val balances = loadCreditBalances(connection, userIds, placeholders, lockCredits)
         val testUsers = testAccounts(connection, userIds)
         val casual = casualRewarded(connection, userIds, nowMillis)
+        val ranked = if (rankedPlayLimit) emptyMap() else rewardedMatches(connection, userIds, nowMillis, "RANKED")
         return userIds.associate { userId ->
             // A test account is never charged, so it always shows today's full allowance.
             val row = if (userId in testUsers) DailyQuotaRow(bonusMatchesGranted = rows[userId]?.bonusMatchesGranted ?: 0)
@@ -354,7 +357,9 @@ class PostgresPlayQuotaRepository(
                 nextResetAtEpochMillis = PlayQuotaRules.nextResetAtEpochMillis(nowMillis),
                 bankedMatches = banked,
                 casualRewardedMatches = casual[userId] ?: 0,
-                casualRewardLimit = PlayQuotaRules.CASUAL_REWARDED_MATCHES
+                casualRewardLimit = PlayQuotaRules.CASUAL_REWARDED_MATCHES,
+                rankedRewardedMatches = ranked[userId] ?: 0,
+                rankedRewardLimit = if (rankedPlayLimit) 0 else PlayQuotaRules.RANKED_REWARDED_MATCHES
             )
         }
     }

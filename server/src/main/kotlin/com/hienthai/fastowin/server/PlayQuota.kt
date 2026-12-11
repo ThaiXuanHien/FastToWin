@@ -9,6 +9,10 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
+/** FASTTOWIN_RANKED_PLAY_LIMIT=true brings back the old 20-a-day ranked limit (off since 11/12/2026). */
+fun rankedPlayLimitConfigured(value: String? = System.getenv("FASTTOWIN_RANKED_PLAY_LIMIT")): Boolean =
+    value?.trim()?.lowercase() == "true"
+
 object PlayQuotaRules {
     /**
      * Shown to older apps as the daily ranked allowance. Since 11/12/2026 ranked matches are unlimited and spend no
@@ -105,7 +109,9 @@ interface PlayQuotaRepository {
     suspend fun recordRankedRewards(userIds: Set<String>, matchId: String, nowMillis: Long) {}
 }
 
-class InMemoryPlayQuotaRepository : PlayQuotaRepository {
+class InMemoryPlayQuotaRepository(
+    private val rankedPlayLimit: Boolean = rankedPlayLimitConfigured()
+) : PlayQuotaRepository {
     private val mutex = Mutex()
     private val dailyQuotas = mutableMapOf<DailyQuotaKey, MutableDailyQuota>()
     private val consumedMatches = mutableMapOf<MatchConsumptionKey, LocalDate>()
@@ -261,7 +267,9 @@ class InMemoryPlayQuotaRepository : PlayQuotaRepository {
             ),
             nextResetAtEpochMillis = PlayQuotaRules.nextResetAtEpochMillis(nowMillis),
             casualRewardedMatches = casualRewards[DailyQuotaKey(userId, quotaDate)] ?: 0,
-            casualRewardLimit = PlayQuotaRules.CASUAL_REWARDED_MATCHES
+            casualRewardLimit = PlayQuotaRules.CASUAL_REWARDED_MATCHES,
+            rankedRewardedMatches = if (rankedPlayLimit) 0 else rankedRewards[DailyQuotaKey(userId, quotaDate)] ?: 0,
+            rankedRewardLimit = if (rankedPlayLimit) 0 else PlayQuotaRules.RANKED_REWARDED_MATCHES
         )
     }
 

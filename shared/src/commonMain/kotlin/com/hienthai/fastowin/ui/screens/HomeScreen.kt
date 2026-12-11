@@ -1017,7 +1017,9 @@ fun MatchTypePickerDialog(
             )
             val remainingMatches = quota?.dailyMatchesRemaining ?: 0
             val totalMatches = (quota?.baseMatches ?: 20) + (quota?.bonusMatchesGranted ?: 0)
-            val rankedOut = quota?.remainingMatches == 0
+            // 11/12/2026: a server that reports a ranked reward cap has unlimited ranked; older servers still count plays.
+            val rankedUnlimited = quota?.rankedUnlimited == true
+            val rankedOut = !rankedUnlimited && quota?.remainingMatches == 0
             ModeChoice(
                 title = localized(TextKey.RankedMatch),
                 subtitle = localized(TextKey.RankedMatchDescription),
@@ -1027,7 +1029,13 @@ fun MatchTypePickerDialog(
                 dimmed = rankedOut,
                 modifier = Modifier.testTag("match_type:RANKED"),
                 chips = {
-                    if (quota != null) {
+                    if (quota != null && rankedUnlimited) {
+                        QuotaChip(localized(TextKey.QsRankedUnlimited), QuotaChipTone.GREEN, icon = QuotaChipIcon.INFINITY)
+                        if (quota.rankedRewardsLeft > 0) QuotaChip(
+                            localized(TextKey.QsCasualRewardsLeft, "left" to quota.rankedRewardsLeft, "total" to quota.rankedRewardLimit),
+                            QuotaChipTone.YELLOW, Modifier.testTag("ranked_rewards_left"), QuotaChipIcon.COIN
+                        ) else QuotaChip(localized(TextKey.QsCasualRewardsUsed), QuotaChipTone.GREY, Modifier.testTag("ranked_rewards_left"))
+                    } else if (quota != null) {
                         if (rankedOut) QuotaChip(localized(TextKey.QsRankedOut, "total" to totalMatches), QuotaChipTone.RED,
                             Modifier.testTag("online_quota_remaining").semantics { stateDescription = "0/$totalMatches" }, QuotaChipIcon.TICKET)
                         else QuotaChip(localized(TextKey.QsRankedCost, "left" to remainingMatches, "total" to totalMatches), QuotaChipTone.PINK,

@@ -570,10 +570,22 @@ data class PlayQuotaSnapshot(
     val bankedMatches: Long = 0,
     /** Casual matches that already paid Gold/XP today; 0 limit means an older server without the cap. */
     val casualRewardedMatches: Int = 0,
-    val casualRewardLimit: Int = 0
+    val casualRewardLimit: Int = 0,
+    /**
+     * Ranked matches that already paid Gold/XP today. A limit above 0 means ranked is unlimited (11/12/2026) and only
+     * this many ranked matches pay; 0 means an older server where ranked still spends the daily plays.
+     */
+    val rankedRewardedMatches: Int = 0,
+    val rankedRewardLimit: Int = 0
 ) {
     val casualRewardsLeft: Int
         get() = (casualRewardLimit - casualRewardedMatches).coerceAtLeast(0)
+
+    val rankedUnlimited: Boolean
+        get() = rankedRewardLimit > 0
+
+    val rankedRewardsLeft: Int
+        get() = (rankedRewardLimit - rankedRewardedMatches).coerceAtLeast(0)
 
     val dailyMatchesRemaining: Int
         get() = (baseMatches.toLong() + bonusMatchesGranted - matchesConsumed).coerceIn(0, Int.MAX_VALUE.toLong()).toInt()

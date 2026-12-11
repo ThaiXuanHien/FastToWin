@@ -776,7 +776,7 @@ private fun RoomBrowser(
             onDismiss = { showCreateSheet = false },
             onCreate = { mode, matchType, roomName, password ->
                 // Only ranked rooms spend a play; casual rooms stay open when the ranked plays are gone.
-                if (matchType == MatchType.RANKED && state.playQuota?.remainingMatches == 0) {
+                if (matchType == MatchType.RANKED && state.playQuota?.rankedUnlimited != true && state.playQuota?.remainingMatches == 0) {
                     showCreateSheet = false
                     onPlayQuotaExhausted()
                 } else {
