@@ -1,6 +1,6 @@
 # ADR 0006: Nhiệm vụ thời gian chơi mỗi ngày (10 / 30 / 60 phút)
 
-- **Trạng thái:** Chủ dự án đã chọn 11/12/2026 (xem "Quyết định của chủ dự án"). Chờ bảng thiết kế.
+- **Trạng thái:** Chủ dự án đã chọn 11/12/2026 (xem "Quyết định của chủ dự án"). Bảng thiết kế: `docs/design/nhiem-vu-online/`, chờ duyệt.
 - **Ngày:** 11/12/2026
 - **Liên quan:** nhiệm vụ #193–#198 (`MissionAction`, `MissionProgress.kt`), vòng quay may mắn #189, quyết định
   ngày 11/12/2026 trong `future-roadmap` (chỉ tính thời gian chơi thật, mốc cuối tặng thêm lượt quay)
@@ -63,7 +63,8 @@ Ba nhiệm vụ ghim, cùng nhóm `DAILY_PLAY_MINUTES`, tiến độ dùng chung
 
 - `MissionReward` thêm `wheelSpins` (mặc định 0). App cũ bỏ qua trường lạ.
 - Lượt quay nhận từ nhiệm vụ vào **số dư lượt thưởng** của vòng quay (cột mới `bonus_spins`, không hết hạn), dùng
-  sau lượt miễn phí và lượt quảng cáo trong ngày, trước lượt đã mua. Vòng quay hiện ô thứ 3 "Lượt thưởng" khi có.
+  sau lượt miễn phí và lượt quảng cáo trong ngày, trước lượt đã mua. Ba ô đếm của vòng quay giữ nguyên; khi có lượt
+  thưởng thì hiện thêm một dòng xanh lá và nhãn "x lượt thưởng" trên nút QUAY (màn 360dp không đủ chỗ cho ô thứ 4).
 - Lịch sử vòng quay ghi nguồn mới `MISSION`.
 
 ### 4. Hiển thị trong app
@@ -71,6 +72,8 @@ Ba nhiệm vụ ghim, cùng nhóm `DAILY_PLAY_MINUTES`, tiến độ dùng chung
 - Tab Nhiệm vụ › Ngày: **một thẻ ghim trên cùng** "Thời gian chơi hôm nay", thanh tiến độ chạy tới 60 phút, 3 điểm
   mốc (10/30/60) có biểu tượng thưởng; mốc đạt thì nút Nhận; mốc đã nhận có dấu tích.
 - Trang chủ: chấm đỏ của Nhiệm vụ tính cả mốc có thể nhận.
+- Nhận mốc có lượt quay mở hộp thoại "Đạt mốc 60 phút!" với QUAY NGAY (mở Vòng quay) và Để sau; mốc khác nhận như
+  nhiệm vụ thường. Nhận đủ 3 mốc thì thẻ thu gọn thành một dòng tổng kết.
 - Màn kết quả trận: **không** thêm dòng tiến độ (chủ dự án chọn 11/12/2026); tiến độ chỉ xem trong tab Nhiệm vụ.
 - Ba nhiệm vụ trên server là ba dòng riêng; app gộp thành một thẻ khi cùng nhóm.
 
