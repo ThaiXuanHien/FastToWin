@@ -1,6 +1,6 @@
 # ADR 0005: Chơi trước, đăng ký sau, và đăng nhập một chạm
 
-- **Trạng thái:** Chủ dự án đã chọn 11/12/2026 theo các đề xuất (xem "Quyết định của chủ dự án"); bỏ hẳn câu hỏi giới tính. Chờ bảng thiết kế cho đợt A.
+- **Trạng thái:** Chủ dự án đã chọn 11/12/2026 theo các đề xuất (xem "Quyết định của chủ dự án"); bỏ hẳn câu hỏi giới tính. Bảng thiết kế đợt A (và xem trước đợt B): `docs/design/choi-truoc/` (11/12/2026), chờ duyệt.
 - **Ngày:** 11/12/2026
 - **Liên quan:** #180 (bỏ chế độ khách, 03/12/2026), ADR 0003 (trận máy), nhiệm vụ tân thủ (#193–#198), App Store
   Review Guidelines 5.1.1 và 4.8
