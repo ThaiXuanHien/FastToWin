@@ -67,7 +67,12 @@ Unchanged since 1.0.35
 - Lucky Wheel spins can be bought with Gems (5 Gems per spin). As required by Guideline 3.1.1, the odds of every slot are disclosed before purchase ("See odds" link in the purchase confirmation and Shop > Wheel, and the Odds button on the wheel). Prizes are virtual only, have no real-money value, and cannot be cashed out or transferred.
 ```
 
-Và sửa thêm:
-- Dòng `extra wheel spin, extra ranked plays, or the daily "Watch 1 ad" mission` → `extra wheel spin or the daily "Watch 1 ad" mission`.
-- Dòng `- Guest play was removed in 1.0.28; sign in with the demo account below.` → `- Practice works without an account; sign in with the demo account below for online features.`
-- Bước 1 của "How to review": `On the welcome screen, choose Log In` → `On the welcome screen, choose "Have an account? Log in"`.
+Và thay thêm các câu sau (script `scripts/asc/prepare-version.mjs` đọc khối dưới, mỗi dòng `CŨ ||| MỚI`):
+
+## App Store — Thay thế thêm trong ghi chú
+
+```
+extra wheel spin, extra ranked plays, or the daily "Watch 1 ad" mission ||| extra wheel spin or the daily "Watch 1 ad" mission
+- Guest play was removed in 1.0.28; sign in with the demo account below. ||| - Practice works without an account; sign in with the demo account below for online features.
+On the welcome screen, choose Log In and use ||| On the welcome screen, choose "Have an account? Log in" and use
+```
