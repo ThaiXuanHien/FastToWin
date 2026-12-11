@@ -60,7 +60,9 @@ const val LUCKY_WHEEL_MAX_AD_SPINS_PER_DAY = 10
     val grant: LuckyWheelGrant,
     val spunAtEpochMillis: Long,
     /** A spin bought with Gems. Sent with source AD so apps up to 1.0.31 can still read the history. */
-    val purchased: Boolean = false
+    val purchased: Boolean = false,
+    /** ADR 0006: a bonus spin from a mission, also sent with source AD for older apps. */
+    val bonus: Boolean = false
 )
 
 /**
@@ -83,11 +85,13 @@ const val LUCKY_WHEEL_MAX_AD_SPINS_PER_DAY = 10
     val spinPriceGems: Int = 0,
     /** ADR 0004: free spins a day for this player (1 + clan perk) and the clan level that gives the extra. */
     val freeSpinsPerDay: Int = LUCKY_WHEEL_FREE_SPINS_PER_DAY,
-    val clanLevel: Int = 0
+    val clanLevel: Int = 0,
+    /** ADR 0006: spins won from missions, never expire; used after free and ad spins, before bought ones. */
+    val bonusSpins: Int = 0
 )
 
-/** [purchased] spends one bought spin; [source] is then ignored. */
-@Serializable data class LuckyWheelSpinRequest(val requestId: String, val source: LuckyWheelSpinSource, val purchased: Boolean = false)
+/** [purchased] spends one bought spin, [bonus] one mission bonus spin (ADR 0006); [source] is then ignored. */
+@Serializable data class LuckyWheelSpinRequest(val requestId: String, val source: LuckyWheelSpinSource, val purchased: Boolean = false, val bonus: Boolean = false)
 
 /** Buys [spins] (one of [LUCKY_WHEEL_SPIN_PACKS]) for [LUCKY_WHEEL_SPIN_PRICE_GEMS] Gems each. A repeated [requestId] buys once. */
 @Serializable data class LuckyWheelPurchaseRequest(val requestId: String, val spins: Int)
@@ -141,7 +145,9 @@ const val LUCKY_WHEEL_MAX_AD_SPINS_PER_DAY = 10
     val xp: Long,
     val plays: Long,
     val cosmeticWins: Int,
-    val slotCounts: List<Int>
+    val slotCounts: List<Int>,
+    /** ADR 0006: spins paid with mission bonus spins. */
+    val bonusSpins: Int = 0
 )
 
 @Serializable data class LuckyWheelStats(val days: List<LuckyWheelDayStats>, val serverNowEpochMillis: Long)

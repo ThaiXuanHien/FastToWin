@@ -85,18 +85,18 @@ class MissionEnginePostgresTest {
             now=Instant.parse("2026-10-25T06:00:00Z").toEpochMilli()
             // Pinned: offered on top of the 4 rotating slots, and only to clients that can decode it.
             assertTrue(service.personal(player).items.none { it.action==MissionAction.WATCH_AD })
-            val offered=service.personal(player,adMissions=true).items
+            val offered=service.personal(player,setOf(MissionAction.WATCH_AD)).items
             assertEquals(1,offered.count { it.code=="DAILY_WATCH_AD_1" })
             assertTrue(offered.count { it.period==MissionCadence.DAILY && it.code!="DAILY_WATCH_AD_1" }>=1)
             repository.transaction { record(MissionProgressEvent("ad:tx-1",player,now,adWatched=true)) }
             repository.transaction { record(MissionProgressEvent("ad:tx-1",player,now,adWatched=true)) }
             repository.transaction { record(MissionProgressEvent("match:x",player,now,matchType=MatchType.CASUAL,played=true)) }
-            val instance=service.personal(player,adMissions=true).items.single { it.code=="DAILY_WATCH_AD_1" }
+            val instance=service.personal(player,setOf(MissionAction.WATCH_AD)).items.single { it.code=="DAILY_WATCH_AD_1" }
             assertEquals(1,instance.progress)
             assertEquals(MissionClaimState.CLAIMABLE,instance.state)
             // The next day the pinned mission is offered again, fresh.
             now=Instant.parse("2026-10-26T06:00:00Z").toEpochMilli()
-            assertEquals(0,service.personal(player,adMissions=true).items.single { it.code=="DAILY_WATCH_AD_1" && it.periodStart=="2026-10-26" }.progress)
+            assertEquals(0,service.personal(player,setOf(MissionAction.WATCH_AD)).items.single { it.code=="DAILY_WATCH_AD_1" && it.periodStart=="2026-10-26" }.progress)
         }
     }
 
@@ -458,7 +458,7 @@ class MissionEnginePostgresTest {
                 valid.copy(scope=MissionScope.CLAN,action=MissionAction.WIN_STREAK),valid.copy(streakThreshold=3),valid.copy(reward=MissionReward(contributionPoints=1)),
                 valid.copy(action=MissionAction.CHECK_IN,matchType=MatchType.CASUAL),valid.copy(code="bad code"))
             for((index,value) in invalid.withIndex()) assertEquals(400,assertFailsWith<AdminException> { service.create(context,MissionDraftRequest(value,reason="Validation fixture",requestId="invalid-$index")) }.status)
-            assertEquals(18L,service.list(context,PageRequest(pageSize=100)).total)
+            assertEquals(21L,service.list(context,PageRequest(pageSize=100)).total) // 18 seeded + 3 play-time missions (V106)
             val draft=service.create(context,MissionDraftRequest(valid,reason="Create",requestId="create"))
             val edit=MissionDraftRequest(valid.copy(target=3),draft.version,"Increase target","edit")
             val changed=service.update(context,draft.id,edit)

@@ -503,6 +503,11 @@ ClanRaceTitle, ClanRacePrizes, ClanRacePerMember, ClanRaceEligibility, ClanRaceW
     MissionDescClanShared, MissionDescClanStreak,
     // #194 watch-ad mission
     MissionActionWATCH_AD, MissionDescWATCH_AD, MissionWatchAdGo, MissionWatchAdChooseTitle, MissionWatchAdForPlays, MissionWatchAdUnavailable, MissionDailyPinnedTag,
+    // ADR 0006: play-time missions and mission bonus spins.
+    MissionActionPLAY_TIME, MissionDescPLAY_TIME, MissionPlayTimeTitle, MissionPlayTimeOfTotal, MissionPlayTimeTier, MissionPlayTimeLeft,
+    MissionPlayTimeNext, MissionPlayTimeAllReached, MissionPlayTimeSeeYou, MissionPlayTimeGiftTag, MissionPlayTimeClaim, MissionPlayTimeAllClaimed,
+    MissionRewardGoldPart, MissionRewardXpPart, MissionRewardSpinPart, MissionRewardSpins, MissionPlayTimeDialogTitle, MissionPlayTimeDialogBody,
+    MissionSpinNow, MissionLater, MissionSpinLabel, MissionGoldLabel, MissionXpLabel, LuckyWheelBonusNote, LuckyWheelBonusTag, LuckyWheelHistoryBonus,
     MissionsTabNewbie, MissionsTabNewbieDone, MissionsTabDailyShort, MissionsTabWeeklyShort, NewbieHeaderTitle, NewbieHeaderBody, NewbieClaim, NewbieGoChange, NewbieGoInvite, NewbieGoOpen, NewbieGoSpin, NewbieGoPlay, NewbieGoTopUp, NewbieTitleAVATAR, NewbieTitleFRIEND, NewbieTitleINVITE, NewbieTitleCHALLENGE, NewbieTitleRANKED, NewbieTitleCLAN, NewbieTitleWHEEL, NewbieTitleWHEEL_50, NewbieTitleDONATE, NewbieTitlePURCHASE, NewbieDescAVATAR, NewbieDescFRIEND, NewbieDescINVITE, NewbieDescCHALLENGE, NewbieDescRANKED, NewbieDescCLAN, NewbieDescWHEEL, NewbieDescWHEEL_50, NewbieDescDONATE, NewbieDescPURCHASE,
     // #197 Friends after match
     FriendMutualAcceptedNotice, FriendRequestDailyLimitNotice, FriendBadgeAdd, FriendBadgeSent, FriendBadgeAccept, FriendBadgeFriends, FriendStateAdd, FriendStateSent, FriendStateAccept, FriendStateFriends, RecentOpponentsTitle, RecentOpponentsMeta, RecentOpponentsMore,

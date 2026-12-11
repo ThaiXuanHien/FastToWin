@@ -36,7 +36,7 @@ class MissionSchedulePostgresTest {
             assertEquals(daily.catalogCount,service.list(context,PageRequest(0,100),scope=MissionScope.PERSONAL,period=MissionCadence.DAILY).total.toInt())
 
             // The player's list is exactly the forecast, and the period is now frozen.
-            val mine=service.personal(player).items.filter { it.period==MissionCadence.DAILY }
+            val mine=service.personal(player,setOf(MissionAction.WATCH_AD,MissionAction.PLAY_TIME)).items.filter { it.period==MissionCadence.DAILY }
             val frozen=service.schedule(context,MissionScope.PERSONAL).cadences.first().current
             assertTrue(frozen.frozen)
             assertEquals(daily.current.items.map { it.code },frozen.items.map { it.code })

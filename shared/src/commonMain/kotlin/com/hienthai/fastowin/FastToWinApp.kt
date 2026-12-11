@@ -763,8 +763,14 @@ private fun GameContent(
     }
     val missionScope = rememberCoroutineScope()
     // #194: WATCH_AD only when this build can really play a rewarded ad (not in AdMob DISABLED builds).
+    // ADR 0006: every build shows the play-time card, so PLAY_TIME is always declared.
     val watchAdMissionFeatures: () -> List<com.hienthai.fastowin.protocol.MissionAction> = remember(rewardedAdGateway) {
-        { if (rewardedAdGateway.supportsWatchAdMission()) listOf(com.hienthai.fastowin.protocol.MissionAction.WATCH_AD) else emptyList() }
+        {
+            listOfNotNull(
+                com.hienthai.fastowin.protocol.MissionAction.WATCH_AD.takeIf { rewardedAdGateway.supportsWatchAdMission() },
+                com.hienthai.fastowin.protocol.MissionAction.PLAY_TIME
+            )
+        }
     }
     val currentMissionOwner by rememberUpdatedState(accountUserId)
     val missionSessionEpoch = authState.session?.accessToken
@@ -2602,6 +2608,9 @@ private fun GameContent(
                                     else -> openHome()
                                 }
                             },
+                            onOpenWheel = if (luckyWheelController != null) ({
+                                navigateToAppRoute("/lucky-wheel") { closeLocalScreens(); controller.openHome(); showLuckyWheel = true }
+                            }) else null,
                             checkInMonth = checkInDetailMonth
                         )
                     }

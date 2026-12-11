@@ -36,12 +36,14 @@ data class LuckyWheelUiState(
     val adCredits: Int get() = view?.adCredits ?: 0
     val adSpinsLeft: Int get() = view?.adSpinsLeft ?: 0
     val boughtSpins: Int get() = view?.boughtSpins ?: 0
+    /** ADR 0006: mission bonus spins; never expire, spent before bought spins. */
+    val bonusSpins: Int get() = view?.bonusSpins ?: 0
     /** Gems per bought spin; 0 when the server does not sell spins. */
     val spinPriceGems: Int get() = view?.spinPriceGems ?: 0
     /** A spin can start right now without watching an ad. */
-    val canSpin: Boolean get() = available && !isSpinning && (freeSpinsLeft > 0 || adCredits > 0 || boughtSpins > 0)
+    val canSpin: Boolean get() = available && !isSpinning && (freeSpinsLeft > 0 || adCredits > 0 || bonusSpins > 0 || boughtSpins > 0)
     /** Home shows a red dot while a free spin or an earned ad spin is waiting. */
-    val hasWaitingSpin: Boolean get() = available && (freeSpinsLeft > 0 || adCredits > 0)
+    val hasWaitingSpin: Boolean get() = available && (freeSpinsLeft > 0 || adCredits > 0 || bonusSpins > 0)
 }
 
 /**
@@ -61,7 +63,8 @@ class LuckyWheelController(
     private var identity: String? = null
     private var generation = 0L
     private var closed = false
-    private var retry: Pair<LuckyWheelSpinSource?, String>? = null
+    private enum class SpinKind { FREE, AD, BONUS, BOUGHT }
+    private var retry: Pair<SpinKind, String>? = null
     private var purchaseRetry: Pair<Int, String>? = null
 
     fun setContext(identity: String?) {
@@ -90,21 +93,27 @@ class LuckyWheelController(
         }
     }
 
-    /** Spends today's free spin first, then an earned ad spin, then a spin bought with Gems (null source). */
+    /** Spends today's free spin first, then an earned ad spin, then a mission bonus spin, then a spin bought with Gems. */
     suspend fun spin() {
         val current = mutableState.value
         if (closed || identity == null || !current.canSpin) return
         val source = when {
-            current.freeSpinsLeft > 0 -> LuckyWheelSpinSource.FREE
-            current.adCredits > 0 -> LuckyWheelSpinSource.AD
-            else -> null
+            current.freeSpinsLeft > 0 -> SpinKind.FREE
+            current.adCredits > 0 -> SpinKind.AD
+            current.bonusSpins > 0 -> SpinKind.BONUS
+            else -> SpinKind.BOUGHT
         }
         val requestId = retry?.takeIf { it.first == source }?.second ?: newRequestId()
         retry = source to requestId
         val fence = generation
         mutableState.value = current.copy(isSpinning = true, actionError = null)
         try {
-            val response = if (source == null) gateway.spinBought(requestId) else gateway.spin(requestId, source)
+            val response = when (source) {
+                SpinKind.FREE -> gateway.spin(requestId, LuckyWheelSpinSource.FREE)
+                SpinKind.AD -> gateway.spin(requestId, LuckyWheelSpinSource.AD)
+                SpinKind.BONUS -> gateway.spinBonus(requestId)
+                SpinKind.BOUGHT -> gateway.spinBought(requestId)
+            }
             if (fence != generation) return
             retry = null
             mutableState.value = mutableState.value.copy(
@@ -177,7 +186,7 @@ class LuckyWheelController(
     private fun Throwable.code(): String = (this as? LuckyWheelApiException)?.code ?: "NETWORK_ERROR"
 
     private companion object {
-        val REFRESH_AFTER = setOf("LUCKY_WHEEL_NO_FREE_SPIN", "LUCKY_WHEEL_NO_AD_SPIN", "LUCKY_WHEEL_NO_BOUGHT_SPIN", "LUCKY_WHEEL_UNAVAILABLE")
+        val REFRESH_AFTER = setOf("LUCKY_WHEEL_NO_FREE_SPIN", "LUCKY_WHEEL_NO_AD_SPIN", "LUCKY_WHEEL_NO_BOUGHT_SPIN", "LUCKY_WHEEL_NO_BONUS_SPIN", "LUCKY_WHEEL_UNAVAILABLE")
     }
 }
 

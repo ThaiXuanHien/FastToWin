@@ -64,3 +64,17 @@ test('starter rewards are bounded integers with a reason, and every server code 
   assert.equal(codes.length, 10);
   assert.deepEqual(Object.keys(newbieTexts).sort(), codes.sort());
 });
+test('play time missions (ADR 0006): pinned personal, whole minutes, shown in minutes, at most three spins', async () => {
+  const { shownTarget, autoDescription } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+  const time = { ...draft, code:'DAILY_PLAY_TIME_60', action:'PLAY_TIME', target:3600, pinned:true, reward:{xp:60,gold:300,gems:0,contributionPoints:0,wheelSpins:1} };
+  assert.deepEqual(validateMission(time), {});
+  assert.equal(shownTarget(time), 60);
+  assert.match(missionSummary(time), /Thời gian chơi \(phút\): 60 phút · Luôn hiện/);
+  assert.match(autoDescription(time), /tối đa 5 phút mỗi trận/);
+  assert.ok(validateMission({ ...time, pinned:false }).pinned);
+  assert.ok(validateMission({ ...time, scope:'CLAN', pinned:false }).action);
+  assert.ok(validateMission({ ...time, target:3630 }).target);
+  assert.ok(validateMission({ ...time, matchType:'RANKED' }).matchType);
+  assert.ok(validateMission({ ...time, reward:{ ...time.reward, wheelSpins:4 } }).wheelSpins);
+  assert.ok(validateMission({ ...draft, scope:'CLAN', reward:{ ...draft.reward, wheelSpins:1 } }).wheelSpins);
+});

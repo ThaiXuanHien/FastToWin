@@ -1077,6 +1077,7 @@ fun ProfileSectionScreen(
     onWatchAdMission: (() -> Unit)? = null,
     onClaimNewbieMission: (String) -> Unit = {},
     onNewbieMissionAction: ((String) -> Unit)? = null,
+    onOpenWheel: (() -> Unit)? = null,
     checkInMonth: String? = null,
     /** Đồng hồ cho ô "Làm mới" của màn Nhiệm vụ (ảnh chụp test truyền giá trị cố định). */
     nowEpochMillis: (() -> Long)? = null,
@@ -1178,7 +1179,8 @@ fun ProfileSectionScreen(
                             onClaimNewbie = onClaimNewbieMission,
                             selectedTab = missionsTab,
                             onSelectTab = { missionsTab = it },
-                            onNewbieAction = onNewbieMissionAction
+                            onNewbieAction = onNewbieMissionAction,
+                            onOpenWheel = onOpenWheel
                         )
                         ProfileSection.COLLECTION -> A1CollectionContent(
                             state = state,

@@ -37,6 +37,36 @@ class LuckyWheelControllerTest {
         }
     }
 
+    /** ADR 0006: spends free, then ad credits, then mission bonus spins, then bought spins. */
+    private class BonusGateway(var state: LuckyWheelStateResponse) : LuckyWheelGateway {
+        val calls = mutableListOf<String>()
+        override suspend fun state() = state
+        private fun answer(kind: String, next: LuckyWheelStateResponse): LuckyWheelSpinResponse {
+            calls += kind; state = next
+            return LuckyWheelSpinResponse(LuckyWheelSpinView("spin-${calls.size}", LuckyWheelSpinSource.AD, 1, 1, LuckyWheelGrant(gold = 100), 0, bonus = kind == "bonus"), state)
+        }
+        override suspend fun spin(requestId: String, source: LuckyWheelSpinSource) =
+            if (source == LuckyWheelSpinSource.FREE) answer("free", state.copy(freeSpinsLeft = 0)) else answer("ad", state.copy(adCredits = state.adCredits - 1))
+        override suspend fun spinBonus(requestId: String) = answer("bonus", state.copy(bonusSpins = state.bonusSpins - 1))
+        override suspend fun spinBought(requestId: String) = answer("bought", state.copy(boughtSpins = state.boughtSpins - 1))
+    }
+
+    @Test
+    fun `mission bonus spins go after free and ad spins but before bought ones and light the home dot`() = runTest {
+        val gateway = BonusGateway(view(free = 1, credits = 1).copy(bonusSpins = 1, boughtSpins = 1))
+        var n = 0
+        val wheel = LuckyWheelController(gateway, {}, nowMillis = { now }, newRequestId = { "req-${++n}" }).also { it.setContext("user-1") }
+        wheel.refresh()
+        repeat(4) { wheel.spin(); wheel.onLanded(); wheel.dismissResult() }
+        assertEquals(listOf("free", "ad", "bonus", "bought"), gateway.calls)
+        assertFalse(wheel.state.value.canSpin)
+        val onlyBonus = BonusGateway(view(free = 0, credits = 0).copy(bonusSpins = 2))
+        val other = LuckyWheelController(onlyBonus, {}, nowMillis = { now }).also { it.setContext("user-1") }
+        other.refresh()
+        assertTrue(other.state.value.hasWaitingSpin && other.state.value.canSpin)
+        assertEquals(2, other.state.value.bonusSpins)
+    }
+
     private fun controller(gateway: FakeGateway, paid: () -> Unit = {}): LuckyWheelController {
         var n = 0
         return LuckyWheelController(gateway, paid, nowMillis = { now }, newRequestId = { "req-${++n}" }).also { it.setContext("user-1") }
