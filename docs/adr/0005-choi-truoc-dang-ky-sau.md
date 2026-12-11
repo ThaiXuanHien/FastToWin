@@ -1,6 +1,6 @@
 # ADR 0005: Chơi trước, đăng ký sau, và đăng nhập một chạm
 
-- **Trạng thái:** Chủ dự án đã chọn 11/12/2026 theo các đề xuất (xem "Quyết định của chủ dự án"); bỏ hẳn câu hỏi giới tính. Bảng thiết kế đợt A (và xem trước đợt B): `docs/design/choi-truoc/` (11/12/2026), chờ duyệt.
+- **Trạng thái:** Chủ dự án đã chọn 11/12/2026 theo các đề xuất (xem "Quyết định của chủ dự án"); bỏ hẳn câu hỏi giới tính. Bảng thiết kế đợt A (và xem trước đợt B): `docs/design/choi-truoc/`, duyệt 11/12/2026. Đợt A đã code (PR #248, merge 11/12/2026), bỏ phần đo phễu.
 - **Ngày:** 11/12/2026
 - **Liên quan:** #180 (bỏ chế độ khách, 03/12/2026), ADR 0003 (trận máy), nhiệm vụ tân thủ (#193–#198), App Store
   Review Guidelines 5.1.1 và 4.8
@@ -133,7 +133,7 @@ thay đổi giúp được bao nhiêu. Chủ dự án chọn có làm hay không
 3. **Lúc mời đăng ký:** sau ván luyện tập đầu tiên, nhắc lại sau ván thứ 3, tối đa 2 lần mỗi ngày; kèm lời mời khi bấm
    vào chức năng cần tài khoản.
 4. **Đợt B:** Google và Apple trên cả ba nền tảng như mục B2.
-5. **Đo phễu:** đếm ẩn danh theo ngày trên server, xem trong admin.
+5. **Đo phễu:** ban đầu chọn đếm ẩn danh theo ngày; ngày 11/12/2026 chủ dự án **bỏ phần này**, không làm.
 6. **Form đăng ký:** bỏ ô nhập lại mật khẩu, bỏ câu hỏi giới tính (avatar mặc định là mascot), tên hiển thị gợi ý sẵn.
 
 ## Các phương án đã cân nhắc
