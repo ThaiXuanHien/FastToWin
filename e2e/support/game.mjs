@@ -439,11 +439,22 @@ export async function fill(page, locator, text, nativeLabel = null) {
   await page.waitForTimeout(250);
 }
 
+/**
+ * ADR 0005: a signed-out app opens on the welcome screen (CHƠI NGAY); the login form is one tap away behind
+ * "Đã có tài khoản? Đăng nhập". Works whether the welcome or the login form is showing.
+ */
+export async function openLoginForm(page) {
+  const welcome = tag(page, 'welcome_open_login');
+  const submit = tag(page, 'auth_login_submit');
+  await expect(welcome.or(submit).first()).toBeAttached({ timeout: 20_000 });
+  if (await welcome.count() > 0) await click(page, welcome);
+  await expect(submit).toBeAttached();
+}
+
 export async function login(actor, { onboarding = true, stopAtTutorial = false } = {}) {
   const { page, account } = actor;
   await page.goto('/');
-  // A1 sign-in shows the login form directly (no separate "open login" step).
-  await expect(tag(page, 'auth_login_submit')).toBeAttached();
+  await openLoginForm(page);
   await fill(page, tag(page, 'auth_email'), account.email);
   await fill(page, tag(page, 'auth_password'), account.password);
   // Commit the pending Compose text edit on an inert canvas edge. Refocusing

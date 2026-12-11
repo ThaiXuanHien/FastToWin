@@ -16,7 +16,7 @@ import org.junit.Test
 @OptIn(ExperimentalTestApi::class)
 class AppStateRestorationUiTest {
     @Test
-    fun signedOutOffline_offersNoGuestOrPracticeEntry_acrossRestoration() = runComposeUiTest {
+    fun signedOutOffline_showsPlayFirstWelcome_acrossRestoration() = runComposeUiTest {
         val restorationTester = StateRestorationTester(this)
         val preferencesStore = InMemoryAppPreferencesStore(AppPreferences(languageCode = "vi"))
 
@@ -29,19 +29,17 @@ class AppStateRestorationUiTest {
                 devicePlatform = "android-test"
             )
         }
-        // Wait for the deliberately unreachable backend to show Offline.
+        // ADR 0005: signed out, even with the backend unreachable, the player lands on CHƠI NGAY (practice is
+        // on the device). There is still no server guest session.
         waitUntil(timeoutMillis = 10_000) {
-            onAllNodesWithTag("offline_screen").fetchSemanticsNodes().size == 1
+            onAllNodesWithTag("welcome_play_now").fetchSemanticsNodes().size == 1
         }
-        // Guest play was removed: signed-out players can only retry, never enter a guest session.
-        onNodeWithText("LUYỆN TẬP OFFLINE").assertDoesNotExist()
         onNodeWithText("Chơi với tư cách khách").assertDoesNotExist()
 
         restorationTester.emulateSaveAndRestore()
         waitUntil(timeoutMillis = 10_000) {
-            onAllNodesWithTag("offline_screen").fetchSemanticsNodes().size == 1
+            onAllNodesWithTag("welcome_play_now").fetchSemanticsNodes().size == 1
         }
-        onNodeWithTag("offline_screen").assertIsDisplayed()
-        onAllNodesWithTag("mode_select_challenge_code").fetchSemanticsNodes().let { check(it.isEmpty()) }
+        onNodeWithTag("welcome_open_login").assertIsDisplayed()
     }
 }

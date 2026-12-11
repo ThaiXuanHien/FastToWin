@@ -1,12 +1,11 @@
-import { test, expect, click, tag, login } from '../support/game.mjs';
+import { test, expect, click, tag, login, openLoginForm } from '../support/game.mjs';
 
 // These checks use only dummy credentials on the loopback backend, never create
 // an account, and exercise
 // visible DOM inputs, not Compose's invisible, focus-created backing textarea.
 test('login exposes directly tappable native email and password inputs', async ({ page }) => {
   await page.goto('/');
-  // A1 sign-in shows the login form directly (no separate "open login" step).
-  await expect(tag(page, 'auth_login_submit')).toBeAttached();
+  await openLoginForm(page);
   const email = page.locator('input[data-fasttowin-native-input][type=email]');
   const password = page.locator('input[data-fasttowin-native-input][type=password]');
   await expect(email).toBeVisible();
@@ -34,8 +33,7 @@ test('login exposes directly tappable native email and password inputs', async (
 
 test('focused login input survives a mobile safe-area recomposition', async ({ page }) => {
   await page.goto('/');
-  // A1 sign-in shows the login form directly (no separate "open login" step).
-  await expect(tag(page, 'auth_login_submit')).toBeAttached();
+  await openLoginForm(page);
   const email = page.locator('input[data-fasttowin-native-input][type=email]');
   await email.tap();
   await expect(email).toBeFocused();
@@ -51,8 +49,10 @@ test('focused login input survives a mobile safe-area recomposition', async ({ p
 
 test('registration preserves IME composition and removes native fields on back', async ({ page }) => {
   await page.goto('/');
+  await openLoginForm(page);
   await click(page, tag(page, 'auth_open_register'));
-  const name = page.locator('input[data-fasttowin-native-input]').first();
+  // ADR 0005: the nickname is the third field (after email and password) and starts with a suggestion.
+  const name = page.locator('input[data-fasttowin-native-input]').nth(2);
   await expect(name).toBeVisible();
   await name.tap();
   await name.dispatchEvent('compositionstart', { data: '' });
@@ -65,17 +65,16 @@ test('registration preserves IME composition and removes native fields on back',
   await name.press('a');
   await expect(name).toHaveValue('中a文');
   await click(page, page.getByRole('button', { name: 'Quay lại', exact: true }).first());
-  await expect(tag(page, 'auth_login_submit')).toBeAttached();
-  // A1 sign-in keeps its own email and password fields; only the registration fields go away.
+  // Back from sign-up returns to the welcome screen, which has no text fields at all.
+  await expect(tag(page, 'welcome_open_login')).toBeAttached();
   const remaining = page.locator('[data-fasttowin-native-input]');
-  await expect(remaining).toHaveCount(2);
+  await expect(remaining).toHaveCount(0);
   expect(await remaining.evaluateAll(nodes => nodes.map(node => node.value))).not.toContain('中a文');
 });
 
 test('rejecting an overlength middle edit preserves the password caret', async ({ page }) => {
   await page.goto('/');
-  // A1 sign-in shows the login form directly (no separate "open login" step).
-  await expect(tag(page, 'auth_login_submit')).toBeAttached();
+  await openLoginForm(page);
   const password = page.locator('input[data-fasttowin-native-input][type=password]');
   await expect(password).toBeVisible();
   await password.fill('a'.repeat(128));
@@ -88,8 +87,7 @@ test('rejecting an overlength middle edit preserves the password caret', async (
 
 test('rapid and middle password edits preserve browser order and selection', async ({ page }) => {
   await page.goto('/');
-  // A1 sign-in shows the login form directly (no separate "open login" step).
-  await expect(tag(page, 'auth_login_submit')).toBeAttached();
+  await openLoginForm(page);
   const password = page.locator('input[data-fasttowin-native-input][type=password]');
   await expect(password).toBeVisible();
   await password.focus();
