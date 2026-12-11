@@ -1,6 +1,6 @@
 # ADR 0005: Chơi trước, đăng ký sau, và đăng nhập một chạm
 
-- **Trạng thái:** Đề xuất, chờ chủ dự án chọn các mục ở phần "Các quyết định cần chủ dự án chọn".
+- **Trạng thái:** Chủ dự án đã chọn 11/12/2026 theo các đề xuất (xem "Quyết định của chủ dự án"); bỏ hẳn câu hỏi giới tính. Chờ bảng thiết kế cho đợt A.
 - **Ngày:** 11/12/2026
 - **Liên quan:** #180 (bỏ chế độ khách, 03/12/2026), ADR 0003 (trận máy), nhiệm vụ tân thủ (#193–#198), App Store
   Review Guidelines 5.1.1 và 4.8
@@ -69,7 +69,11 @@ trên Google Cloud và Apple Developer (chủ dự án làm, vì cần đăng nh
 **A3. Màn đăng ký gọn và rõ ràng hơn**
 
 - Bỏ ô "Nhập lại mật khẩu" (đã có nút hiện/ẩn mật khẩu).
-- Avatar nam/nữ: chọn sau trong hồ sơ, mặc định một avatar trung tính.
+- **Bỏ câu hỏi giới tính.** Giới tính hiện chỉ dùng để chọn avatar mặc định nam hoặc nữ (`PostgresAuthRepository`),
+  không dùng vào việc gì khác. Tài khoản mới có avatar mặc định là **mascot Tia** (mã avatar mới `mascot`, vẽ từ
+  `TiaMascot`); người chơi đổi sang avatar nam/nữ hoặc ảnh riêng trong hồ sơ. App cũ không biết mã `mascot` sẽ hiện
+  avatar xanh mặc định (`PlayerAvatar` có sẵn đường dự phòng), nên không lỗi. Trường `gender` trong API đăng ký vẫn
+  nhận để app cũ đăng ký được; app mới không gửi nữa.
 - Tên hiển thị gợi ý sẵn (ví dụ "Người chơi 4821"), đổi được ngay hoặc sau. Tên vẫn qua bộ lọc như hiện tại.
 - **Thẻ "Chúng tôi chỉ cần…"** ngay trên form:
   - chỉ cần email để lưu tiến độ và lấy lại tài khoản;
@@ -119,21 +123,18 @@ thay đổi giúp được bao nhiêu. Chủ dự án chọn có làm hay không
 - Cập nhật App Privacy (App Store) và Data safety (Play), cùng chính sách quyền riêng tư (thêm Google/Apple là cách
   đăng nhập).
 
-## Các quyết định cần chủ dự án chọn
+## Quyết định của chủ dự án (11/12/2026)
 
-1. **Vì sao đã bỏ chế độ khách ngày 03/12?** Để chắc thiết kế không gặp lại vấn đề cũ. Đề xuất trên không tạo tài
-   khoản khách trên server.
-2. **Người chưa đăng ký được làm gì?**
-   - (a) Hướng dẫn, luyện tập offline và link thử thách. **Đề xuất.**
-   - (b) Như (a), thêm trận với máy chạy ngay trên máy, không có thưởng.
-   - (c) Bật lại khách trên server có giới hạn: đấu thường và trận máy, không xếp hạng, cửa hàng, bang hay chat.
-3. **Khi nào mời đăng ký?** (a) Sau ván đầu và nhắc lại sau ván thứ 3. **Đề xuất.** (b) Chỉ khi bấm vào chức năng
-   cần tài khoản. (c) Sau 3 ván.
-4. **Đợt B gồm gì?** (a) Google và Apple trên cả ba nền tảng như trên. **Đề xuất.** (b) Chỉ Apple trên iOS trước.
-   (c) Để sau, làm đợt A trước.
-5. **Đo phễu:** (a) Đếm ẩn danh theo ngày trên server. **Đề xuất.** (b) Thêm Firebase Analytics (đo chi tiết hơn
-   nhưng phải khai báo thêm dữ liệu trên hai store). (c) Không đo.
-6. **Gọn form đăng ký:** bỏ ô nhập lại mật khẩu, avatar chọn sau, tên gợi ý sẵn. **Đề xuất làm cả ba.**
+1. **Vì sao đã bỏ chế độ khách:** cả bốn lý do: tài khoản khách rác làm nhiễu thống kê, muốn ai cũng có tài khoản
+   (giữ tiến độ, gửi thông báo, chống gian lận), lo duyệt store và lạm dụng, và bỏ cho gọn. Thiết kế giữ đúng các
+   điểm đó: không có tài khoản khách trên server, mọi thứ online vẫn cần tài khoản, người chưa đăng ký chỉ chơi offline.
+2. **Người chưa đăng ký:** hướng dẫn, luyện tập offline và link thử thách. Không có trận với máy offline, không bật
+   lại khách online.
+3. **Lúc mời đăng ký:** sau ván luyện tập đầu tiên, nhắc lại sau ván thứ 3, tối đa 2 lần mỗi ngày; kèm lời mời khi bấm
+   vào chức năng cần tài khoản.
+4. **Đợt B:** Google và Apple trên cả ba nền tảng như mục B2.
+5. **Đo phễu:** đếm ẩn danh theo ngày trên server, xem trong admin.
+6. **Form đăng ký:** bỏ ô nhập lại mật khẩu, bỏ câu hỏi giới tính (avatar mặc định là mascot), tên hiển thị gợi ý sẵn.
 
 ## Các phương án đã cân nhắc
 
