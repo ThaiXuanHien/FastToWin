@@ -124,32 +124,25 @@ class PostgresGiftRepositoryTest {
         assertEquals("GIFT_CODE_EXHAUSTED", assertIs<AdminException>(failure).code)
         val repeated = assertFailsWith<AdminException> { gifts.redeemGiftCode(winner, GiftCodeRedeemRequest(code)) }
         assertEquals("GIFT_CODE_ALREADY_USED", repeated.code)
-        val exchange = PlayCreditExchangeRequest("plays_5", UUID.randomUUID().toString())
+        // Ranked is unlimited since 11/12/2026: buying plays is refused and charges nothing.
         val gemsBefore = repository.transaction { balance(winner).gems }
         val bankBefore = quota.getSnapshot(winner, now).bankedMatches
-        gifts.exchangePlays(winner, exchange)
-        gifts.exchangePlays(winner, exchange)
-        assertEquals(gemsBefore - 20, repository.transaction { balance(winner).gems })
-        assertEquals(bankBefore + 5, quota.getSnapshot(winner, now).bankedMatches)
-        assertEquals(PlayQuotaRules.BASE_MATCHES, quota.getSnapshot(winner, now).dailyMatchesRemaining)
+        val refused = assertFailsWith<AdminException> {
+            gifts.exchangePlays(winner, PlayCreditExchangeRequest("plays_5_g10", UUID.randomUUID().toString()))
+        }
+        assertEquals("PLAY_CREDITS_DISCONTINUED", refused.code)
+        assertEquals(gemsBefore, repository.transaction { balance(winner).gems })
+        assertEquals(bankBefore, quota.getSnapshot(winner, now).bankedMatches)
     } }
-    @Test fun `credit exchanges reject changed replay and roll back on ledger failure`() = runTest { database {
+    @Test fun `buying plays is discontinued for every pack and charges nothing`() = runTest { database {
         balance()
         sql("UPDATE player_stats SET gems=100 WHERE user_id='$player'")
-        val request = PlayCreditExchangeRequest("plays_5", UUID.randomUUID().toString())
-        gifts.exchangePlays(player, request)
-        error(409) { gifts.exchangePlays(player, request.copy(offerId = "plays_15")) }
-        assertEquals(80, balance().gems)
-        assertEquals(5L, PostgresPlayQuotaRepository(source).getSnapshot(player, now).bankedMatches)
-        sql("ALTER TABLE wallet_transactions ADD CONSTRAINT reject_plays CHECK (source_type <> 'PLAY_CREDIT_EXCHANGE') NOT VALID")
-        error(503) { gifts.exchangePlays(player, request.copy(requestId = UUID.randomUUID().toString())) }
-        assertEquals(80, balance().gems)
-        assertEquals(5L, PostgresPlayQuotaRepository(source).getSnapshot(player, now).bankedMatches)
-        // Current packs: 2 Gems per play.
-        sql("ALTER TABLE wallet_transactions DROP CONSTRAINT reject_plays")
-        gifts.exchangePlays(player, PlayCreditExchangeRequest("plays_5_g10", UUID.randomUUID().toString()))
-        assertEquals(70, balance().gems)
-        assertEquals(10L, PostgresPlayQuotaRepository(source).getSnapshot(player, now).bankedMatches)
+        listOf("plays_5", "plays_5_g10", "plays_15_g30", "plays_30_g60").forEach { offer ->
+            error(410) { gifts.exchangePlays(player, PlayCreditExchangeRequest(offer, UUID.randomUUID().toString())) }
+        }
+        error(400) { gifts.exchangePlays(player, PlayCreditExchangeRequest("plays_unknown", UUID.randomUUID().toString())) }
+        assertEquals(100, balance().gems)
+        assertEquals(0L, PostgresPlayQuotaRepository(source).getSnapshot(player, now).bankedMatches)
     } }
     @Test fun `gift code reads and mutations require current owner access and protected mutation context`() = runTest { database {
         val input = GiftCodePublishRequest("PRIVATECODE", GiftCodeReward(plays = 2), now + 1000, null, "Fixture", "publish-code-auth")

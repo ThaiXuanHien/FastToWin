@@ -9,8 +9,10 @@ internal class PreparedMatchStart(
     val playerIds: Set<String>,
     val requesterId: String,
     val fromMatchmaking: Boolean = false,
-    /** Only ranked matches spend the daily play quota. */
-    val chargesQuota: Boolean = true,
+    /** Spends the daily play quota: only ranked matches, and only while the old ranked limit is on. */
+    val chargesQuota: Boolean = false,
+    /** Decides which daily reward cap applies (casual or ranked). */
+    val matchType: com.hienthai.fastowin.protocol.MatchType = com.hienthai.fastowin.protocol.MatchType.CASUAL,
     var consumption: PlayQuotaConsumption? = null,
     var candidate: StoredActiveRoom? = null
 )

@@ -69,7 +69,7 @@ class GameEngineTest {
     @Test
     fun `verified rewarded ad grants two online matches exactly once`() = runTest {
         val quota = InMemoryPlayQuotaRepository()
-        val engine = GameEngine(
+        val engine = GameEngine(rankedPlayLimit = true, 
             playQuotaRepository = quota,
             rewardedAdVerifier = DevRewardedAdVerifier(),
             rewardedAdAvailability = RewardedAdAvailability.DEV_SIMULATED
@@ -100,7 +100,7 @@ class GameEngineTest {
     @Test
     fun `invalid rewarded ad proof provider and guest never receive quota`() = runTest {
         val quota = InMemoryPlayQuotaRepository()
-        val engine = GameEngine(
+        val engine = GameEngine(rankedPlayLimit = true, 
             playQuotaRepository = quota,
             rewardedAdVerifier = DevRewardedAdVerifier(),
             rewardedAdAvailability = RewardedAdAvailability.DEV_SIMULATED
@@ -150,7 +150,7 @@ class GameEngineTest {
 
     @Test
     fun `play quota response carries configured rewarded ad availability`() = runTest {
-        val engine = GameEngine(
+        val engine = GameEngine(rankedPlayLimit = true, 
             rewardedAdAvailability = RewardedAdAvailability.UNAVAILABLE
         )
         val playerId = UUID.randomUUID()
@@ -165,7 +165,7 @@ class GameEngineTest {
 
     @Test
     fun `guest cannot create join or queue for online play`() = runTest {
-        val engine = GameEngine()
+        val engine = GameEngine(rankedPlayLimit = true)
         val guest = engine.connectGuest("Guest", null)
         val accountId = UUID.randomUUID()
         engine.connectAccount(AuthenticatedAccount(accountId, "Host"))
@@ -197,7 +197,7 @@ class GameEngineTest {
     @Test
     fun `waiting ranked room costs nothing and first playing transition consumes once`() = runTest {
         val quota = RecordingPlayQuotaRepository()
-        val engine = GameEngine(playQuotaRepository = quota)
+        val engine = GameEngine(rankedPlayLimit = true, playQuotaRepository = quota)
         val hostId = UUID.randomUUID()
         val guestId = UUID.randomUUID()
         engine.connectAccount(AuthenticatedAccount(hostId, "Host"))
@@ -224,7 +224,7 @@ class GameEngineTest {
     fun `exhausted account cannot create a ranked room but may create a casual one`() = runTest {
         val playerId = UUID.randomUUID()
         val quota = RecordingPlayQuotaRepository(remainingByUser = mutableMapOf(playerId.toString() to 0))
-        val engine = GameEngine(playQuotaRepository = quota)
+        val engine = GameEngine(rankedPlayLimit = true, playQuotaRepository = quota)
         engine.connectAccount(AuthenticatedAccount(playerId, "No quota"))
 
         val messages = engine.handle(
@@ -242,7 +242,7 @@ class GameEngineTest {
     @Test
     fun `ranked matchmaking consumes one quota for each matched account`() = runTest {
         val quota = RecordingPlayQuotaRepository()
-        val engine = GameEngine(playQuotaRepository = quota)
+        val engine = GameEngine(rankedPlayLimit = true, playQuotaRepository = quota)
         val firstId = UUID.randomUUID()
         val secondId = UUID.randomUUID()
         engine.connectAccount(AuthenticatedAccount(firstId, "First"))
@@ -281,7 +281,7 @@ class GameEngineTest {
             )
         }
         var now = 10_000L
-        val engine = GameEngine(nowMillis = { now }, playQuotaRepository = quota,
+        val engine = GameEngine(rankedPlayLimit = true, nowMillis = { now }, playQuotaRepository = quota,
             activeRoomRepository = activeRooms, playerProfileRepository = profiles,
             matchResultRepository = MatchResultRepository { savedMatches += it })
         engine.connectAccount(account)
@@ -358,7 +358,7 @@ class GameEngineTest {
             }
         }
         var now = 10_000L
-        val engine = GameEngine(nowMillis = { now }, playerProfileRepository = profiles, friendRepository = friends)
+        val engine = GameEngine(rankedPlayLimit = true, nowMillis = { now }, playerProfileRepository = profiles, friendRepository = friends)
         engine.connectAccount(AuthenticatedAccount(firstId, "First"))
         engine.connectAccount(AuthenticatedAccount(secondId, "Second"))
         val enter = ClientMessage.JoinMatchmaking(ProtocolGameMode.ORDER, MatchType.RANKED)
@@ -388,7 +388,7 @@ class GameEngineTest {
     @Test
     fun `one exhausted player prevents both players from being charged at match start`() = runTest {
         val quota = RecordingPlayQuotaRepository()
-        val engine = GameEngine(playQuotaRepository = quota)
+        val engine = GameEngine(rankedPlayLimit = true, playQuotaRepository = quota)
         val hostId = UUID.randomUUID()
         val guestId = UUID.randomUUID()
         engine.connectAccount(AuthenticatedAccount(hostId, "Host"))
@@ -417,7 +417,7 @@ class GameEngineTest {
     @Test
     fun `casual rematch spends no quota`() = runTest {
         val quota = RecordingPlayQuotaRepository()
-        val engine = GameEngine(playQuotaRepository = quota)
+        val engine = GameEngine(rankedPlayLimit = true, playQuotaRepository = quota)
         val hostId = UUID.randomUUID()
         val guestId = UUID.randomUUID()
         engine.connectAccount(AuthenticatedAccount(hostId, "Host"))
@@ -448,7 +448,7 @@ class GameEngineTest {
         val firstId = UUID.randomUUID()
         val secondId = UUID.randomUUID()
         val quota = RecordingPlayQuotaRepository(remainingByUser = mutableMapOf(firstId.toString() to 0, secondId.toString() to 0))
-        val engine = GameEngine(playQuotaRepository = quota)
+        val engine = GameEngine(rankedPlayLimit = true, playQuotaRepository = quota)
         engine.connectAccount(AuthenticatedAccount(firstId, "First"))
         engine.connectAccount(AuthenticatedAccount(secondId, "Second"))
 
@@ -468,7 +468,7 @@ class GameEngineTest {
     fun `casual matches past the daily rewarded count pay nothing but still save`() = runTest {
         val quota = RecordingPlayQuotaRepository()
         val saved = mutableListOf<CompletedMatch>()
-        val engine = GameEngine(playQuotaRepository = quota, matchResultRepository = MatchResultRepository { saved += it })
+        val engine = GameEngine(rankedPlayLimit = true, playQuotaRepository = quota, matchResultRepository = MatchResultRepository { saved += it })
         val hostId = UUID.randomUUID()
         val guestId = UUID.randomUUID()
         engine.connectAccount(AuthenticatedAccount(hostId, "Host"))
@@ -535,7 +535,7 @@ class GameEngineTest {
             override suspend fun findByPlayerId(playerId: String): PlayerProfileSnapshot? = null
             override suspend fun updateProfile(playerId: String, displayName: String, avatarId: String?) = false
         }
-        val engine = GameEngine(playerProfileRepository = repository)
+        val engine = GameEngine(rankedPlayLimit = true, playerProfileRepository = repository)
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(playerId), "Player"))
 
         val response = engine.handle(playerId, ClientMessage.BuyCosmetic("card_back_gold"))
@@ -566,7 +566,7 @@ class GameEngineTest {
             override suspend fun findByPlayerId(playerId: String): PlayerProfileSnapshot? = null
             override suspend fun updateProfile(playerId: String, displayName: String, avatarId: String?) = false
         }
-        val engine = GameEngine(playerProfileRepository = repository)
+        val engine = GameEngine(rankedPlayLimit = true, playerProfileRepository = repository)
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(playerId), "Player"))
 
         engine.handle(playerId, ClientMessage.UpdateFcmToken(" token-ja ", "ja-JP"))
@@ -579,7 +579,7 @@ class GameEngineTest {
     fun `account notification sync accepts stable progression template arguments`() = runTest {
         val playerId = UUID.randomUUID().toString()
         val notifications = InMemoryNotificationRepository()
-        val engine = GameEngine(notificationRepository = notifications)
+        val engine = GameEngine(rankedPlayLimit = true, notificationRepository = notifications)
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(playerId), "Player"))
         val notification = NotificationSnapshot(
             id = "mission:daily:DAILY_WIN_1",
@@ -608,7 +608,7 @@ class GameEngineTest {
     @Test fun `account notification sync accepts current catalog mission title keys`() = runTest {
         val playerId = UUID.randomUUID().toString()
         val notifications = InMemoryNotificationRepository()
-        val engine = GameEngine(notificationRepository = notifications)
+        val engine = GameEngine(rankedPlayLimit = true, notificationRepository = notifications)
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(playerId), "Player"))
         fun mission(code: String, titleKey: String) = NotificationSnapshot(
             id = "mission:weekly:$code", kind = NotificationKind.MISSION, title = "Done", message = "Mission done",
@@ -631,7 +631,7 @@ class GameEngineTest {
     @Test fun `account notification sync rejects forged announcement context and reserved id`() = runTest {
         val playerId = UUID.randomUUID().toString()
         val notifications = InMemoryNotificationRepository()
-        val engine = GameEngine(notificationRepository = notifications)
+        val engine = GameEngine(rankedPlayLimit = true, notificationRepository = notifications)
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(playerId), "Player"))
         val valid = NotificationSnapshot(
             id = "achievement:FIRST_WIN", kind = NotificationKind.ACHIEVEMENT,
@@ -658,7 +658,7 @@ class GameEngineTest {
     fun `account notification sync accepts localized achievement and cosmetic arguments`() = runTest {
         val playerId = UUID.randomUUID().toString()
         val notifications = InMemoryNotificationRepository()
-        val engine = GameEngine(notificationRepository = notifications)
+        val engine = GameEngine(rankedPlayLimit = true, notificationRepository = notifications)
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(playerId), "Player"))
         val achievement = NotificationSnapshot(
             id = "achievement:FIRST_WIN",
@@ -709,7 +709,7 @@ class GameEngineTest {
     fun `account notification sync rejects template keys outside the allowlist`() = runTest {
         val playerId = UUID.randomUUID().toString()
         val notifications = InMemoryNotificationRepository()
-        val engine = GameEngine(notificationRepository = notifications)
+        val engine = GameEngine(rankedPlayLimit = true, notificationRepository = notifications)
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(playerId), "Player"))
         val unsafe = NotificationSnapshot(
             id = "mission:unsafe",
@@ -736,7 +736,7 @@ class GameEngineTest {
     fun `account notification sync rejects mismatched localized progression keys`() = runTest {
         val playerId = UUID.randomUUID().toString()
         val notifications = InMemoryNotificationRepository()
-        val engine = GameEngine(notificationRepository = notifications)
+        val engine = GameEngine(rankedPlayLimit = true, notificationRepository = notifications)
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(playerId), "Player"))
         val unsafe = NotificationSnapshot(
             id = "achievement:FIRST_WIN",
@@ -791,7 +791,7 @@ class GameEngineTest {
                 avatarId: String?
             ) = false
         }
-        val engine = GameEngine(playerProfileRepository = repository)
+        val engine = GameEngine(rankedPlayLimit = true, playerProfileRepository = repository)
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(playerId), "Hiền"))
         val updated = storedPreferences.copy(
             tournamentInvitationsEnabled = false,
@@ -826,7 +826,7 @@ class GameEngineTest {
 
             override suspend fun updateProfile(playerId: String, displayName: String, avatarId: String?) = false
         }
-        val engine = GameEngine(playerProfileRepository = repository)
+        val engine = GameEngine(rankedPlayLimit = true, playerProfileRepository = repository)
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(playerId), "Hiền"))
 
         val response = engine.handle(playerId, ClientMessage.GetProfile)
@@ -870,7 +870,7 @@ class GameEngineTest {
 
             override suspend fun updateProfile(playerId: String, displayName: String, avatarId: String?) = false
         }
-        val engine = GameEngine(playerProfileRepository = repository)
+        val engine = GameEngine(rankedPlayLimit = true, playerProfileRepository = repository)
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(playerId), "Hiền"))
 
         val refreshed = engine.handle(playerId, ClientMessage.AcknowledgeSeasonReward(3))
@@ -906,7 +906,7 @@ class GameEngineTest {
             override suspend fun updateProfile(playerId: String, displayName: String, avatarId: String?) = false
         }
         val activeRoomRepository = InMemoryActiveRoomRepository()
-        val engine = GameEngine(
+        val engine = GameEngine(rankedPlayLimit = true, 
             playerProfileRepository = profileRepository,
             activeRoomRepository = activeRoomRepository
         )
@@ -960,7 +960,7 @@ class GameEngineTest {
                 return DailyCheckInClaimResult(claimed = true, rewardXp = 5)
             }
         }
-        val engine = GameEngine(playerProfileRepository = repository)
+        val engine = GameEngine(rankedPlayLimit = true, playerProfileRepository = repository)
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(playerId), "Hiền"))
 
         val first = engine.handle(playerId, ClientMessage.ClaimDailyCheckIn).map(Delivery::message)
@@ -1007,7 +1007,7 @@ class GameEngineTest {
                 return MissionRewardClaimResult(MissionRewardClaimStatus.CLAIMED, 15)
             }
         }
-        val engine = GameEngine(playerProfileRepository = repository)
+        val engine = GameEngine(rankedPlayLimit = true, playerProfileRepository = repository)
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(playerId), "Hiền"))
 
         val first = engine.handle(playerId, ClientMessage.ClaimMissionReward("DAILY_WIN_1"))
@@ -1040,7 +1040,7 @@ class GameEngineTest {
             override suspend fun updateProfile(playerId: String, displayName: String, avatarId: String?) = false
             override suspend fun loadWalletHistory(playerId: String, limit: Int) = listOf(transaction)
         }
-        val engine = GameEngine(playerProfileRepository = repository)
+        val engine = GameEngine(rankedPlayLimit = true, playerProfileRepository = repository)
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(playerId), "Hiền"))
 
         val history = engine.handle(playerId, ClientMessage.GetWalletHistory)
@@ -1082,7 +1082,7 @@ class GameEngineTest {
         val verifier = StorePurchaseVerifier {
             StoreVerificationResult(StoreVerificationStatus.PURCHASED, "OK")
         }
-        val engine = GameEngine(
+        val engine = GameEngine(rankedPlayLimit = true, 
             playerProfileRepository = repository,
             storePurchaseVerifier = verifier,
             storeSandboxEnabled = true
@@ -1145,7 +1145,7 @@ class GameEngineTest {
                 return GoldExchangeStatus.GRANTED
             }
         }
-        val engine = GameEngine(playerProfileRepository = repository)
+        val engine = GameEngine(rankedPlayLimit = true, playerProfileRepository = repository)
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(playerId), "Hiền"))
         val offer = GOLD_EXCHANGE_OFFERS.first()
         val request = ClientMessage.ExchangeGemsForGold("exchange-1", offer.id)
@@ -1194,7 +1194,7 @@ class GameEngineTest {
             override suspend fun findByPlayerId(playerId: String) = profiles[playerId]
             override suspend fun updateProfile(playerId: String, displayName: String, avatarId: String?) = false
         }
-        val engine = GameEngine(playerProfileRepository = profileRepository)
+        val engine = GameEngine(rankedPlayLimit = true, playerProfileRepository = profileRepository)
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(firstId), "First"))
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(secondId), "Second"))
 
@@ -1213,7 +1213,7 @@ class GameEngineTest {
 
     @Test
     fun `public room can be created and joined without password`() = runTest {
-        val engine = GameEngine()
+        val engine = GameEngine(rankedPlayLimit = true)
         val host = engine.connectOnlineTestPlayer("Host")
         val guest = engine.connectOnlineTestPlayer("Guest")
 
@@ -1233,7 +1233,7 @@ class GameEngineTest {
 
     @Test
     fun `ranked room keeps match type and requires an account`() = runTest {
-        val engine = GameEngine()
+        val engine = GameEngine(rankedPlayLimit = true)
         val guest = engine.connectGuest("Guest", null)
         val guestMessages = engine.handle(
             guest.playerId,
@@ -1266,7 +1266,7 @@ class GameEngineTest {
         val firstId = UUID.randomUUID()
         val secondId = UUID.randomUUID()
         val thirdId = UUID.randomUUID()
-        val engine = GameEngine()
+        val engine = GameEngine(rankedPlayLimit = true)
         engine.connectAccount(AuthenticatedAccount(firstId, "Ranked"))
         engine.connectAccount(AuthenticatedAccount(secondId, "Casual one"))
         engine.connectAccount(AuthenticatedAccount(thirdId, "Casual two"))
@@ -1292,7 +1292,7 @@ class GameEngineTest {
     @Test
     fun `connecting upgraded account clears guest resume token in memory`() = runTest {
         val repository = InMemoryGuestIdentityRepository()
-        val engine = GameEngine(identityRepository = repository)
+        val engine = GameEngine(rankedPlayLimit = true, identityRepository = repository)
         val guest = engine.connectGuest("Guest", null)
 
         val account = engine.connectAccount(
@@ -1305,7 +1305,7 @@ class GameEngineTest {
 
     @Test
     fun `guest can resume the same server identity`() = runTest {
-        val engine = GameEngine()
+        val engine = GameEngine(rankedPlayLimit = true)
         val first = engine.connectGuest("Hiền", null)
         val resumed = engine.connectGuest("Hiền", first.resumeToken)
 
@@ -1316,9 +1316,9 @@ class GameEngineTest {
     @Test
     fun `guest identity survives a game engine restart when repository is persistent`() = runTest {
         val repository = InMemoryGuestIdentityRepository()
-        val first = GameEngine(identityRepository = repository).connectGuest("Hiền", null)
+        val first = GameEngine(rankedPlayLimit = true, identityRepository = repository).connectGuest("Hiền", null)
 
-        val resumed = GameEngine(identityRepository = repository)
+        val resumed = GameEngine(rankedPlayLimit = true, identityRepository = repository)
             .connectGuest("Hiền mới", first.resumeToken)
 
         assertEquals(first.playerId, resumed.playerId)
@@ -1329,7 +1329,7 @@ class GameEngineTest {
     fun `active match survives engine restart and keeps request idempotency`() = runTest {
         val identityRepository = InMemoryGuestIdentityRepository()
         val activeRoomRepository = InMemoryActiveRoomRepository()
-        val firstEngine = GameEngine(
+        val firstEngine = GameEngine(rankedPlayLimit = true, 
             identityRepository = identityRepository,
             activeRoomRepository = activeRoomRepository
         )
@@ -1350,7 +1350,7 @@ class GameEngineTest {
             ClientMessage.SelectNumber(created.roomId, 1, "accepted-before-restart")
         ).map(Delivery::message).filterIsInstance<ServerMessage.GameStateUpdated>().single().game
 
-        val restartedEngine = GameEngine(
+        val restartedEngine = GameEngine(rankedPlayLimit = true, 
             identityRepository = identityRepository,
             activeRoomRepository = activeRoomRepository
         )
@@ -1386,7 +1386,7 @@ class GameEngineTest {
 
     @Test
     fun `only a host of a listed waiting room changes the lobby by reconnecting`() = runTest {
-        val engine = GameEngine()
+        val engine = GameEngine(rankedPlayLimit = true)
         val host = engine.connectOnlineTestPlayer("Host")
         val guest = engine.connectOnlineTestPlayer("Guest")
         assertFalse(engine.hostsListedRoom(host.playerId))
@@ -1402,7 +1402,7 @@ class GameEngineTest {
     fun `room snapshot keeps only recent replays while the abuse cap still counts every request`() = runTest {
         val identityRepository = InMemoryGuestIdentityRepository()
         val activeRoomRepository = InMemoryActiveRoomRepository()
-        val engine = GameEngine(identityRepository = identityRepository, activeRoomRepository = activeRoomRepository)
+        val engine = GameEngine(rankedPlayLimit = true, identityRepository = identityRepository, activeRoomRepository = activeRoomRepository)
         val host = engine.connectOnlineTestPlayer("Host")
         val guest = engine.connectOnlineTestPlayer("Guest")
         val created = engine.handle(host.playerId, ClientMessage.CreateRoom("Replay room", PASSWORD, ProtocolGameMode.ORDER))
@@ -1421,7 +1421,7 @@ class GameEngineTest {
         assertTrue(com.hienthai.fastowin.protocol.ProtocolJson.encodeToString(StoredActiveRoom.serializer(), stored).length < 40_000,
             "stored room must not grow with every replay")
 
-        val restarted = GameEngine(identityRepository = identityRepository, activeRoomRepository = activeRoomRepository)
+        val restarted = GameEngine(rankedPlayLimit = true, identityRepository = identityRepository, activeRoomRepository = activeRoomRepository)
         restarted.connectOnlineTestPlayer("Host", host.playerId)
         restarted.connectOnlineTestPlayer("Guest", guest.playerId)
         val replayed = restarted.handle(guest.playerId, ClientMessage.SelectNumber(created.roomId, 40, "request-40")).map(Delivery::message)
@@ -1433,7 +1433,7 @@ class GameEngineTest {
 
     @Test
     fun `profile request returns safe empty statistics without database`() = runTest {
-        val engine = GameEngine()
+        val engine = GameEngine(rankedPlayLimit = true)
         val guest = engine.connectGuest("Hiền", null)
 
         val response = engine.handle(guest.playerId, ClientMessage.GetProfile)
@@ -1474,7 +1474,7 @@ class GameEngineTest {
             override suspend fun areFriends(firstUserId: String, secondUserId: String) =
                 firstUserId == firstId && secondUserId == friendId
         }
-        val engine = GameEngine(
+        val engine = GameEngine(rankedPlayLimit = true, 
             playerProfileRepository = profileRepository,
             friendRepository = friendRepository
         )
@@ -1509,7 +1509,7 @@ class GameEngineTest {
                 return true
             }
         }
-        val engine = GameEngine(playerProfileRepository = profileRepository)
+        val engine = GameEngine(rankedPlayLimit = true, playerProfileRepository = profileRepository)
         val player = engine.connectAccount(AuthenticatedAccount(UUID.randomUUID(), "Tên cũ"))
 
         val deliveries = engine.handle(
@@ -1571,7 +1571,7 @@ class GameEngineTest {
 
     @Test
     fun `leaderboard request returns an empty safe response without database`() = runTest {
-        val engine = GameEngine()
+        val engine = GameEngine(rankedPlayLimit = true)
         val guest = engine.connectGuest("Hiền", null)
 
         val response = engine.handle(guest.playerId, ClientMessage.GetLeaderboard)
@@ -1614,7 +1614,7 @@ class GameEngineTest {
                 setOf(firstUserId, secondUserId) == setOf(hostId, guestId)
             override suspend fun isBlockedEitherWay(firstUserId: String, secondUserId: String) = false
         }
-        val engine = GameEngine(friendRepository = repository, nowMillis = { currentTimeMillis })
+        val engine = GameEngine(rankedPlayLimit = true, friendRepository = repository, nowMillis = { currentTimeMillis })
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(hostId), "Host"))
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(guestId), "Guest"))
         val recentPlayer = engine.handle(hostId, ClientMessage.GetFriends)
@@ -1714,7 +1714,7 @@ class GameEngineTest {
             override suspend fun areFriends(firstUserId: String, secondUserId: String) = hostId in setOf(firstUserId, secondUserId)
             override suspend fun isBlockedEitherWay(firstUserId: String, secondUserId: String) = false
         }
-        val engine = GameEngine(friendRepository = friends)
+        val engine = GameEngine(rankedPlayLimit = true, friendRepository = friends)
         for ((id, name) in listOf(hostId to "Host", firstId to "First", secondId to "Second")) {
             engine.connectAccount(AuthenticatedAccount(UUID.fromString(id), name))
         }
@@ -1752,7 +1752,7 @@ class GameEngineTest {
     @Test
     fun `player leaving a waiting room closes it for the host`() = runTest {
         val repository = InMemoryActiveRoomRepository()
-        val engine = GameEngine(activeRoomRepository = repository)
+        val engine = GameEngine(rankedPlayLimit = true, activeRoomRepository = repository)
         val host = engine.connectOnlineTestPlayer("Host")
         val guest = engine.connectOnlineTestPlayer("Guest")
         val room = engine.handle(
@@ -1848,7 +1848,7 @@ class GameEngineTest {
             override suspend fun addQuestProgress(clanId: String, userId: String, amount: Int) = false
             override suspend fun claimQuestReward(clanId: String, userId: String) = false
         }
-        val engine = GameEngine(
+        val engine = GameEngine(rankedPlayLimit = true, 
             playerProfileRepository = profileRepository,
             clanRepository = clanRepository,
             notificationRepository = notifications
@@ -1925,7 +1925,7 @@ class GameEngineTest {
 
             override suspend fun getClanById(clanId: String) = updatedClan.takeIf { it.id == clanId }
         }
-        val engine = GameEngine(clanRepository = clans)
+        val engine = GameEngine(rankedPlayLimit = true, clanRepository = clans)
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(playerId), "Donor"))
         val command = ClientMessage.DonateToClan(
             clanId = clanId,
@@ -1957,7 +1957,7 @@ class GameEngineTest {
         val friendRepository = friendRepositoryForPair(hostId, guestId)
         val activeRooms = InMemoryActiveRoomRepository()
         val notifications = InMemoryNotificationRepository()
-        val firstEngine = GameEngine(
+        val firstEngine = GameEngine(rankedPlayLimit = true, 
             friendRepository = friendRepository,
             activeRoomRepository = activeRooms,
             notificationRepository = notifications,
@@ -1972,7 +1972,7 @@ class GameEngineTest {
         val invitation = firstEngine.handle(hostId, ClientMessage.InviteFriend(guestId, room.roomId))
             .map(Delivery::message).filterIsInstance<ServerMessage.RoomInvitation>().single()
 
-        val restartedEngine = GameEngine(
+        val restartedEngine = GameEngine(rankedPlayLimit = true, 
             friendRepository = friendRepository,
             activeRoomRepository = activeRooms,
             notificationRepository = notifications,
@@ -2018,7 +2018,7 @@ class GameEngineTest {
             override suspend fun areFriends(firstUserId: String, secondUserId: String) = true
             override suspend fun isBlockedEitherWay(firstUserId: String, secondUserId: String) = true
         }
-        val engine = GameEngine(friendRepository = repository)
+        val engine = GameEngine(rankedPlayLimit = true, friendRepository = repository)
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(hostId), "Host"))
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(guestId), "Guest"))
         val room = engine.handle(
@@ -2052,7 +2052,7 @@ class GameEngineTest {
             override suspend fun save(room: StoredActiveRoom) = error("Unexpected snapshot save")
             override suspend fun delete(roomId: String) = error("Unexpected snapshot delete")
         }
-        val engine = GameEngine(activeRoomRepository = repository)
+        val engine = GameEngine(rankedPlayLimit = true, activeRoomRepository = repository)
         val player = engine.connectOnlineTestPlayer("Player")
 
         val response = engine.handle(
@@ -2120,7 +2120,7 @@ class GameEngineTest {
     @Test
     fun `waiting room is hidden while host disconnects and restored on resume`() = runTest {
         var now = 1_000L
-        val engine = GameEngine { now }
+        val engine = GameEngine(rankedPlayLimit = true, nowMillis = { now })
         val host = engine.connectOnlineTestPlayer("Hiền")
         engine.handle(
             host.playerId,
@@ -2142,7 +2142,7 @@ class GameEngineTest {
     fun `room closes after disconnected player exceeds reconnect grace period`() = runTest {
         var now = 1_000L
         val activeRoomRepository = InMemoryActiveRoomRepository()
-        val engine = GameEngine(
+        val engine = GameEngine(rankedPlayLimit = true, 
             activeRoomRepository = activeRoomRepository,
             nowMillis = { now }
         )
@@ -2165,7 +2165,7 @@ class GameEngineTest {
     @Test
     fun `disconnected player resumes current state after opponent continues playing`() = runTest {
         var now = 1_000L
-        val engine = GameEngine(nowMillis = { now })
+        val engine = GameEngine(rankedPlayLimit = true, nowMillis = { now })
         val host = engine.connectOnlineTestPlayer("Host")
         val guest = engine.connectOnlineTestPlayer("Guest")
         val room = engine.handle(
@@ -2201,7 +2201,7 @@ class GameEngineTest {
         val secondId = UUID.randomUUID()
         val thirdId = UUID.randomUUID()
         var now = 10_000L
-        val engine = GameEngine(nowMillis = { now })
+        val engine = GameEngine(rankedPlayLimit = true, nowMillis = { now })
         engine.connectAccount(AuthenticatedAccount(firstId, "First"))
         engine.connectAccount(AuthenticatedAccount(secondId, "Second"))
         engine.connectAccount(AuthenticatedAccount(thirdId, "Third"))
@@ -2238,7 +2238,7 @@ class GameEngineTest {
     @Test
     fun `a failed result save is counted for alerts (#220)`() = runTest {
         var attempts = 0
-        val engine = GameEngine(matchResultRepository = MatchResultRepository {
+        val engine = GameEngine(rankedPlayLimit = true, matchResultRepository = MatchResultRepository {
             attempts++
             if (attempts == 1) error("database unavailable")
         })
@@ -2262,7 +2262,7 @@ class GameEngineTest {
     fun `leaving an active room counts as a loss and persists the result`() = runTest {
         val repository = InMemoryActiveRoomRepository()
         val savedMatches = mutableListOf<CompletedMatch>()
-        val engine = GameEngine(
+        val engine = GameEngine(rankedPlayLimit = true, 
             activeRoomRepository = repository,
             matchResultRepository = MatchResultRepository { savedMatches += it }
         )
@@ -2323,7 +2323,7 @@ class GameEngineTest {
     @Test
     fun `leaving a completed result only returns that player to lobby`() = runTest {
         val repository = InMemoryActiveRoomRepository()
-        val engine = GameEngine(activeRoomRepository = repository)
+        val engine = GameEngine(rankedPlayLimit = true, activeRoomRepository = repository)
         val host = engine.connectOnlineTestPlayer("Host")
         val guest = engine.connectOnlineTestPlayer("Guest")
         val room = engine.handle(
@@ -2355,7 +2355,7 @@ class GameEngineTest {
 
     @Test
     fun `emoji is broadcast to both players during a match`() = runTest {
-        val engine = GameEngine()
+        val engine = GameEngine(rankedPlayLimit = true)
         val host = engine.connectOnlineTestPlayer("Host")
         val guest = engine.connectOnlineTestPlayer("Guest")
         val room = engine.handle(
@@ -2375,7 +2375,7 @@ class GameEngineTest {
     fun `completed match is persisted once with winner and statistics outcome`() = runTest {
         val savedMatches = mutableListOf<CompletedMatch>()
         val repository = MatchResultRepository { match -> savedMatches += match }
-        val engine = GameEngine(matchResultRepository = repository)
+        val engine = GameEngine(rankedPlayLimit = true, matchResultRepository = repository)
         val host = engine.connectOnlineTestPlayer("Hiền")
         val guest = engine.connectOnlineTestPlayer("Hiếu")
         val room = engine.handle(
@@ -2423,7 +2423,7 @@ class GameEngineTest {
     @Test
     fun `rematch starts only after both players agree and uses a new match id`() = runTest {
         val savedMatches = mutableListOf<CompletedMatch>()
-        val engine = GameEngine(matchResultRepository = MatchResultRepository { savedMatches += it })
+        val engine = GameEngine(rankedPlayLimit = true, matchResultRepository = MatchResultRepository { savedMatches += it })
         val host = engine.connectOnlineTestPlayer("Host")
         val guest = engine.connectOnlineTestPlayer("Guest")
         val room = engine.handle(
@@ -2454,7 +2454,7 @@ class GameEngineTest {
 
     @Test
     fun `player can cancel and opponent can decline a pending rematch`() = runTest {
-        val engine = GameEngine()
+        val engine = GameEngine(rankedPlayLimit = true)
         val host = engine.connectOnlineTestPlayer("Host")
         val guest = engine.connectOnlineTestPlayer("Guest")
         val room = engine.handle(
@@ -2485,7 +2485,7 @@ class GameEngineTest {
     @Test
     fun `pending rematch expires on the server`() = runTest {
         var now = 10_000L
-        val engine = GameEngine(rematchTimeoutMillis = 1_000L, nowMillis = { now })
+        val engine = GameEngine(rankedPlayLimit = true, rematchTimeoutMillis = 1_000L, nowMillis = { now })
         val host = engine.connectOnlineTestPlayer("Host")
         val guest = engine.connectOnlineTestPlayer("Guest")
         val room = engine.handle(
@@ -2513,7 +2513,7 @@ class GameEngineTest {
     @Test
     fun `game snapshot reports per-player accuracy reaction and duration`() = runTest {
         var now = 1_000L
-        val engine = GameEngine(nowMillis = { now })
+        val engine = GameEngine(rankedPlayLimit = true, nowMillis = { now })
         val host = engine.connectOnlineTestPlayer("Host")
         val guest = engine.connectOnlineTestPlayer("Guest")
         val room = engine.handle(
@@ -2549,7 +2549,7 @@ class GameEngineTest {
     fun `rematch vote survives engine restart`() = runTest {
         val identityRepository = InMemoryGuestIdentityRepository()
         val activeRoomRepository = InMemoryActiveRoomRepository()
-        val firstEngine = GameEngine(
+        val firstEngine = GameEngine(rankedPlayLimit = true, 
             identityRepository = identityRepository,
             activeRoomRepository = activeRoomRepository
         )
@@ -2568,7 +2568,7 @@ class GameEngineTest {
         }
         firstEngine.handle(host.playerId, ClientMessage.RequestRematch(room.roomId))
 
-        val restartedEngine = GameEngine(
+        val restartedEngine = GameEngine(rankedPlayLimit = true, 
             identityRepository = identityRepository,
             activeRoomRepository = activeRoomRepository
         )
@@ -2590,7 +2590,7 @@ class GameEngineTest {
     fun `server finishes time attack and persists a draw exactly once`() = runTest {
         var now = 10_000L
         val savedMatches = mutableListOf<CompletedMatch>()
-        val engine = GameEngine(
+        val engine = GameEngine(rankedPlayLimit = true, 
             matchResultRepository = MatchResultRepository { savedMatches += it },
             nowMillis = { now }
         )
@@ -2620,7 +2620,7 @@ class GameEngineTest {
     fun `selection at time limit broadcasts finish and persists result`() = runTest {
         var now = 10_000L
         val savedMatches = mutableListOf<CompletedMatch>()
-        val engine = GameEngine(
+        val engine = GameEngine(rankedPlayLimit = true, 
             matchResultRepository = MatchResultRepository { savedMatches += it },
             nowMillis = { now }
         )
@@ -2646,7 +2646,7 @@ class GameEngineTest {
 
     @Test
     fun `locked modes require the configured player level`() = runTest {
-        val engine = GameEngine()
+        val engine = GameEngine(rankedPlayLimit = true)
         val guest = engine.connectOnlineTestPlayer("Người mới")
 
         val result = engine.handle(
@@ -2679,7 +2679,7 @@ class GameEngineTest {
     @Test
     fun `shared board equal scores persist a draw even when guest selects last`() = runTest {
         val savedMatches = mutableListOf<CompletedMatch>()
-        val engine = GameEngine(matchResultRepository = MatchResultRepository { savedMatches += it })
+        val engine = GameEngine(rankedPlayLimit = true, matchResultRepository = MatchResultRepository { savedMatches += it })
         val host = engine.connectOnlineTestPlayer("Host")
         val guest = engine.connectOnlineTestPlayer("Guest")
         val room = engine.handle(host.playerId, ClientMessage.CreateRoom(
@@ -2793,7 +2793,7 @@ class GameEngineTest {
     @Test
     fun `tournament creation rejects zero and negative entry fees before saving`() = runTest {
         val repository = InMemoryTournamentRepository()
-        val engine = GameEngine(tournamentRepository = repository)
+        val engine = GameEngine(rankedPlayLimit = true, tournamentRepository = repository)
         val host = engine.connectAccount(AuthenticatedAccount(UUID.randomUUID(), "Host")).playerId
 
         for (fee in listOf(0, -1)) {
@@ -2819,7 +2819,7 @@ class GameEngineTest {
         val repository = InMemoryTournamentRepository()
         val hosts = List(5) { UUID.randomUUID().toString() }
         repository.save(legacyFreeTournament(hosts[2], "Public Free"))
-        val engine = GameEngine(playerProfileRepository = wallet, tournamentRepository = repository)
+        val engine = GameEngine(rankedPlayLimit = true, playerProfileRepository = wallet, tournamentRepository = repository)
         hosts.forEachIndexed { index, id -> engine.connectAccount(AuthenticatedAccount(UUID.fromString(id), "Host $index")) }
         val public = engine.handle(hosts[0], ClientMessage.CreateTournament(
             "  Public Cup  ", ProtocolGameMode.ORDER, 100, 4, TournamentVisibility.PUBLIC
@@ -2846,7 +2846,7 @@ class GameEngineTest {
     @Test
     fun `public tournament discovery caps at fifty and orders by remaining slots then newest`() = runTest {
         var now = 1_000L
-        val engine = GameEngine(nowMillis = { now++ }, playerProfileRepository = TournamentTestWallet)
+        val engine = GameEngine(rankedPlayLimit = true, nowMillis = { now++ }, playerProfileRepository = TournamentTestWallet)
         val hosts = List(52) { index -> UUID.randomUUID().toString().also {
             engine.connectAccount(AuthenticatedAccount(UUID.fromString(it), "Host $index"))
         } }
@@ -2873,7 +2873,7 @@ class GameEngineTest {
         val guest = UUID.randomUUID().toString()
         val existing = legacyFreeTournament(host, "Open Cup")
         repository.save(existing)
-        val engine = GameEngine(tournamentRepository = repository)
+        val engine = GameEngine(rankedPlayLimit = true, tournamentRepository = repository)
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(host), "Host"))
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(guest), "Guest"))
         val joined = engine.handle(guest, ClientMessage.JoinPublicTournament(existing.tournamentId)).tournamentUpdate()
@@ -2881,7 +2881,7 @@ class GameEngineTest {
         assertEquals(0, joined.prizePool)
         assertEquals(1, engine.handle(guest, ClientMessage.JoinPublicTournament(existing.tournamentId))
             .filter { it.message is ServerMessage.Error }.size)
-        val restarted = GameEngine(tournamentRepository = repository)
+        val restarted = GameEngine(rankedPlayLimit = true, tournamentRepository = repository)
         restarted.connectAccount(AuthenticatedAccount(UUID.fromString(host), "Host"))
         assertEquals(listOf(existing.tournamentId), restarted.handle(host, ClientMessage.GetPublicTournaments())
             .publicTournamentList().map { it.tournamentId })
@@ -2917,7 +2917,7 @@ class GameEngineTest {
                 }
             }
         }
-        val engine = GameEngine(playerProfileRepository = repository)
+        val engine = GameEngine(rankedPlayLimit = true, playerProfileRepository = repository)
         listOf(host, paid, broke).forEach { engine.connectAccount(AuthenticatedAccount(UUID.fromString(it), it)) }
         val created = engine.handle(host, ClientMessage.CreateTournament(
             "Paid Cup", ProtocolGameMode.ORDER, 100, 4, TournamentVisibility.PUBLIC
@@ -2969,7 +2969,7 @@ class GameEngineTest {
             }
         }
         val repository = InMemoryTournamentRepository()
-        val engine = GameEngine(playerProfileRepository = wallet, tournamentRepository = repository)
+        val engine = GameEngine(rankedPlayLimit = true, playerProfileRepository = wallet, tournamentRepository = repository)
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(host), "Host"))
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(guest), "Guest"))
         val tournamentId = engine.handle(host, ClientMessage.CreateTournament(
@@ -3025,7 +3025,7 @@ class GameEngineTest {
                 saved.save(tournament)
             }
         }
-        val engine = GameEngine(playerProfileRepository = wallet, tournamentRepository = repository)
+        val engine = GameEngine(rankedPlayLimit = true, playerProfileRepository = wallet, tournamentRepository = repository)
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(host), "Host"))
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(guest), "Guest"))
         val tournamentId = engine.handle(host, ClientMessage.CreateTournament(
@@ -3066,7 +3066,7 @@ class GameEngineTest {
                 throw IllegalStateException("save unavailable")
             }
         }
-        val engine = GameEngine(playerProfileRepository = wallet, tournamentRepository = repository)
+        val engine = GameEngine(rankedPlayLimit = true, playerProfileRepository = wallet, tournamentRepository = repository)
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(host), "Host"))
         val failed = engine.handle(host, ClientMessage.CreateTournament(
             "Paid Cup", ProtocolGameMode.ORDER, 100, 4, TournamentVisibility.PUBLIC
@@ -3118,7 +3118,7 @@ class GameEngineTest {
                 saved.save(tournament)
             }
         }
-        val engine = GameEngine(playerProfileRepository = wallet, tournamentRepository = repository)
+        val engine = GameEngine(rankedPlayLimit = true, playerProfileRepository = wallet, tournamentRepository = repository)
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(host), "Host"))
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(guest), "Guest"))
         val tournamentId = engine.handle(host, ClientMessage.CreateTournament(
@@ -3197,7 +3197,7 @@ class GameEngineTest {
                 saved.save(tournament)
             }
         }
-        val engine = GameEngine(
+        val engine = GameEngine(rankedPlayLimit = true, 
             playerProfileRepository = wallet,
             friendRepository = friendRepositoryForPair(host, guest),
             tournamentRepository = repository
@@ -3256,7 +3256,7 @@ class GameEngineTest {
             ) = if (playerId == guest && !guestHasGold) WalletMutationStatus.INSUFFICIENT_FUNDS
                 else WalletMutationStatus.APPLIED
         }
-        val engine = GameEngine(playerProfileRepository = wallet, friendRepository = friendRepositoryForPair(host, guest))
+        val engine = GameEngine(rankedPlayLimit = true, playerProfileRepository = wallet, friendRepository = friendRepositoryForPair(host, guest))
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(host), "Host"))
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(guest), "Guest"))
         val tournamentId = engine.handle(host, ClientMessage.CreateTournament(
@@ -3305,7 +3305,7 @@ class GameEngineTest {
                 saved.save(tournament)
             }
         }
-        val engine = GameEngine(playerProfileRepository = wallet, tournamentRepository = repository)
+        val engine = GameEngine(rankedPlayLimit = true, playerProfileRepository = wallet, tournamentRepository = repository)
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(host), "Host"))
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(guest), "Guest"))
         val tournamentId = engine.handle(host, ClientMessage.CreateTournament(
@@ -3337,7 +3337,7 @@ class GameEngineTest {
                 return WalletMutationStatus.APPLIED
             }
         }
-        val engine = GameEngine(playerProfileRepository = wallet)
+        val engine = GameEngine(rankedPlayLimit = true, playerProfileRepository = wallet)
         val ids = List(6) { UUID.randomUUID().toString().also { id ->
             engine.connectAccount(AuthenticatedAccount(UUID.fromString(id), id))
         } }
@@ -3369,7 +3369,7 @@ class GameEngineTest {
 
     @Test
     fun `public tournament join reports distinct visibility phase membership and busy errors`() = runTest {
-        val engine = GameEngine(playerProfileRepository = TournamentTestWallet)
+        val engine = GameEngine(rankedPlayLimit = true, playerProfileRepository = TournamentTestWallet)
         val ids = List(7) { UUID.randomUUID().toString().also { id ->
             engine.connectAccount(AuthenticatedAccount(UUID.fromString(id), id))
         } }
@@ -3406,7 +3406,7 @@ class GameEngineTest {
     fun `host inviting an existing participant receives friend-context error`() = runTest {
         val host = UUID.randomUUID().toString()
         val friend = UUID.randomUUID().toString()
-        val engine = GameEngine(friendRepository = friendRepositoryForPair(host, friend), playerProfileRepository = TournamentTestWallet)
+        val engine = GameEngine(rankedPlayLimit = true, friendRepository = friendRepositoryForPair(host, friend), playerProfileRepository = TournamentTestWallet)
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(host), "Host"))
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(friend), "Friend"))
         val tournamentId = engine.handle(host, ClientMessage.CreateTournament(
@@ -3421,7 +3421,7 @@ class GameEngineTest {
 
     @Test
     fun `public tournament creation notice does not call the tournament private`() = runTest {
-        val engine = GameEngine(playerProfileRepository = TournamentTestWallet)
+        val engine = GameEngine(rankedPlayLimit = true, playerProfileRepository = TournamentTestWallet)
         val host = UUID.randomUUID().toString()
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(host), "Host"))
         val notice = engine.handle(host, ClientMessage.CreateTournament(
@@ -3434,7 +3434,7 @@ class GameEngineTest {
 
     @Test
     fun `public tournament mutations invalidate connected accounts but private mutations do not`() = runTest {
-        val engine = GameEngine(playerProfileRepository = TournamentTestWallet)
+        val engine = GameEngine(rankedPlayLimit = true, playerProfileRepository = TournamentTestWallet)
         val ids = List(5) { UUID.randomUUID().toString().also { id ->
             engine.connectAccount(AuthenticatedAccount(UUID.fromString(id), id))
         } }
@@ -3488,7 +3488,7 @@ class GameEngineTest {
                 saved.save(tournament)
             }
         }
-        val engine = GameEngine(tournamentRepository = repository, playerProfileRepository = TournamentTestWallet)
+        val engine = GameEngine(rankedPlayLimit = true, tournamentRepository = repository, playerProfileRepository = TournamentTestWallet)
         val ids = List(3) { UUID.randomUUID().toString().also { id ->
             engine.connectAccount(AuthenticatedAccount(UUID.fromString(id), id))
         } }
@@ -3561,7 +3561,7 @@ class GameEngineTest {
                 firstUserId != secondUserId && firstUserId in playerIds && secondUserId in playerIds
             override suspend fun isBlockedEitherWay(firstUserId: String, secondUserId: String) = false
         }
-        val engine = GameEngine(
+        val engine = GameEngine(rankedPlayLimit = true, 
             playerProfileRepository = profileRepository,
             friendRepository = friendRepository
         )
@@ -3825,7 +3825,7 @@ class GameEngineTest {
             ClientMessage.SelectNumber(game.roomId, game.players.first().currentTarget, "before-restart")
         )
 
-        val restarted = GameEngine(
+        val restarted = GameEngine(rankedPlayLimit = true, 
             playerProfileRepository = fixture.playerProfileRepository,
             friendRepository = fixture.friendRepository,
             activeRoomRepository = activeRoomRepository,
@@ -3937,7 +3937,7 @@ class GameEngineTest {
                 firstUserId != secondUserId && firstUserId in playerIds && secondUserId in playerIds
             override suspend fun isBlockedEitherWay(firstUserId: String, secondUserId: String) = false
         }
-        val engine = GameEngine(
+        val engine = GameEngine(rankedPlayLimit = true, 
             playerProfileRepository = profileRepository,
             friendRepository = friendRepository
         )
@@ -4072,7 +4072,7 @@ class GameEngineTest {
                 firstUserId != secondUserId && firstUserId in playerIds && secondUserId in playerIds
             override suspend fun isBlockedEitherWay(firstUserId: String, secondUserId: String) = false
         }
-        val engine = GameEngine(
+        val engine = GameEngine(rankedPlayLimit = true, 
             playerProfileRepository = playerProfileRepository,
             friendRepository = friendRepository,
             activeRoomRepository = activeRoomRepository,
@@ -4175,7 +4175,7 @@ class GameEngineTest {
     }
 
     private suspend fun createRoomFixture(): Fixture {
-        val engine = GameEngine()
+        val engine = GameEngine(rankedPlayLimit = true)
         val host = engine.connectOnlineTestPlayer("Hiền")
         val guest = engine.connectOnlineTestPlayer("Hiếu")
         val deliveries = engine.handle(
@@ -4272,7 +4272,7 @@ class GameEngineTest {
     fun `expired playing room records official forfeit`() = runTest {
         var now = 1_000L
         val savedMatches = mutableListOf<CompletedMatch>()
-        val engine = GameEngine(
+        val engine = GameEngine(rankedPlayLimit = true, 
             matchResultRepository = MatchResultRepository { savedMatches += it },
             nowMillis = { now }
         )
@@ -4309,7 +4309,7 @@ class GameEngineTest {
     @Test
     fun `leaving after a disconnect forfeit closed the room is silent for both players`() = runTest {
         var now = 1_000L
-        val engine = GameEngine(nowMillis = { now })
+        val engine = GameEngine(rankedPlayLimit = true, nowMillis = { now })
         val host = engine.connectOnlineTestPlayer("Host")
         val guest = engine.connectOnlineTestPlayer("Guest")
         val room = engine.handle(host.playerId, ClientMessage.CreateRoom("Forfeit back", PASSWORD, ProtocolGameMode.ORDER))
@@ -4334,7 +4334,7 @@ class GameEngineTest {
     @Test
     fun `expired result pending snapshot is bounded by ttl`() = runTest {
         var now = 1_000L
-        val engine = GameEngine(nowMillis = { now })
+        val engine = GameEngine(rankedPlayLimit = true, nowMillis = { now })
         val host = engine.connectOnlineTestPlayer("Host")
         val guest = engine.connectOnlineTestPlayer("Guest")
         val room = engine.handle(host.playerId, ClientMessage.CreateRoom("TTL", PASSWORD, ProtocolGameMode.ORDER))
@@ -4352,7 +4352,7 @@ class GameEngineTest {
     fun `expired playing room with both disconnected players closes safely`() = runTest {
         var now = 1_000L
         val saved = mutableListOf<CompletedMatch>()
-        val engine = GameEngine(nowMillis = { now }, matchResultRepository = MatchResultRepository { saved += it })
+        val engine = GameEngine(rankedPlayLimit = true, nowMillis = { now }, matchResultRepository = MatchResultRepository { saved += it })
         val host = engine.connectOnlineTestPlayer("Host")
         val guest = engine.connectOnlineTestPlayer("Guest")
         val room = engine.handle(host.playerId, ClientMessage.CreateRoom("Both offline", PASSWORD, ProtocolGameMode.ORDER))
@@ -4370,7 +4370,7 @@ class GameEngineTest {
     fun `expired account loser resumes pending finished result with token`() = runTest {
         var now = 1_000L
         val accountId = UUID.randomUUID()
-        val engine = GameEngine(nowMillis = { now })
+        val engine = GameEngine(rankedPlayLimit = true, nowMillis = { now })
         val account = engine.connectAccount(AuthenticatedAccount(accountId, "Account"))
         val guest = engine.connectOnlineTestPlayer("Opponent")
         val room = engine.handle(account.playerId, ClientMessage.CreateRoom("Account expiry", PASSWORD, ProtocolGameMode.ORDER))
@@ -4428,7 +4428,7 @@ class GameEngineTest {
             override suspend fun findByPlayerId(playerId: String) = profiles[playerId]
             override suspend fun updateProfile(playerId: String, displayName: String, avatarId: String?) = false
         }
-        val engine = GameEngine(playerProfileRepository = repository, nowMillis = nowMillis)
+        val engine = GameEngine(rankedPlayLimit = true, playerProfileRepository = repository, nowMillis = nowMillis)
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(hostId), "Hiền"))
         engine.connectAccount(AuthenticatedAccount(UUID.fromString(guestId), "Hiếu"))
         val room = engine.handle(

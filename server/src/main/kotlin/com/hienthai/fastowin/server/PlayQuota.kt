@@ -10,11 +10,16 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 object PlayQuotaRules {
-    /** Daily ranked matches. Casual matches (matchmaking, rooms, invitations, tournaments) spend no quota. */
+    /**
+     * Shown to older apps as the daily ranked allowance. Since 11/12/2026 ranked matches are unlimited and spend no
+     * quota (owner decision); like casual matches, only the first [RANKED_REWARDED_MATCHES] of the day pay Gold/XP.
+     */
     const val BASE_MATCHES = 20
     const val REWARDED_AD_MATCHES = 2
     /** Casual matches per Vietnam day that pay Gold/XP; later casual matches still count for missions. */
     const val CASUAL_REWARDED_MATCHES = 20
+    /** Ranked matches per Vietnam day that pay Gold/XP; every ranked match still counts for Elo. */
+    const val RANKED_REWARDED_MATCHES = 20
 
     private val quotaZone = ZoneId.of("Asia/Bangkok")
 
@@ -92,6 +97,12 @@ interface PlayQuotaRepository {
      * must not count it twice. Postgres needs nothing here: it counts the match's MATCH wallet rows.
      */
     suspend fun recordCasualRewards(userIds: Set<String>, matchId: String, nowMillis: Long) {}
+
+    /** Ranked matches that already paid Gold/XP to each player on the Vietnam day of [nowMillis]. */
+    suspend fun rankedRewardedToday(userIds: Set<String>, nowMillis: Long): Map<String, Int> = emptyMap()
+
+    /** Like [recordCasualRewards] for paid ranked matches. */
+    suspend fun recordRankedRewards(userIds: Set<String>, matchId: String, nowMillis: Long) {}
 }
 
 class InMemoryPlayQuotaRepository : PlayQuotaRepository {
@@ -111,6 +122,19 @@ class InMemoryPlayQuotaRepository : PlayQuotaRepository {
     override suspend fun recordCasualRewards(userIds: Set<String>, matchId: String, nowMillis: Long) = mutex.withLock {
         val date = PlayQuotaRules.quotaDate(nowMillis)
         userIds.filter { casualRewardedMatches.add(it to matchId) }.forEach { casualRewards.merge(DailyQuotaKey(it, date), 1, Int::plus) }
+    }
+
+    private val rankedRewards = mutableMapOf<DailyQuotaKey, Int>()
+    private val rankedRewardedMatches = mutableSetOf<Pair<String, String>>()
+
+    override suspend fun rankedRewardedToday(userIds: Set<String>, nowMillis: Long): Map<String, Int> = mutex.withLock {
+        val date = PlayQuotaRules.quotaDate(nowMillis)
+        userIds.associateWith { rankedRewards[DailyQuotaKey(it, date)] ?: 0 }
+    }
+
+    override suspend fun recordRankedRewards(userIds: Set<String>, matchId: String, nowMillis: Long) = mutex.withLock {
+        val date = PlayQuotaRules.quotaDate(nowMillis)
+        userIds.filter { rankedRewardedMatches.add(it to matchId) }.forEach { rankedRewards.merge(DailyQuotaKey(it, date), 1, Int::plus) }
     }
 
     override suspend fun getSnapshot(userId: String, nowMillis: Long): PlayQuotaSnapshot = mutex.withLock {
